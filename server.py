@@ -1,0 +1,214 @@
+"""Weatherglass web server: the page's own files, plus three look-ups that those sites do not let a page make by itself.
+Only the fixed addresses below are ever contacted. Listens on this PC only; Tailscale passes the phone through."""
+import gzip, json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, 'api'))
+from lookups import fetch, news, planes, remembered, satellites
+# The owner's plants, watering log and room sensors. They live outside the project, so they are never published with it.
+PRIVATE = os.environ.get('WEATHERGLASS_PLANTS', os.path.join(os.path.dirname(HERE), 'weatherglass-private', 'plants'))
+writing = threading.Lock()
+
+
+def private(name, other):
+    try:
+        with open(os.path.join(PRIVATE, name), encoding='utf8') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return other
+
+
+def read_sensor(s):
+    """One room reading: Celsius, percent, and the Pi's processor in Celsius or None. sensors.json says how: "ssh" with "run", or "url" (and "cpu", a second address). Only reads, never changes anything there."""
+    if 'ssh' in s:
+        tool = shutil.which('ssh') or r'C:\Windows\System32\OpenSSH\ssh.exe'
+        r = subprocess.run([tool, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', s['ssh'], s['run']], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if r.returncode:
+            raise OSError('no answer')
+        d = json.loads(r.stdout)
+    else:
+        with urllib.request.urlopen(s['url'], timeout=6) as r:
+            d = json.loads(r.read(200_000))
+        d = d.get('sense', d)
+        if d.get('ok') is False or d.get('sensor_fallback') or d.get('error') or time.time() - float(d.get('updated') or time.time()) > 900:
+            raise OSError('sensor not working')
+    t = next(float(d[k]) for k in ('t', 'temperature', 'temp_c', 'temp') if d.get(k) is not None)
+    if s.get('unit') == 'F':
+        t = (t - 32) / 1.8
+    h = next(float(d[k]) for k in ('h', 'humidity') if d.get(k) is not None)
+    if not (-20 < t < 60 and 1 <= h <= 100):
+        raise ValueError('reading out of range')
+    c = d.get('c')
+    if c is None and s.get('cpu'):
+        try:
+            with urllib.request.urlopen(s['cpu'], timeout=6) as r:
+                c = json.loads(r.read(200_000))['system']['temperature_c']
+        except (OSError, ValueError, KeyError, TypeError):
+            c = None
+    c = float(c) if c is not None else None
+    return t, h, c if c is not None and t < c < 100 else None
+
+
+def watch_rooms():
+    """Every ten minutes, note the air of each room."""
+    while True:
+        for room, s in private('sensors.json', {}).items():
+            try:
+                t, h, c = read_sensor(s)
+                with writing, open(os.path.join(PRIVATE, 'air.jsonl'), 'a', encoding='utf8') as f:
+                    f.write(json.dumps({'at': int(time.time() * 1000), 'room': room, 't': round(t, 2), 'h': round(h, 1), **({'c': round(c, 1)} if c else {})}) + '\n')
+            except Exception as e:
+                print('sensor:', room, type(e).__name__, flush=True)
+        time.sleep(600)
+
+
+def air(days=50):
+    """The newest reading of each room, and the average of every six hours before that. w is how much too warm the sensor read then.
+
+    A Pi heats its own sensor, and more so when it works hard. "heat" in sensors.json says how much of the gap between processor and sensor
+    is added to the reading; the gap is averaged over the last hour, because a processor's temperature jumps about. Readings without a processor temperature use the fixed "warm"."""
+    now, last, sums, gaps, rooms = time.time() * 1000, {}, {}, {}, private('sensors.json', {})
+    try:
+        with open(os.path.join(PRIVATE, 'air.jsonl'), encoding='utf8') as f:
+            for line in f:
+                try:
+                    q = json.loads(line)
+                    if now - q['at'] > days * 864e5:
+                        continue
+                    s, w = rooms.get(q['room'], {}), None
+                    if q.get('c'):
+                        g = gaps[q['room']] = [x for x in gaps.get(q['room'], []) if q['at'] - x[0] < 36e5] + [(q['at'], q['c'] - q['t'])]
+                        gap = sum(x[1] for x in g) / len(g)
+                        w = s['heat'] * gap if s.get('heat') else None
+                    w = max(-5, min(20, s.get('warm', 0) if w is None else w))
+                    last[q['room']] = {'at': q['at'], 't': q['t'], 'h': q['h'], 'w': round(w, 2), **({'gap': round(gap, 2)} if q.get('c') else {})}
+                    s = sums.setdefault(q['room'], {}).setdefault(int(q['at'] // 216e5), [0, 0, 0, 0])
+                    s[0] += q['t']; s[1] += q['h']; s[2] += w; s[3] += 1
+                except (ValueError, KeyError):
+                    continue
+    except FileNotFoundError:
+        pass
+    return last, {r: [[k * 216e5, round(a / n, 2), round(b / n, 1), round(w / n, 2)] for k, (a, b, w, n) in sorted(s.items())] for r, s in sums.items()}
+
+
+def plants(q):
+    data, last = private('plants.json', None), air()
+    if not data:
+        return {'plants': []}
+    sensors = private('sensors.json', {})
+    return {'now': time.time() * 1000, 'plants': data['plants'], 'log': private('log.json', {}), 'air': last[0], 'past': last[1],
+            'rooms': {k: {'name': s.get('name', k), 'by': s.get('by', ''), 'warm': s.get('warm', 0)} for k, s in sensors.items()}}
+
+
+def set_warm(d):
+    """A real thermometer in the room said d['real'] Celsius: remember how much too warm the sensor reads."""
+    room, real, last = d['warm'], d['real'], air()[0]
+    with writing:
+        s = private('sensors.json', {})
+        if room not in s or room not in last or time.time() * 1000 - last[room]['at'] > 36e5:
+            raise ValueError
+        s[room]['warm'] = 0 if real is None else round(last[room]['t'] - float(real), 2)
+        if not -5 <= s[room]['warm'] <= 20:
+            raise ValueError
+        gap = last[room].get('gap', 0)
+        s[room]['heat'] = round(s[room]['warm'] / gap, 4) if real is not None and gap > 2 else None
+        path = os.path.join(PRIVATE, 'sensors.json')
+        with open(path + '.new', 'w', encoding='utf8') as f:
+            json.dump(s, f, indent=1)
+        os.replace(path + '.new', path)
+    return {'warm': s[room]['warm']}
+
+
+def note_plants(d):
+    """Adds to the watering log, or takes the newest note of a plant back."""
+    ids, what, at = [str(i) for i in d['ids']], d['what'], float(d.get('at') or time.time() * 1000)
+    known = {str(p['id']) for p in private('plants.json', {'plants': []})['plants']}
+    if what not in ('water', 'wet', 'dry', 'undo') or not ids or not set(ids) <= known or not (time.time() - 200 * 86400) * 1000 < at < (time.time() + 60) * 1000:
+        raise ValueError
+    with writing:
+        log = private('log.json', {})
+        for i in ids:
+            mine = log.setdefault(i, [])
+            if what == 'undo':
+                if mine:
+                    mine.pop()
+            else:
+                mine.append({'at': int(at), 'what': what})
+                del mine[:-80]
+        path = os.path.join(PRIVATE, 'log.json')
+        # a spare copy of the log for each day of the week, taken before the first change of that day
+        spare = os.path.join(PRIVATE, 'spare', time.strftime('log-%a.json'))
+        if os.path.exists(path) and not (os.path.exists(spare) and time.time() - os.path.getmtime(spare) < 86400):
+            os.makedirs(os.path.dirname(spare), exist_ok=True)
+            shutil.copyfile(path, spare)
+        with open(path + '.new', 'w', encoding='utf8') as f:
+            json.dump(log, f, indent=1)
+        os.replace(path + '.new', path)
+    return {'log': log}
+
+
+LOOKUPS = {'/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+
+
+class Handler(SimpleHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=HERE, **k)
+
+    def do_POST(self):
+        # Only this page may write: a page from another site cannot send this kind of request without being let in first.
+        size, where = int(self.headers.get('Content-Length') or 0), urllib.parse.urlsplit(self.headers.get('Origin') or '').netloc
+        self.close_connection = True
+        if self.path != '/api/plants' or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or where not in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')):
+            return self.reply(403, {'error': 'not allowed'})
+        try:
+            d = json.loads(self.rfile.read(size))
+            self.reply(200, set_warm(d) if 'warm' in d else note_plants(d))
+        except (KeyError, ValueError, TypeError):
+            self.reply(400, {'error': 'bad request'})
+        except OSError:
+            self.reply(500, {'error': 'could not save'})
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        look = LOOKUPS.get(url.path)
+        if not look:
+            return super().do_GET()
+        try:
+            code, body = 200, look(urllib.parse.parse_qs(url.query))
+        except (KeyError, ValueError, IndexError) as e:
+            code, body = (502 if isinstance(e, json.JSONDecodeError) else 400), {'error': 'bad request'}
+        except Exception as e:
+            print('look-up failed:', url.path, type(e).__name__, e, flush=True)
+            code, body = 502, {'error': 'no answer'}
+        self.reply(code, body)
+
+    def reply(self, code, body):
+        data = gzip.compress(json.dumps(body, separators=(',', ':')).encode(), 5)
+        self.send_response(code)
+        for k, v in (('Content-Type', 'application/json'), ('Content-Encoding', 'gzip'), ('Content-Length', str(len(data)))):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-cache')          # so the phone never runs an old copy after an update
+        super().end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == '__main__':
+    ThreadingHTTPServer.request_queue_size = 256                # a phone asks for many files at once; with the usual 5 the rest were refused and scenes stayed empty
+    ThreadingHTTPServer.daemon_threads = True
+    ThreadingHTTPServer.allow_reuse_address = os.name != 'nt'   # Windows would otherwise let two copies run at once, both writing the watering log
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', int(os.environ.get('PORT', 4815))), Handler)
+    except OSError:
+        raise SystemExit('Weatherglass is already running at http://localhost:4815')
+    print('Weatherglass is at http://localhost:4815', flush=True)
+    threading.Thread(target=watch_rooms, daemon=True).start()
+    server.serve_forever()

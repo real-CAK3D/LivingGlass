@@ -1,0 +1,8 @@
+private/
+cache/
+__pycache__/
+models/src/
+models/tmp/
+*.glb
+.vercel/
+.env*

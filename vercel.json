@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": ".",
+  "functions": { "api/lookups.py": { "maxDuration": 30, "excludeFiles": "{models,vendor,icons}/**" } },
+  "rewrites": [{ "source": "/api/:what(planes|satellites|news)", "destination": "/api/lookups?what=:what" }]
+}
