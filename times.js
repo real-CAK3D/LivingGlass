@@ -1,4 +1,5 @@
 // Times Square: 7th Avenue and Broadway crossing in the bow-tie, with lit billboards, signals, traffic and a crowd.
+import { stored } from './stored.js';
 // The buildings, vehicles, people and street things are real models (models/city.*, models/crowd.*). Every brand on the screens (models/ads.jpg) is made up.
 import { models, outdoors } from './wild.js';
 import { W, D, Solid, clamp, lerp, smooth, random, hex, pick } from './diorama.js';
@@ -216,7 +217,7 @@ export function folk(d, crowd, glow, many, set, rnd, town) {
 export function screenWall(group, d, screens, look = {}) {
   const T = d.T, P = [], V = [], A = [], B = [], I = []; screens.forEach((s, i) => { s.at.forEach((p, k) => { P.push(...p); V.push(k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0); A.push(s.kind, s.first, s.many, s.seed); B.push(s.w, s.h); }); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(V, 2)); g.setAttribute('aS', new T.Float32BufferAttribute(A, 4)); g.setAttribute('aB', new T.Float32BufferAttribute(B, 2)); g.setIndex(I);
-  const blank = document.createElement('canvas'); blank.width = blank.height = 4; const ads = new T.CanvasTexture(blank); ads.flipY = false; ads.colorSpace = 'srgb'; ads.anisotropy = 8; d.trash.push(ads); const im = new Image(); im.onload = () => { ads.dispose(); ads.image = im; ads.needsUpdate = true; }; im.src = new URL('./models/' + (look.ads || 'ads.jpg'), import.meta.url);
+  const blank = document.createElement('canvas'); blank.width = blank.height = 4; const ads = new T.CanvasTexture(blank); ads.flipY = false; ads.colorSpace = 'srgb'; ads.anisotropy = 8; d.trash.push(ads); const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { ads.dispose(); ads.image = im; ads.needsUpdate = true; }; im.src = stored((look.ads || 'ads.jpg'));
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 512; const x = cv.getContext('2d'), live = new T.CanvasTexture(cv); live.flipY = false; live.colorSpace = 'srgb'; live.wrapS = 1000; live.anisotropy = 8; d.trash.push(live);
   const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { uNight: d.ctx.uniforms.uNight, t: { value: 0 }, ads: { value: ads }, live: { value: live }, ...(look.uniforms || {}) },
     vertexShader: 'attribute vec4 aS; attribute vec2 aB; varying vec4 s; varying vec2 b, v; varying vec3 wn, wp; void main() { s = aS; b = aB; v = uv; vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',

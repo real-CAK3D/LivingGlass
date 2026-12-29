@@ -1,9 +1,10 @@
 // Real tree and grass models standing in the scenes, many copies of each, moved by the scene's own wind and dressed by its own seasons and snow.
+import { stored } from './stored.js';
 // Shapes: "Realistic Trees Collection" by Jungle Jim, "Realistic Tree" by Daniel, "Realistics grass 06" by Digital screen official (all CC BY 4.0), made small by bake_props.mjs.
-const file = n => new URL('./models/' + n, import.meta.url), PICS = { bark: 'tree_bark.jpg', bump: 'tree_bark_bump.jpg', oakbark: 'oak_bark.jpg', ash: 'tree_ash.webp', oak: 'tree_oak.webp', pine: 'tree_pine.webp', leaf: 'tree_leaf.webp', grass: 'tree_grass.webp' };
+const file = n => stored(n), PICS = { bark: 'tree_bark.jpg', bump: 'tree_bark_bump.jpg', oakbark: 'oak_bark.jpg', ash: 'tree_ash.webp', oak: 'tree_oak.webp', pine: 'tree_pine.webp', leaf: 'tree_leaf.webp', grass: 'tree_grass.webp' };
 let loading = null, ready = null;
 /** fetches the models once; the page goes on without them if that fails */
-export const loadTrees = () => loading ||= Promise.all([fetch(file('trees.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('trees.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...Object.values(PICS).map(async n => { const i = new Image(); i.src = file(n); await i.decode(); return i; })]).then(([rig, bin, ...imgs]) => ready = { rig, bin, pics: Object.fromEntries(Object.keys(PICS).map((k, i) => [k, imgs[i]])) }).catch(e => { loading = null; console.warn('Using the simple trees:', e); return null; });
+export const loadTrees = () => loading ||= Promise.all([fetch(file('trees.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('trees.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...Object.values(PICS).map(async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = file(n); await i.decode(); return i; })]).then(([rig, bin, ...imgs]) => ready = { rig, bin, pics: Object.fromEntries(Object.keys(PICS).map((k, i) => [k, imgs[i]])) }).catch(e => { loading = null; console.warn('Using the simple trees:', e); return null; });
 export const treesReady = () => !!ready;
 
 // for each of the scene's tree codes (0 pine, 1 broad, 2 birch, 3 cherry, 4 bush, 5 evergreen bush, 6 grass, 7 spruce: a pine drawn in to a narrow cone with branches down to the ground): [model, leaf picture, bark picture, tint of the leaves]

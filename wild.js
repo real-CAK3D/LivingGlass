@@ -1,5 +1,6 @@
 // The realistic models baked by bake_more.mjs: farm animals, barn and tractor (models/farm.*), and tank plants, sticks, stone, skull and cricket (models/wild.*). Who made each one is listed in README.md and on the page.
-const at = n => new URL('./models/' + n, import.meta.url), HALF = [0, 3, 7], waiting = {}, done = {};
+import { stored } from './stored.js';
+const at = n => stored(n), HALF = [0, 3, 7], waiting = {}, done = {};
 const CITY = /^(sedan|suv|minivan|hatchback|wagon|pickup|ambulance|citybus|fire_truck|garbage_truck|police_sedan|taxi|postvan|prop|cart)/;
 const TOKYO = /^(jback|jfront|torii|sakura|vending|lantern|trafficlight|walklight|sign\d|poster|machine|bin|pole\d)$/, OCEAN = /^(shark|turtle|gull|angler|octopus)$/;
 const NONE = 'none';                                                     // these carry their colours on their points
@@ -8,7 +9,7 @@ const wide = (bin, [a, n, top]) => { const s = new Int16Array(bin, a, n), o = ne
 /** a file, asked for again when it did not arrive */
 async function again(url, kind) { for (const wait of [400, 1500, 0]) { try { const r = await fetch(url); if (!r.ok) throw r.status; return await r[kind](); } catch (e) { if (!wait || e === 404) throw e; await new Promise(r => setTimeout(r, wait)); } } }
 /** a picture, asked for again when it did not arrive */
-async function image(url) { for (const wait of [400, 1500, 0]) { const i = new Image(); i.src = url; try { await i.decode(); return i; } catch (e) { if (!wait) throw e; await new Promise(r => setTimeout(r, wait)); } } }
+async function image(url) { for (const wait of [400, 1500, 0]) { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = url; try { await i.decode(); return i; } catch (e) { if (!wait) throw e; await new Promise(r => setTimeout(r, wait)); } } }
 /** the ready models of one file, or undefined while they are still loading */
 export const models = file => done[file];
 export function loadModels(T, file) {

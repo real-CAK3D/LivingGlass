@@ -1,4 +1,5 @@
 // Tokyo: a scramble crossing under lit signs, narrow buildings stacked with shops, an elevated railway, back-street shops and a small shrine.
+import { stored } from './stored.js';
 // Every shop and brand is made up. 1 unit is 20 metres.
 import { models } from './wild.js';
 import { W, D, Solid, clamp, lerp, smooth, random, hex, pick } from './diorama.js';
@@ -143,7 +144,7 @@ function paint(g, w, h, roads) {
 const LIGHTS = { kinds: true, shine: 'if (vK > 1.5 && vK < 2.5) diffuseColor.rgb = pow(diffuseColor.rgb, vec3(.55)) * vec3(1.08, .9, .97); roughnessFactor = vK > .5 && vK < 1.5 ? .08 : vK > 2.5 ? .4 : .8;', light: 'if (vK > 2.5) totalEmissiveRadiance += diffuseColor.rgb * (.12 + uNight * 2.1); if (vK > .5 && vK < 1.5) totalEmissiveRadiance += vec3(1., .72, .4) * uNight * .5 * step(.35, wgHash(floor(vWP.xy * 9.)));' };
 function alive(group, d, add, { towers, screens, props, posts, wires, signals, walkers }) {
   const T = d.T, { ctx } = d, jp = models('tokyo'), city = models('city'), crowd = models('crowd'), rnd = random(31), glow = d.lampSheet, night = ctx.uniforms.uNight, { many, set } = crowdKit(T, group); let clock = 30, people;
-  const pics = document.createElement('canvas'); pics.width = pics.height = 4; const neon = new T.CanvasTexture(pics); neon.flipY = false; neon.colorSpace = 'srgb'; neon.anisotropy = 8; d.trash.push(neon); { const im = new Image(); im.onload = () => { neon.dispose(); neon.image = im; neon.needsUpdate = true; }; im.src = new URL('./models/tokyo_signs.jpg', import.meta.url); }
+  const pics = document.createElement('canvas'); pics.width = pics.height = 4; const neon = new T.CanvasTexture(pics); neon.flipY = false; neon.colorSpace = 'srgb'; neon.anisotropy = 8; d.trash.push(neon); { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { neon.dispose(); neon.image = im; neon.needsUpdate = true; }; im.src = stored('tokyo_signs.jpg'); }
   const rects = (jp ? jp.rig.signs : Array(18).fill([0, 0, 128, 256])).map(r => new T.Vector4(...r));
   screenWall(group, d, screens, { ads: 'ads_tokyo.jpg', uniforms: { neon: { value: neon }, rects: { value: rects } }, head: 'uniform sampler2D neon; uniform vec4 rects[18]; ',
     more: `else if (k > 6.5) { vec2 q = v; float a = b.x / b.y / 1.778; if (a > 1.) q.x = (q.x - .5) * a + .5; else q.y = (q.y - .5) / a + .5; c = tile(vec4(mod(s.y, 6.) * 341.33 + 2., 1666., 337., 188.), q); c *= mix(1., .62, smoothstep(.55, .95, dot(c, vec3(.333)))); gain = .6 + uNight * .3; }

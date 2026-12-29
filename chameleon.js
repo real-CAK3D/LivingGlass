@@ -1,8 +1,9 @@
 // The realistic chameleon: "Chameleon" by Trouvaille (CC BY 4.0), given a skeleton by bake_chameleon.mjs. terrarium.js decides what it does; this moves the bones.
+import { stored } from './stored.js';
 const K = .031, RAD = Math.PI / 180;                                    // one model unit in glass units
-const file = name => new URL('./models/' + name, import.meta.url);
+const file = name => stored(name);
 let loading = null;
-const parts = () => loading ||= Promise.all([fetch(file('chameleon.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('chameleon.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...['skin.jpg', 'horn.jpg'].map(async n => { const i = new Image(); i.src = file(n); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
+const parts = () => loading ||= Promise.all([fetch(file('chameleon.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('chameleon.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...['skin.jpg', 'horn.jpg'].map(async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = file(n); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
 
 export async function realChameleon(T, group, tone, kind) { const [rig, bin, skin, horn] = await parts(); return new Real(T, group, tone, rig, bin, skin, horn, kind); }
 

@@ -47,10 +47,12 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `giza.js`: the Pyramids of Giza, laid out from published plans (positions within a few metres) at true size, 1 m = .0096 units. People and camels are about twice their size. The Sphinx is worked out from distances and skinned when the scene opens. Sandstorms and the evening light show live here too.
 - `life.js`: cause and effect. Scenes report what happens (`happen('look' or 'scare', …)`), people and animals ask what to make of it. `talk.js`: the speech bubbles. `chatter.js`: what the plants say, and the colors for how each one is doing. `volcano.js` has `Streams`: which lava streams run, and when.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
-- `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. All of their animals are made here, no downloads. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
+- `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. Their animals are made here, except the ants. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
 - `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand, and Chichén Itzá round a photo scan of the real pyramid. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
 - `monuments.js`: Stonehenge, Petra, Ellora, Angkor Wat, the moai, Christ the Redeemer and the Colosseum, each round a photo scan of the real thing
 - `nests.js`, `hamsters.js`: the ant farm, worm farm, beehive and hamster house, all drawn by `shapes.js`
+- `ants.js`: the worker and queen ants, with real bodies whose every joint moves. `node bake_ants.mjs` makes their models
+- `stored.js`: where the models are read from. The public site on Vercel leaves out the `models` folder and reads it from this project's GitHub Pages, https://real-cak3d.github.io/LivingGlass/models/ ; on the PC they come from the folder itself
 - `deep.js`: the wreck of the Titanic and the hermit crab beach. `node --max-old-space-size=7000 bake_deep.mjs` and `python bake_wonders_pics.py hermit` make their models
 - `show.js`: the show town, where everyone is acting except one man
 - `hunt.js`: the two searching games, Find the travelers and I spy
@@ -172,6 +174,8 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - Quarry Moai, Ryan Shackleton, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/quarry-moai-rapa-nuieaster-island-dd6027d79fe14549ab7b2eae0d94de5d
   - Titanic Wreck, Cade, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/titanic-wreck-a95bc5be1d2f481c8e1d5bdbeaebec80
   - Hermit Crab, kenchoo, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/hermit-crab-7e71ce922fd44ab8b9221737e9618361
+  - Game-Ready Worker Ant, Msassasa, CC BY 4.0 (made smaller, recoloured, with a new walk): https://sketchfab.com/3d-models/game-ready-worker-ant-model-b48893d316cc4b2f98ec1d1e37027e6a
+  - Game-Ready Queen Ant, Msassasa, CC BY 4.0 (made smaller, recoloured, with a new walk): https://sketchfab.com/3d-models/game-ready-queen-ant-model-b04b636a35e14b38bfb05bd21931549d
   - Jackson's Chameleon, RISD Nature Lab (a scan used as the pattern for the head and horns): https://sketchfab.com/3d-models/jacksons-chameleon-695e5d1b11794acca685c1e86a29d35f
   - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02

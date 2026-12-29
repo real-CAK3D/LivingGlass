@@ -1,10 +1,11 @@
 // The bearded dragon's body: "Rigged Low-Poly Bearded Dragon Hunt" by nataliedesign (CC BY 4.0), cut down by bake_dragon.mjs. desert.js decides what it does; this moves the bones.
+import { stored } from './stored.js';
 // Model space is [forward, up, side]. The model was made rearing up with its mouth open, so "level" and "mouth shut" are bends away from that.
 export const K = .55;                                                  // one model unit in glass units
-const file = name => new URL('./models/' + name, import.meta.url), SHUT = .95, BONES = 26;
+const file = name => stored(name), SHUT = .95, BONES = 26;
 const PICTURES = ['dragon_skin', 'dragon_normal', 'dragon_rough', 'dragon_claw', 'dragon_eye', 'hopper_skin', 'hopper_normal', 'desert_plant', 'desert_plant_n', 'desert_rock1', 'desert_rock1_n', 'desert_rock2', 'desert_rock2_n'];
 let loading = null;
-const files = () => loading ||= Promise.all([fetch(file('dragon.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('dragon.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...PICTURES.map(async n => { const i = new Image(); i.src = file(n + '.jpg'); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
+const files = () => loading ||= Promise.all([fetch(file('dragon.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('dragon.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...PICTURES.map(async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = file(n + '.jpg'); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
 
 /** everything in the file, ready to use: shapes(name) gives [geometry, material] pairs */
 export async function dragonParts(T) {

@@ -1,10 +1,11 @@
 // A body with joints, posed by hand-written movements instead of recorded ones: the person on the map and their dog (models/me.*, made by bake_me.mjs).
-const RAD = Math.PI / 180, at = n => new URL('./models/' + n, import.meta.url); let asked;
+import { stored } from './stored.js';
+const RAD = Math.PI / 180, at = n => stored(n); let asked;
 async function again(url, kind) { for (const wait of [400, 1500, 0]) { try { const r = await fetch(url); if (!r.ok) throw r.status; return await r[kind](); } catch (e) { if (!wait || e === 404) throw e; await new Promise(r => setTimeout(r, wait)); } } }
 const wide = (bin, [a, n, top]) => { const s = new Int16Array(bin, a, n), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = s[i] / 32767 * top; return o; };
 /** the bodies, cars and their pictures */
 export const loadBodies = T => asked ||= (async () => {
-  const picture = async n => { const i = new Image(); i.src = at(n); await i.decode(); const t = new T.CanvasTexture(i); t.flipY = false; t.colorSpace = 'srgb'; t.anisotropy = 4; return t; };
+  const picture = async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = at(n); await i.decode(); const t = new T.CanvasTexture(i); t.flipY = false; t.colorSpace = 'srgb'; t.anisotropy = 4; return t; };
   const [info, bin, crowd, dog, cars] = await Promise.all([again(at('me.json'), 'json'), again(at('me.bin'), 'arrayBuffer'), picture('crowd.jpg'), picture('farm_dog.jpg'), picture('city_cars.webp')]);
   return { info, bin, crowd, dog, cars };
 })().catch(e => { asked = null; throw e; });

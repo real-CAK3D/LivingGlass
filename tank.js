@@ -1,8 +1,9 @@
 // Things that stand and crawl in the terrariums, baked by bake_props.mjs: a mealworm ("Mealworm Party" by nodoxi), a cricket ("Grasshopper / Cricket Sculpt" by POLYCOSM),
+import { stored } from './stored.js';
 // rocks and plants (from the bearded dragon model by nataliedesign), bark and leaf pictures ("Realistic Trees Collection" by Jungle Jim, "Realistic Tree" by Daniel). All CC BY 4.0.
-const file = n => new URL('./models/' + n, import.meta.url), PICS = { 4: 'desert_plant.jpg', '4n': 'desert_plant_n.jpg', 7: 'desert_rock1.jpg', '7n': 'desert_rock1_n.jpg', 8: 'desert_rock2.jpg', '8n': 'desert_rock2_n.jpg', worm: 'worm.jpg', wormn: 'worm_bump.jpg', bark: 'tree_bark.jpg', barkn: 'tree_bark_bump.jpg', ash: 'tree_ash.webp', leaf: 'tree_leaf.webp', oakleaf: 'tree_oak.webp' };
+const file = n => stored(n), PICS = { 4: 'desert_plant.jpg', '4n': 'desert_plant_n.jpg', 7: 'desert_rock1.jpg', '7n': 'desert_rock1_n.jpg', 8: 'desert_rock2.jpg', '8n': 'desert_rock2_n.jpg', worm: 'worm.jpg', wormn: 'worm_bump.jpg', bark: 'tree_bark.jpg', barkn: 'tree_bark_bump.jpg', ash: 'tree_ash.webp', leaf: 'tree_leaf.webp', oakleaf: 'tree_oak.webp' };
 let loading = null;
-const files = () => loading ||= Promise.all([fetch(file('tank.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('tank.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...Object.values(PICS).map(async n => { const i = new Image(); i.src = file(n); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
+const files = () => loading ||= Promise.all([fetch(file('tank.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)), fetch(file('tank.bin')).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), ...Object.values(PICS).map(async n => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = file(n); await i.decode(); return i; })]).catch(e => { loading = null; throw e; });
 const LEGS = ['frontL', 'frontR', 'midL', 'midR', 'hindL', 'hindR'];
 
 export async function tankParts(T) {

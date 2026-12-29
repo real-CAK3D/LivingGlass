@@ -1,7 +1,8 @@
 // The real aircraft overhead: which shape a flight gets, how long it is, and the colour of its paint. bake_planes.mjs made the files models/planes.*.
+import { stored } from './stored.js';
 // Colours are close to each airline's own; there are no logos or names on them.
 import { clamp } from './diorama.js';
-const at = n => new URL('./models/' + n, import.meta.url), SKIN = { jet: 'jet', rear: 'jet', four: 'jet', prop: 'prop', heli: 'heli' };
+const at = n => stored(n), SKIN = { jet: 'jet', rear: 'jet', four: 'jet', prop: 'prop', heli: 'heli' };
 let waiting = null, ready = null;
 async function get(url, kind) { for (const wait of [400, 1500, 0]) { try { const r = await fetch(url); if (!r.ok) throw r.status; return await r[kind](); } catch (e) { if (!wait || e === 404) throw e; await new Promise(r => setTimeout(r, wait)); } } }
 export const aircraftReady = () => !!ready;

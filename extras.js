@@ -1,5 +1,6 @@
 // The models made by bake_extras.mjs: Clyde the pit bull, the Subaru, semi truck, wheel loader, lawn mower, tire stack, ski chair, tram car and its station. Sizes are in metres, looking along +x, standing on y = 0.
-const at = n => new URL('./models/' + n, import.meta.url);
+import { stored } from './stored.js';
+const at = n => stored(n);
 const wide = (bin, [a, n, top]) => { const s = new Int16Array(bin, a, n), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = s[i] / 32767 * top; return o; };
 async function again(url, kind) { for (const wait of [400, 1500, 0]) { try { const r = await fetch(url); if (!r.ok) throw r.status; return await r[kind](); } catch (e) { if (!wait || e === 404) throw e; await new Promise(r => setTimeout(r, wait)); } } }
 /** one shape as geometry: colors are kept as square roots, so dark paint stays smooth. The fourth color number says which part it is (1 paint, 2 lamp, 3 tail light, 4 glass). */
@@ -17,7 +18,7 @@ export const loadExtras = (T, set = 'extras') => asked[set] ||= (async () => {
 })().catch(e => { asked[set] = null; throw e; });
 /** Clyde, in his own color: the dark fur of the picture takes the coat's color, his white chest and paws stay white */
 export async function loadPit(T, coat = '#8d8f94') {
-  const i = new Image(); i.src = at('clyde.jpg'); const [info, bin] = await Promise.all([again(at('clyde.json'), 'json'), again(at('clyde.bin'), 'arrayBuffer'), i.decode()]), map = new T.CanvasTexture(i); map.flipY = false; map.colorSpace = 'srgb'; map.anisotropy = 4;
+  const i = new Image(); i.crossOrigin = 'anonymous'; i.src = at('clyde.jpg'); const [info, bin] = await Promise.all([again(at('clyde.json'), 'json'), again(at('clyde.bin'), 'arrayBuffer'), i.decode()]), map = new T.CanvasTexture(i); map.flipY = false; map.colorSpace = 'srgb'; map.anisotropy = 4;
   const m = new T.MeshStandardMaterial({ map, roughness: .78 }), paint = { value: new T.Color(coat) }; m.onBeforeCompile = s => { s.uniforms.uCoat = paint; s.fragmentShader = 'uniform vec3 uCoat;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), fur = (1. - smoothstep(.05, .16, hi)) * (1. - smoothstep(.3, .6, (hi - lo) / max(hi, .01) - .25)); diffuseColor.rgb = mix(c, uCoat * clamp(.45 + hi * 24., .5, 1.25), fur); }'); };
   return new Pit(T, info.moving.pit, bin, m);
 }

@@ -1,9 +1,10 @@
 // Animals that move with their own real skeletons, worked out on the graphics card, so every one of a herd can do something different. bake_beasts.mjs made the files models/beasts.*; who modelled each animal is in README.md and on the page.
+import { stored } from './stored.js';
 import { clamp, lerp } from './diorama.js';
 import { outdoors } from './wild.js';
 import { GAITS } from './prints.js';
 import { part } from './look.js';
-const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, at = n => new URL('./models/' + n, import.meta.url), turnTo = (a, b) => Math.atan2(sin(b - a), cos(b - a));
+const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, at = n => stored(n), turnTo = (a, b) => Math.atan2(sin(b - a), cos(b - a));
 let waiting = null, ready = null;
 const SKINS = { elephant: { 0: { map: 'beast_elephant0.jpg', normal: 'beast_elephant0_normal.jpg', rough: .92 }, 1: { map: 'beast_elephant1.jpg', rough: .12 } }, giraffe: { 0: { map: 'beast_giraffe0.jpg', normal: 'beast_giraffe0_normal.jpg', rough: .8 }, 1: { map: 'beast_giraffe1.jpg', rough: .12 }, 2: { map: 'beast_giraffe2.webp', rough: .6, cut: true } }, zebra: { 0: { map: 'beast_zebra0.jpg', rough: .78 } } };
 export const KNOWN = {

@@ -1,4 +1,5 @@
 // Jay Peak in Vermont: the real mountain, its trails, lifts and buildings, seen from the valley side. Right is north and the front is east, so the runs come towards you.
+import { stored } from './stored.js';
 // Heights: Terrain Tiles. Trails, lifts, roads and buildings: © OpenStreetMap contributors. People, chairs, trees and machines share one scale, about three times life size, or nobody would see them.
 // The lights of the night runs, the snow guns and the groomers are our own idea of an evening there; the resort's real hours are not known here.
 import { Solid, clamp, lerp, hex, random } from './diorama.js';
@@ -9,7 +10,7 @@ import { loadExtras } from './extras.js';
 import { part } from './look.js';
 const W = 12, D = 8, UP = 1.35, SKIER = .016, CHAIR = .32, CAR = .45, REAL = SKIER / 1.75;   // people, chairs and tram cars, all in step with the firs; REAL: one metre of anything next to a person
 let data = null, asked = null, grid = null, ski = null;
-export const loadJay = T => asked ||= loadExtras(T, 'ski').then(q => { ski = q; }, e => console.warn('Simple chairs instead of the detailed ones:', e)).then(() => fetch('models/jay.json').then(r => { if (!r.ok) throw new Error('The mountain could not be loaded. Try again in a minute.'); return r.json(); }).then(q => { const b = Uint8Array.from(atob(q.h), c => c.charCodeAt(0)); grid = new Uint16Array(b.buffer); data = q; })).catch(e => { asked = null; throw e; });
+export const loadJay = T => asked ||= loadExtras(T, 'ski').then(q => { ski = q; }, e => console.warn('Simple chairs instead of the detailed ones:', e)).then(() => fetch(stored('jay.json')).then(r => { if (!r.ok) throw new Error('The mountain could not be loaded. Try again in a minute.'); return r.json(); }).then(q => { const b = Uint8Array.from(atob(q.h), c => c.charCodeAt(0)); grid = new Uint16Array(b.buffer); data = q; })).catch(e => { asked = null; throw e; });
 const KEEP = 'weatherglass.trailmap'; let ribbons = null, levels = [true, true, true, true, true];
 /** the trail map: every run in the colour of its sign */
 export const trailMap = () => { try { return localStorage.getItem(KEEP) === '1'; } catch { return false; } };
