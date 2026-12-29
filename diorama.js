@@ -5,6 +5,7 @@ import { raiseHomes } from './homes.js';
 import { EARTH_HEAD, earthOf, earthy } from './earth.js';
 import { realForest, treesReady } from './trees.js';
 import { lily } from './pond.js';
+import { Prints } from './prints.js';
 export const W = 12, D = 8, SEA = .1;
 const RX = 384, RZ = 256, GX = 481, GZ = 321;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, f) => a + (b - a) * f;
@@ -280,6 +281,7 @@ export class Diorama {
     for (const { solid, at } of desc.props || []) this.repeat(solid, at, add);
     if (desc.homes?.length) raiseHomes(this, desc.homes, add);
     if (desc.roads?.length) this.traffic(desc, add);
+    this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
     desc.extras?.(group, this, add);
     ctx.fields.clear();
   }
