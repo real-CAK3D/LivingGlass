@@ -6,6 +6,7 @@ import { loadModels } from './wild.js';
 import './scene.js';                                                  // the scene must be up before anything here runs
 import { Diorama } from './diorama.js';
 import { SCENES } from './places.js';
+import { WORLD, WANTS } from './world.js';
 import { SIZES, myArea } from './area.js';
 import { Labels, holidays } from './names.js';
 import { Sky, Planes, Tags } from './sky.js';
@@ -91,8 +92,10 @@ function momentFor(tod) {                                             // the nex
   return today > now ? today : on(now + 86400);
 }
 function season(t) {
+  if (place?.local && PLACES[scene]?.green) return 1;                  // near the equator, and in the ice, the leaves do not turn
   const d = new Date(t * 1000), day = (d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
-  return ((day - 105) / 365.25 * 4 + (wx.latitude < 0 ? 2 : 0) + 8) % 4;
+  const s = ((day - 105) / 365.25 * 4 + (wx.latitude < 0 ? 2 : 0) + 8) % 4;
+  return s > 2.3 && s < 2.65 ? 2.3 + (s - 2.3) / .35 * .67 : s >= 2.65 && s < 3.35 ? 2.97 + (s - 2.65) / .7 * .38 : s;   // the last leaves are down by early December, and winter stays bare
 }
 
 // ---------- drive the scene ----------
@@ -505,7 +508,8 @@ let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden()
 $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []; if (q) say(q.feed(s[0], s[2])); };
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
-const NEEDS = { lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+Object.assign(SCENES, WORLD);
+const NEEDS = { ...WANTS, lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;

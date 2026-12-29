@@ -53,16 +53,21 @@ function angler(people, group, d, x, y, z) {
   d.cars = [...(d.cars || []), { live: true, car: true, pos: new T.Vector3(x, y + H * .6, z), name: 'Fishing off the jetty', fact: 'Been here since dawn. Nothing yet.' }];
 }
 /** palms, bananas and ferns that bend in the wind */
-function plant(g, group, d, ground, hut) {
-  const T = d.T, rnd = random(5), [, m0] = g.shapes('palm1')[0], blow = { value: 0 }, time = { value: 0 }, skin = outdoors(d.ctx)(m0), was = skin.onBeforeCompile; skin.roughness = .55; skin.color.setRGB(1.75, 1.7, 1.45); skin.alphaToCoverage = true;
+/** palms and other sea-shore plants that bend in the wind; spots: { palm1: [[x, y, z, size, turn, lean], ...], ... } */
+export function palms(g, group, d, spots) {
+  const T = d.T, [, m0] = g.shapes('palm1')[0], blow = { value: 0 }, time = { value: 0 }, skin = outdoors(d.ctx)(m0), was = skin.onBeforeCompile; skin.roughness = .55; skin.color.setRGB(1.75, 1.7, 1.45); skin.alphaToCoverage = true;
   skin.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { blow, palmTime: time }); s.vertexShader = 'uniform float blow, palmTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     { float ph = instanceMatrix[3].x * 3. + instanceMatrix[3].z * 5., h = max(transformed.y, 0.), away = length(transformed.xz); transformed.x += h * h * (blow * .22 + sin(palmTime * 1.3 + ph) * (.008 + blow * .05)); transformed.y += sin(palmTime * 2.6 + ph + transformed.x * 9. + transformed.z * 7.) * away * h * (.02 + blow * .09) - away * h * blow * .12; }`); }; skin.customProgramCacheKey = () => 'wg-palm';
+  for (const n in spots) if (spots[n].length) copies(T, group, [g.shapes(n)[0][0], skin], spots[n]);
+  d.tickers.push((dt, t) => { time.value = t; blow.value += (clamp(d.ctx.world.windEnergy || 0, 0, 1.4) - blow.value) * Math.min(1, dt); });
+}
+function plant(g, group, d, ground, hut) {
+  const rnd = random(5);
   const spots = { palm1: [], palm2: [], palm3: [], seabanana1: [], seabanana2: [], seafern: [] }, put = [];
   const clear = (x, z, r) => Math.hypot(x - hut[0], z - hut[1]) > .32 && put.every(p => Math.hypot(p[0] - x, p[1] - z) > r);
   for (let i = 0; i < 4000 && put.length < 34; i++) { const x = MID[0] + (rnd() - .5) * 4.2, z = MID[1] + (rnd() - .5) * 3.4, up = SHORE - far(x, z); if (up < .2 || up > .9 && rnd() < .45 || !clear(x, z, .23)) continue; put.push([x, z]); const out = Math.atan2(x - MID[0], z - MID[1]), s = .62 + rnd() * .42; spots['palm' + (1 + i % 3)].push([x, ground(x, z) - .02, z, s, out + (rnd() - .5), up < .5 ? .1 + rnd() * .2 : rnd() * .08]); }
   for (let i = 0, n = 0; i < 5000 && n < 90; i++) { const x = MID[0] + (rnd() - .5) * 3.8, z = MID[1] + (rnd() - .5) * 3, up = SHORE - far(x, z); if (up < .5 || Math.hypot(x - hut[0], z - hut[1]) < .34) continue; n++; const k = n % 3; spots[['seabanana1', 'seabanana2', 'seafern'][k]].push([x, ground(x, z) - .01, z, k === 2 ? .07 + rnd() * .06 : .16 + rnd() * .14, rnd() * 6.28]); }
-  for (const n in spots) if (spots[n].length) copies(T, group, [g.shapes(n)[0][0], skin], spots[n]);
-  d.tickers.push((dt, t) => { time.value = t; blow.value += (clamp(d.ctx.world.windEnergy || 0, 0, 1.4) - blow.value) * Math.min(1, dt); });
+  palms(g, group, d, spots);
 }
 
 /** everything under the surface */
