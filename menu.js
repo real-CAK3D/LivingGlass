@@ -24,7 +24,7 @@ export function menu(h) {
   function common(s) {                                                // what every outdoor scene can have its own way
     const out = [], own = (label, k, list, usual) => choice(label, h.mine(k, usual), list, v => { h.setMine(k, v === usual ? undefined : v); h.resettle(); });
     if (s === 'iceland') out.push(heading('Iceland'), own('Geyser', 'geyser', [[90, 'Now and then'], [34, 'Normal'], [14, 'Often']], 34));
-    if (s === 'hawaii') out.push(heading('Hawaii'), own('Volcano', 'volcano', [[0, 'Quiet'], [1, 'Normal'], [2, 'Roaring']], 1));
+    if (s === 'hawaii') out.push(heading('Hawaii'), own('Volcano', 'volcano', [[0, 'Quiet'], [1, 'Normal'], [2, 'Roaring']], 1), own('Whales leap', 'whales', [[140, 'Now and then'], [55, 'Normal'], [22, 'Often']], 55));
     if (s === 'paris') out.push(heading('Paris'), own('Tower sparkle', 'sparkle', [[0, 'Off'], [1, 'Every hour'], [2, 'All night']], 1));
     const parts = h.parts(); out.push(heading('In this scene'), ...parts.map(k => toggle(k === 'people' && s === 'jay' ? 'Skiers' : PARTS[k] || k, !h.mine('no ' + k), v => h.setMine('no ' + k, v ? undefined : true))), toggle('Tracks on the ground', !h.mine('no tracks'), v => h.setMine('no tracks', v ? undefined : true)));
     out.push(own('Wind', 'wind', [[null, 'As it is'], [.05, 'Still'], [.6, 'Breezy'], [1.7, 'Strong']], null), own('Clouds', 'no clouds', [[undefined, 'As they are'], [true, 'Only with rain']], undefined), own('Snow lying', 'snow', [[undefined, 'As it is'], ['none', 'None'], ['deep', 'Deep']], undefined), note(h.live() ? 'Clouds and snow normally follow the real weather.' : 'Clouds and snow here work while Live is on.'));
