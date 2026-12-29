@@ -67,6 +67,12 @@ export async function overture(theme) { const t = new TextDecoder().decode(await
 // ---------- aerial photos (USDA NAIP, United States only): infrared, red and green, which shows living plants ----------
 const PC = 'https://planetarycomputer.microsoft.com/api/', lonOf = x => x / N * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / N))) * 180 / Math.PI;
 /** win: {x0, y0, x1, y1} in map squares; w, h: size of the result. Returns { rgb, nir } pixel arrays, or null where there are no photos. */
+/** The ground from space, in real colours, about 10 m to a dot: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0). Only asked for around the famous wild places, never for where someone is. */
+export async function fromSpace(list, win, w, h) {
+  const sx = w / (win.x1 - win.x0), sy = h / (win.y1 - win.y0), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; let bad = 0;
+  await Promise.all(list.map(async ([x, y]) => { try { const p = await createImageBitmap(new Blob([await get(`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${Z}/${y}/${(x + N) % N}.jpg`)])); g.drawImage(p, (x - win.x0) * sx, (y - win.y0) * sy, sx + .5, sy + .5); p.close(); } catch { bad++; } }));
+  return bad > list.length * .3 ? null : { canvas: c, rgb: g.getImageData(0, 0, w, h).data, w, h };
+}
 export async function aerial(list, win, w, h, zoom) {
   const lat = latOf(list[0][1]), lon = lonOf(list[0][0]); if (lat < 24 || lat > 50 || lon < -125.5 || lon > -66) return null;
   const xs = list.map(t => t[0]), ys = list.map(t => t[1]), e = 1e-4, bbox = [lonOf(Math.min(...xs)) + e, latOf(Math.max(...ys) + 1) + e, lonOf(Math.max(...xs) + 1) - e, latOf(Math.min(...ys)) - e].map(v => v.toFixed(5)).join();

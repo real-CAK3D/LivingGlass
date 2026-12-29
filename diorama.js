@@ -242,7 +242,7 @@ export class Diorama {
     this.undo.push(() => { for (const [k, v] of ctx.events.map) for (const f of [...v]) if (!had.get(k)?.has(f)) v.delete(f); ctx.input.handlers = ctx.input.handlers.filter(h => hands.has(h)); });
 
     const H = new Float32Array(GX * GZ); for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) H[j * GX + i] = desc.ground((i / (GX - 1) - .5) * W, (j / (GZ - 1) - .5) * D);
-    const height = this.height = sampleGrid(H, GX, GZ), wetAt = (x, z) => height(x, z) < .1, anyWater = H.some(v => v < .085), sheet = this.paintSheet(desc);
+    const height = this.height = sampleGrid(H, GX, GZ), wetAt = (x, z) => height(x, z) < .1, _o = this.over = desc.deck ? (x, z) => Math.max(height(x, z), desc.deck(x, z)) : height, anyWater = H.some(v => v < .085), sheet = this.paintSheet(desc);
     const far = anyWater ? distance(wetAt) : () => 9, shoreW = desc.shoreW ?? .6;
     this.wetAt = wetAt; this.grassy = (x, z) => far(x, z) < .06 ? 0 : (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1); const edge = [];
     if (anyWater) for (let j = 0; j < 160; j++) for (let i = 0; i < 240; i++) { const x = (i / 240 - .5) * 11.8, z = (j / 160 - .5) * 7.8, d = far(x, z); if (Math.abs(height(x, z) - .1) < .06 && d < .15) edge.push([x, z]); }
@@ -428,7 +428,7 @@ export class Diorama {
       q.s += q.v * q.dir * dt * (look.traffic && q.f != null ? clamp(q.f, .07, 1) : 1); if (q.s > q.w.len || q.s < 0) { const go = joint(ways, q.w, q.s < 0 ? q.w.pts[0] : q.w.pts.at(-1), .12, rnd); if (go) Object.assign(q, go); else { const n = ways[Math.floor(rnd() * ways.length)]; q.w = n; q.dir = rnd() < .5 ? 1 : -1; q.s = q.dir > 0 ? 0 : n.len; } }
       const { pts, s, w } = q.w; let j = 1; while (j < s.length - 1 && s[j] < q.s) j++; q.f = pts.flow?.[j - 1] ?? null; const a = pts[j - 1], b = pts[j], f = clamp((q.s - s[j - 1]) / (s[j] - s[j - 1] || 1), 0, 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l * q.dir, dz = (b[1] - a[1]) / l * q.dir;
       const x = lerp(a[0], b[0], f) - dz * w * .23, z = lerp(a[1], b[1], f) + dx * w * .23, inside = Math.abs(x) < 5.9 && Math.abs(z) < 3.9;
-      o.position.set(x, this.height(x, z) + .004 + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0), z); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.setScalar(inside ? L : 1e-5); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
+      o.position.set(x, this.over(x, z) + .004 + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0), z); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.setScalar(inside ? L : 1e-5); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
   }
   update(dt) {
     if (!this.group) return;

@@ -10,6 +10,7 @@ import { Diorama } from './diorama.js';
 import { SCENES } from './places.js';
 import { WORLD, WANTS } from './world.js';
 import { SIZES, myArea } from './area.js';
+import { STYLES, REAL, viewNames } from './styles.js';
 import { Labels, holidays } from './names.js';
 import { Sky, Planes, Tags } from './sky.js';
 import { Streets, Fireworks } from './streets.js';
@@ -522,7 +523,15 @@ function hold() {                                                     // keep th
 }
 function release() { const s = still; still = null; if (s) { s.style.opacity = 0; setTimeout(() => s.remove(), 500); } }
 let seasonBefore = null;   // Jay Peak is shown in winter; the season you had comes back when you leave
+/** the scene the settings and the buttons go by: Paris is built like an area, but it is a scene of its own */
+const key = () => scene === 'area' && visit?.of in REAL ? visit.of : scene;
+/** a famous place built from the real map, close by, in its streets, or from far above */
+function realView(k, how = REAL[k] || 'area') { visit = { ...PLACES[k], of: k, style: k, local: undefined }; at = null; const p = showScene('area', how); if (on) refresh(true); return p; }
+/** a place someone typed that lies next to one we know looks like it */
+const styleFor = v => { if (v.style !== undefined) return; v.style = Object.keys(STYLES).find(k => { const p = PLACES[k]; return Math.hypot((p.lat - v.lat) * 111, (p.lon - v.lon) * 111 * Math.cos(p.lat * Math.PI / 180)) < ({ paris: 6, venice: 3, times: 9, tokyo: 12, giza: 3, cape: 1.5 }[k] || 0); }) || null; };
 async function showScene(name, how = size) {
+  if (name in REAL) return realView(name); if (name !== 'area' && visit?.of) { visit = null; at = null; if (on) refresh(true); }
+  if (name === 'area' && visit) { styleFor(visit); if (visit.of) { const c = STYLES[visit.of]?.at?.[how], p = PLACES[visit.of]; Object.assign(visit, { lat: c?.[0] ?? p.lat, lon: c?.[1] ?? p.lon, name: c?.[2] || p.name }); } }
   if (name === 'jay' && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (name !== 'jay' && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
   finger.drop();
   const id = ++sceneRun; building = true; scene = name; if (on && away() !== (place?.local ? place : null)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
@@ -534,9 +543,9 @@ async function showScene(name, how = size) {
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
     } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
-    { const v = mine(name, 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
+    { const v = mine(key(), 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
-    if (name === 'garden') { plants.draw(); } store.set('scene', name); store.set('size', how);
+    if (name === 'garden') { plants.draw(); } store.set('scene', key()); if (!visit?.of) store.set('size', how);
     if (live()) settle(1);
   } catch (e) {
     if (id !== sceneRun) return;
@@ -787,11 +796,12 @@ $('lv-go').onsubmit = async e => {
   } catch { if (id === goRun) out.textContent = 'The place search did not answer. Try again in a minute.'; }
 };
 function drawScenes() {
-  $('lv-area-name').textContent = visit ? visit.name : 'My area';
+  $('lv-area-name').textContent = visit && !visit.of ? visit.name : 'My area'; const real = scene === 'area' ? visit?.of : STYLES[scene] ? scene : null;
   $('lv-names-tools').hidden = building || glass.name !== 'area'; $('lv-names-on').setAttribute('aria-pressed', names.on); $('lv-lights-on').setAttribute('aria-pressed', lightsOn); $('lv-lights-on').hidden = !holidays() || glass.desc?.size === 'town';
   const b = (label, active, go) => { const n = document.createElement('button'); n.type = 'button'; n.textContent = label; n.setAttribute('aria-pressed', active); n.onclick = go; return n; };
-  $('lv-area').replaceChildren(...Object.entries(SIZES).map(([k, v]) => b(v[0], scene === 'area' && size === k, () => showScene('area', k))), ...(visit ? [b('Back to my area', false, () => { visit = null; at = null; showScene('area'); if (on) refresh(true); })] : []));
-  $('lv-looks').replaceChildren(b('Original valley', scene === 'valley', () => showScene('valley')), ...Object.entries(SCENES).map(([k, v]) => b(v[0], scene === k, () => showScene(k))));
+  $('lv-area').replaceChildren(...Object.entries(SIZES).map(([k, v]) => b(v[0], scene === 'area' && !visit?.of && size === k, () => { if (visit?.of) { visit = null; at = null; if (on) refresh(true); } showScene('area', k); })), ...(visit && !visit.of ? [b('Back to my area', false, () => { visit = null; at = null; showScene('area'); if (on) refresh(true); })] : []));
+  $('lv-looks').replaceChildren(b('Original valley', scene === 'valley', () => showScene('valley')), ...Object.entries(SCENES).map(([k, v]) => b(v[0], scene === k || real === k, () => showScene(k))));
+  $('lv-views-name').hidden = $('lv-views').hidden = !real; if (real) { $('lv-views-name').textContent = `${SCENES[real]?.[0] || PLACES[real].name}, from the real map`; $('lv-views').replaceChildren(...(real in REAL ? [] : [b('The scene', scene === real, () => showScene(real))]), ...Object.entries(viewNames(real)).map(([k, v]) => b(v, scene === 'area' && size === k, () => { if (visit?.of === real) showScene('area', k); else realView(real, k); }))); }
   $('lv-scene-note').textContent = building ? stage : sceneNote;
   if (building && scene !== 'valley') { clearTimeout(msgTimer); $('lv-msg').textContent = stage; $('lv-msg').hidden = false; told = true; } else if (told) { told = false; say(''); }
   $('lv-scene').setAttribute('aria-expanded', !$('lv-scenes').hidden);
@@ -825,16 +835,16 @@ for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']
 setInterval(() => { document.body.classList.toggle('lv-still-life', look.idle && idle() > 8 && !sheetOpen() && !trails.ride); }, 500);
 { const turn = rig.update; rig.update = t => { if (look.turn && idle() > 5 && !following && !trails.ride && !sheetOpen()) rig.goal.theta += t * [0, .02, .06][look.turn]; turn(t); }; }
 let lock = null; const wake = async () => { try { if (look.awake && !document.hidden && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!look.awake) await lock?.release(); } catch { /* the phone said no, for example with a low battery */ } }; onLook(k => { if (k === 'awake') wake(); }); document.addEventListener('visibilitychange', wake); wake();
-let toured = performance.now(); setInterval(() => { if (!look.tour || document.hidden || building || idle() < 45 || sheetOpen() || trails.ride || replay || following) return; if (performance.now() - Math.max(toured, 0) < look.tour * 6e4) return; toured = performance.now(); const l = ['valley', ...Object.keys(SCENES)].filter(k => k !== 'garden'); showScene(l[(l.indexOf(scene) + 1) % l.length]); }, 5000); onLook(k => { if (k === 'tour') toured = performance.now(); });
+let toured = performance.now(); setInterval(() => { if (!look.tour || document.hidden || building || idle() < 45 || sheetOpen() || trails.ride || replay || following) return; if (performance.now() - Math.max(toured, 0) < look.tour * 6e4) return; toured = performance.now(); const l = ['valley', ...Object.keys(SCENES)].filter(k => k !== 'garden'); showScene(l[(l.indexOf(key()) + 1) % l.length]); }, 5000); onLook(k => { if (k === 'tour') toured = performance.now(); });
 /** jump to the next dark hour and look up */
 async function tonight() {
   if (terra || glass.desc?.inside) return say('Pick an outdoor scene first.'); if (!on) start(); for (let i = 0; i < 60 && !(wx && place && target); i++) await new Promise(r => setTimeout(r, 250)); if (!live()) return say('The weather has to load first. Try again in a moment.');
   let t = Date.now(); for (let i = 0; i < 150 && astro.look(astro.sun(t).at, t, place)[0] > -14; i++) t += 6e5; goTo(Math.abs(t - Date.now()) < 6e5 ? null : t / 1000); if (!look.lines) setLook('lines', 1); if (!look.figures) setLook('figures', true); rig.goal.radius = Math.min(far.maxRadius || 15, 13.5 / (rig.fit || 1)); rig.goal.phi = 1.42; rig.goalTarget.set(0, 3.1, 0); say(`The sky at ${clock(target.t)}. Tap a star, a figure or a moving dot.`);
 }
-const inScene = () => { const s = new Set(); glass.group?.traverse?.(o => { if (o.userData.part) s.add(o.userData.part); }); if (glass.sails && ['venice', 'park', 'hawaii', 'amazon', 'paris'].includes(glass.name)) s.add('boats'); return [...s]; };
+const inScene = () => { const s = new Set(); glass.group?.traverse?.(o => { if (o.userData.part) s.add(o.userData.part); }); if (glass.sails && ['venice', 'park', 'hawaii', 'amazon', 'paris'].includes(glass.name) || glass.sails && glass.desc?.style) s.add('boats'); return [...s]; };
 // ---------- the menu button and the settings page ----------
 const SHEETS = ['lv-trails', 'lv-panel', 'lv-scenes', 'lv-around', 'lv-plants', 'lv-terra', 'lv-card', 'lv-map-panel', 'lv-settings'];
-menu({ look, setLook, mine: (k, u) => mine(scene, k, u), setMine: (k, v) => setMine(scene, k, v), appMine: (k, u) => mine('app', k, u), setApp: (k, v) => setMine('app', k, v), parts: inScene, tonight, planes: () => planes.on, flipPlanes: () => $('lv-planes-on').click(), live: () => on, outside: () => !terra && !glass.desc?.inside, resettle: () => { if (live()) { apply(false); settle(1); } }, roads: () => roads, saveView: () => setMine(scene, 'view', { theta: rig.goal.theta, phi: rig.goal.phi, radius: rig.goal.radius, at: rig.goalTarget.toArray() }), track, store, say, pane: ctx.renderer.domElement, scene: () => scene, isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
+menu({ look, setLook, mine: (k, u) => mine(key(), k, u), setMine: (k, v) => setMine(key(), k, v), appMine: (k, u) => mine('app', k, u), setApp: (k, v) => setMine('app', k, v), parts: inScene, tonight, planes: () => planes.on, flipPlanes: () => $('lv-planes-on').click(), live: () => on, outside: () => !terra && !glass.desc?.inside, resettle: () => { if (live()) { apply(false); settle(1); } }, roads: () => roads, saveView: () => setMine(key(), 'view', { theta: rig.goal.theta, phi: rig.goal.phi, radius: rig.goal.radius, at: rig.goalTarget.toArray() }), track, store, say, pane: ctx.renderer.domElement, scene: () => key(), isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
   follow: () => { if (!me?.live || !me.group.visible) return say('You are not in this view. Open My area without a searched place.'); follow(me); },
   toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
   sounds: () => sounds.on, setSounds: v => { sounds.on = v; store.set('sounds', v); if (!v) for (const b of Object.values(sounds.beds)) b.g.gain.value = 0; }, family, days: dayList, playDay, forgetDays, replaying: () => !!replay, stopDay: endDay, seeFamily: m => { follow(m); },

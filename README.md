@@ -58,6 +58,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - Data: Open-Meteo (weather), National Weather Service (US warnings), Iowa Environmental Mesonet (US radar and HRRR forecast), RainViewer (radar elsewhere), OpenStreetMap (map). No keys.
 - `look.js`: what is shown, for the whole app and for each scene, saved on the device. `part()` groups people, animals or boats so they can be switched off.
 - `traffic.js`: real traffic in "My area" from TomTom: coloured roads, crashes, roadwork and closures. The cars are made up but drive at the real speed. It needs a free TomTom key in the server setting `TOMTOM_API_KEY`; without one it stays off. The key never goes to the page, and only whole map squares are asked for.
+- Ground of the famous wild places (Everest, the Amazon and so on): [Sentinel-2 cloudless 2016](https://s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2016 and 2017, CC BY 4.0. Only asked for around those places, never for where you are
 - More data: adsb.fi (planes), adsbdb (flight routes, can be wrong, and owners), airport-data.com (plane photos), CelesTrak (satellites), d3-celestial (stars), Bing News, Wikipedia, USGS (earthquakes), NOAA (northern lights), NASA GIBS Black Marble (city light). Planes only show for right now. Locations sent are rounded: about 10 km for planes, 1 km for weather and stories
 - GPS only works on localhost or https.
 
