@@ -37,7 +37,7 @@ export async function myArea(place, size, quality, tell = () => {}) {
   const cx = (place.lon + 180) / 360 * N, s = Math.sin(place.lat * Math.PI / 180), cy = (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * N;
   const mpt = 40075016.7 * Math.cos(place.lat * Math.PI / 180) / N, k = mpt * U, rx = W / 2 / k, ry = D / 2 / k, us = place.lat > 24 && place.lat < 50 && place.lon > -125.5 && place.lon < -66;   // k: glass units per map square
   const list = []; for (let y = Math.floor(cy - ry); y <= Math.floor(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.floor(cx + rx); x++) list.push([x, y]);
-  tell('Getting the maps and aerial photos of your area…');
+  tell('Getting the maps and photos…');
   // Every source is asked for whole map squares about 2 km wide, so the exact spot stays on the device.
   const PW = { block: 900, area: 1300, town: 1500 }[size], PH = Math.round(PW * 2 / 3), pm = across / PW, theme = async (name, lim) => { const url = await overture(name), t = await Promise.all(list.map(([x, y]) => pmtile(url, Z, (x + N) % N, y))), seen = new Set(); return t.filter(q => q && !seen.has(q.z + '/' + q.x + '/' + q.y) && seen.add(q.z + '/' + q.x + '/' + q.y)); };
   const info = JSON.parse(new TextDecoder().decode(await get('https://tiles.openfreemap.org/planet', { keep: false })));
