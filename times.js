@@ -2,6 +2,7 @@
 // The buildings, vehicles, people and street things are real models (models/city.*, models/crowd.*). Every brand on the screens (models/ads.jpg) is made up.
 import { models, outdoors } from './wild.js';
 import { W, D, Solid, clamp, lerp, smooth, random, hex, pick } from './diorama.js';
+import { GAITS } from './prints.js';
 const U = .05, Y = .16, SLOPE7 = .225, SLOPEB = -.3375, ST = [-2, 2.2], WALK = .42, HALF = .3, CURB = .25;
 const av7 = z => -1.3 + SLOPE7 * (z + 4), bway = z => 1.45 + SLOPEB * (z + 4), west = z => Math.min(av7(z), bway(z)) - HALF - WALK, east = z => Math.max(av7(z), bway(z)) + HALF + WALK, EDGE = 5.45;
 /** what the news ticker and the weather screen say; live.js keeps these up to date */
@@ -205,7 +206,7 @@ export function folk(d, crowd, glow, many, set, rnd, town) {
       q.size += clamp((q.rank < out ? 1 : 0) - q.size, -dt, dt); let go = false; if (q.p) {
         const step = q.v * dt; go = true; for (const [a, b, way] of q.p.gates) { const to = q.dir > 0 ? a - q.s : q.s - b; if (to > -.005 && to < .035 + Math.abs(q.off) * .4 && !green(way, clock, 8)) { go = false; break; } if (q.s > a && q.s < b) { q.s += q.dir * step * .45; if (q.size > .5) over.push(q); break; } }
         if (go) q.s += q.dir * step; if (q.s < 0 || q.s > q.p.len) { q.dir = q.s < 0 ? 1 : -1; q.s = clamp(q.s, 0, q.p.len); q.off = -q.off; } spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; const to = Math.atan2(w.dx * q.dir, w.dz * q.dir); q.turn += Math.atan2(Math.sin(to - q.turn), Math.cos(to - q.turn)) * (1 - Math.exp(-dt * 6)); }
-      const b = bodies[q.kind], hid = Math.abs(q.x) > 5.92 || Math.abs(q.z) > 3.92, k = hid ? 1e-5 : q.tall * Math.max(q.size, 1e-4), y = Y + .003 + q.up + (q.up ? 0 : Math.min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * d.lift * .4); (go ? b.wt : b.st).array[go ? b.n : b.m] = q.tone ??= (i * .618034) % 1; if (go) set(b.walk, b.n++, q.x, y, q.z, q.turn, k); else set(b.stand, b.m++, q.x, y, q.z, q.turn + (q.stay ? Math.sin(clock * .25 + i) * .3 : 0), k); if (wet) set(tops, i, q.x + Math.cos(q.turn) * .008, y, q.z, q.turn, i % 4 ? k : 1e-5);
+      const b = bodies[q.kind], hid = Math.abs(q.x) > 5.92 || Math.abs(q.z) > 3.92, k = hid ? 1e-5 : q.tall * Math.max(q.size, 1e-4), y = Y + .003 + q.up + (q.up ? 0 : Math.min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * d.lift * .4); (go ? b.wt : b.st).array[go ? b.n : b.m] = q.tone ??= (i * .618034) % 1; if (go && !hid && !q.up && q.size > .8) d.prints?.walk(q, q.x, q.z, Math.PI / 2 - q.turn, GAITS.person, q.tall / 1.75); if (go) set(b.walk, b.n++, q.x, y, q.z, q.turn, k); else set(b.stand, b.m++, q.x, y, q.z, q.turn + (q.stay ? Math.sin(clock * .25 + i) * .3 : 0), k); if (wet) set(tops, i, q.x + Math.cos(q.turn) * .008, y, q.z, q.turn, i % 4 ? k : 1e-5);
     });
     for (const b of bodies) { b.walk.count = b.n; b.stand.count = b.m; b.wt.needsUpdate = b.st.needsUpdate = true; b.walk.instanceMatrix.needsUpdate = b.stand.instanceMatrix.needsUpdate = true; } if (wet) tops.instanceMatrix.needsUpdate = true;
   }; run.over = over; return run;

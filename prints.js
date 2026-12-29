@@ -8,10 +8,11 @@ export const GAITS = {
 const SPOTS = 520;
 export class Prints {
   /** soft(x, z): how loose the bare ground is, 0 to 1; tint: colour of what flies up from it */
-  constructor(d, { soft = 0, tint = '#b99a6b' } = {}) {
-    const { ctx, T } = d; Object.assign(this, { d, T, soft: typeof soft === 'function' ? soft : () => soft, loose: typeof soft === 'function' || soft > 0, n: ctx.quality.pick(1400, 2800, 4200), next: 0, who: new Map(), age: { value: 0 }, m: d.unit || d.desc.unit });
+  constructor(d, more) {
+    const s = d.desc, loose = { desert: 1, scorpions: 1, spiders: .7, snakes: .85 }[s.name] ?? (s.sand ? 1 : s.strata ? .75 : 0), { soft = loose && ((x, z) => loose * (s.bare ? s.bare(x, z) : 1)), tint = s.name === 'spiders' ? '#5d4631' : s.strata && s.name !== 'desert' ? '#b5683f' : '#c8a874' } = more || {};
+    const { ctx, T } = d; Object.assign(this, { d, T, soft: typeof soft === 'function' ? soft : () => soft, loose: typeof soft === 'function' || soft > 0, n: ctx.quality.pick(2000, 4500, 7000), next: 0, who: new Map(), age: { value: 0 }, m: d.unit || d.desc.unit });
     const g = new T.InstancedBufferGeometry(), q = [], ix = [], K = 3; for (let j = 0; j <= K; j++) for (let i = 0; i <= K; i++) q.push(i / K * 2 - 1, 0, j / K * 2 - 1); for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const a = j * (K + 1) + i; ix.push(a, a + K + 1, a + 1, a + 1, a + K + 1, a + K + 2); } g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.setIndex(ix);
-    this.at = ['aA', 'aB', 'aC'].map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(this.n * 4), 4); a.setUsage(35048); g.setAttribute(k, a); return a; }); g.instanceCount = 0; this.g = g;
+    this.at = ['aA', 'aB', 'aC'].map(k => { /* only what is new goes to the graphics card */ const a = new T.InstancedBufferAttribute(new Float32Array(this.n * 4), 4); a.setUsage(35048); g.setAttribute(k, a); return a; }); g.instanceCount = 0; this.g = g;
     const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, side: T.DoubleSide,
       uniforms: { ...ctx.uniforms, uLift: { value: d.lift }, uAge: this.age, uEps: { value: this.m * .012 } },
       vertexShader: ctx.GLSL_COMMON + `
@@ -50,9 +51,9 @@ void main() {
   snow(x, z) { return this.d.ctx.fields.snowAt(clamp(x, -5.9, 5.9), clamp(z, -3.9, 3.9)); }
   /** leaves one mark; l and w are its full length and width in glass units */
   stamp(kind, x, z, turn, l, w, { life = 240, force = false } = {}) {
-    if (Math.abs(x) > 5.93 || Math.abs(z) > 3.93) return false; const { d } = this, soft = this.soft(x, z), snow = this.snow(x, z); if (!force && snow < .02 && soft < .05) return false; if (d.wetAt?.(x, z) && !(d.ctx.fields.lakeFrozen > .5 && snow > .02)) return false;
+    if (Math.abs(x) > 5.93 || Math.abs(z) > 3.93) return false; const { d } = this, cam = d.ctx.camera.position; if (w < Math.hypot(x - cam.x, z - cam.z, cam.y - 1) * .0011 && !force) return false; const soft = this.soft(x, z), snow = this.snow(x, z); if (!force && snow < .02 && soft < .05) return false; if (d.wetAt?.(x, z) && !(d.ctx.fields.lakeFrozen > .5 && snow > .02)) return false;
     const i = this.next, e = Math.max(l, .012) * .6, y = d.height(x, z), gx = clamp((d.height(x + e, z) - d.height(x - e, z)) / (2 * e), -3, 3), gz = clamp((d.height(x, z + e) - d.height(x, z - e)) / (2 * e), -3, 3); this.next = (i + 1) % this.n; this.g.instanceCount = Math.max(this.g.instanceCount, i + 1);
-    const S = kind === 'groove' || kind === 'edge' || kind === 'tyre' || kind === 'drag' ? .5 : .66; this.at[0].setXYZW(i, x, y, z, this.age.value); this.at[1].setXYZW(i, turn, l * S, w * .66, MARK[kind]); this.at[2].setXYZW(i, gx, gz, soft, life); for (const a of this.at) a.needsUpdate = true; return true;
+    const S = kind === 'groove' || kind === 'edge' || kind === 'tyre' || kind === 'drag' ? .5 : .66; this.at[0].setXYZW(i, x, y, z, this.age.value); this.at[1].setXYZW(i, turn, l * S, w * .66, MARK[kind]); this.at[2].setXYZW(i, gx, gz, soft, life); for (const a of this.at) { a.addUpdateRange?.(i * 4, 4); a.needsUpdate = true; } return true;
   }
   /** a walker, told where it is every frame; g is a gait, size how much bigger than life, in glass units per metre */
   walk(id, x, z, turn, g, size = this.m, more = {}) {
@@ -62,6 +63,8 @@ void main() {
   }
   /** a line that follows something sliding or rolling: a ski, a tyre, a tail */
   trail(id, kind, x, z, w, more = {}) { let q = this.who.get(id); if (!q) { this.who.set(id, { x, z }); return; } const dx = x - q.x, dz = z - q.z, gone = Math.hypot(dx, dz), step = more.step || w * 2.2; if (gone < step) return; if (gone < step * 6) this.stamp(kind, (x + q.x) / 2, (z + q.z) / 2, Math.atan2(dz, dx), gone * 1.16, w, more); q.x = x; q.z = z; }
+  /** both wheel tracks of a car: long, wide in metres */
+  wheels(id, x, z, turn, m = this.m, wide = 1.7, w = .24) { const s = Math.sin(turn) * wide / 2 * m, c = Math.cos(turn) * wide / 2 * m; for (const e of [-1, 1]) this.trail(id + e, 'tyre', x - s * e, z + c * e, w * m, { step: m * 2.6 }); }
   forget(id) { this.who.delete(id); }
   /** throws up a little of the ground: n grains, mostly towards a, at speed v */
   puff(x, z, n, a, v, size, rise = .8, y = null) {
