@@ -28,6 +28,8 @@ for old, new in [
     ('p=.022*e', 'p=.008*e'),  # wiped glass stays clear about two minutes
     # A broken or negative brightness in one dot can turn the whole picture black on some phones, through the glow effect. Clean it first.
     ('this.composer.addPass(this.renderPass),this.bloom=', 'this.composer.addPass(this.renderPass),this.composer.addPass(new Gh({uniforms:{tDiffuse:{value:null}},vertexShader:Cd.vertexShader,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;float k(float v){return v>=0.&&v<400.?v:(v>=400.?400.:0.);}void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(k(c.r),k(c.g),k(c.b),1.);}`})),this.bloom='),
+    # with smooth edges on, the colour of a tiny triangle can be read just outside it and come out below zero: black specks on far trees
+    ('diffuseColor *= vColor;', 'diffuseColor *= max(vColor, vec4(0.));'),
     # lights glow less the closer you look, so a lamp does not turn into a white blob
     # rounding could put this a hair below 0, and pow() of that is not a number: a glaring line on the water in line with the sun or moon
     ('float az = dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5;', 'float az = wSat(dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5);'),
