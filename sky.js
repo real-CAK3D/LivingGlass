@@ -3,6 +3,7 @@ import { look } from './look.js';
 import { Solid, clamp, hex } from './diorama.js';
 import * as A from './astro.js';
 import { get } from './mapdata.js';
+import { loadAircraft, aircraftReady, looks, build } from './aircraft.js';
 
 const DATA = 'https://cdn.jsdelivr.net/npm/d3-celestial@0.7.35/data/';
 const json = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('no answer from ' + url.slice(0, 40)); return r.json(); };
@@ -143,7 +144,7 @@ export class Planes {
   prop() { const s = new Solid(), w = [.88, .87, .83], r = [.55, .12, .1]; s.box(0, -.012, 0, .15, .03, .024, w); s.box(.02, .016, 0, .06, .016, .022, [.1, .13, .16]); s.box(.025, .03, 0, .036, .005, .24, w); s.box(-.08, 0, 0, .026, .004, .08, w); s.box(-.085, 0, 0, .025, .045, .004, r); s.box(.078, -.032, 0, .003, .068, .006, [.25, .25, .25]); return { geo: s.geometry(), tip: .12, at: .02, tail: -.09, long: .17 }; }
   heli() { const s = new Solid(), w = [.2, .3, .42]; s.box(.02, -.018, 0, .08, .042, .04, w); s.box(-.065, .002, 0, .1, .012, .01, w); s.box(-.115, -.005, 0, .012, .035, .004, w); for (const z of [-.02, .02]) s.box(.02, -.034, z, .08, .004, .004, [.3, .3, .3]); const o = new Solid(); for (const t of [0, 1.571]) o.box(0, 0, 0, .19, .002, .009, [.12, .12, .12], t); return { geo: s.geometry(), rotor: o.geometry(), tip: .02, at: .02, tail: -.12, long: .16 }; }
   async poll(at) {
-    this.busy = true;
+    this.busy = true; loadAircraft(this.T).then(() => { if (aircraftReady()) for (const p of this.list.values()) this.dress(p); });
     try {
       const got = await json(`/api/planes?lat=${at.lat.toFixed(1)}&lon=${at.lon.toFixed(1)}`), skew = Date.now() / 1000 - got.now, seen = new Set(); if (!this.hooks.at()) return;
       for (const q of got.planes) {
@@ -155,10 +156,16 @@ export class Planes {
       for (const [k, p] of this.list) if (!seen.has(k) && Date.now() / 1000 - p.last > 25) this.drop(k); this.note = ''; this.routeNext();
     } catch (e) { this.note = 'The flight tracker is not answering right now.'; } finally { this.busy = false; }
   }
+  /** swaps the simple shape for the detailed one */
+  dress(p, q = p.info) {
+    if (p.craft || !aircraftReady()) return; const l = looks(q), c = p.craft = build(l); for (const m of [...p.o.children]) p.o.remove(m); p.rotor = null; p.o.add(c.group); p.shape = c; p.kind = l.model === 'heli' ? 'heli' : l.model === 'prop' ? 'prop' : 'jet';
+    if (p.kind === 'jet') this.wake(p); else p.trail = null; p.o.traverse(m => { m.frustumCulled = false; }); p.name = this.title(p, q);
+  }
+  wake(p) { p.trail = new this.T.Mesh(this.trail, this.trailSkin); p.trail.position.x = p.shape.tail; p.trail.renderOrder = 5; p.trail.userData.noReflect = true; p.trail.visible = false; p.o.add(p.trail); }
   add(q) {
     const T = this.T, kind = q.category === 'A7' ? 'heli' : /^A[45]$/.test(q.category) ? 'heavy' : q.category === 'A1' || /^(C1|C2|P28|PA|BE3|SR2|DA4|M20)/.test(q.t || '') ? 'prop' : 'jet', shape = this.shapes[kind], o = new T.Group(), body = new T.Mesh(shape.geo, this.skin); body.castShadow = false; o.add(body); o.scale.setScalar(.001);
     const p = { o, kind, shape, plane: true, pos: o.position, call: (q.flight || '').trim(), born: performance.now(), r: Math.random() * 9 }; if (shape.rotor) { p.rotor = new T.Mesh(shape.rotor, this.skin); p.rotor.position.set(.02, .03, 0); o.add(p.rotor); }
-    if (kind === 'jet' || kind === 'heavy') { p.trail = new T.Mesh(this.trail, this.trailSkin); p.trail.position.x = shape.tail; p.trail.renderOrder = 5; p.trail.userData.noReflect = true; p.trail.visible = false; o.add(p.trail); } o.traverse(m => { m.frustumCulled = false; }); this.group.add(o); p.name = this.title(p, q); return p;
+    if (kind === 'jet' || kind === 'heavy') this.wake(p); this.dress(p, q); o.traverse(m => { m.frustumCulled = false; }); this.group.add(o); p.name = this.title(p, q); return p;
   }
   title(p, q = p.info) { const r = p.route; if (r) return `${r.airline ? `${r.airline} ${p.call.replace(/^[A-Z]+0*/, '')}` : p.call} to ${r.to.city}`; const l = LINES[p.call.slice(0, 3)]; if (/^[A-Z]{3}\d/.test(p.call)) return l ? `${l} ${p.call.slice(3).replace(/^0+/, '')}` : p.call; return p.kind === 'heli' ? 'Helicopter' : q?.desc ? q.desc.toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase()).slice(0, 26) : p.kind === 'prop' ? 'Small plane' : 'Aircraft'; }
   drop(k) { const p = this.list.get(k); if (p) { this.group.remove(p.o); p.gone = true; this.list.delete(k); } }
@@ -185,7 +192,7 @@ export class Planes {
       const f = 1 - Math.exp(-dt * .9), a = p.de * f, b = p.dn * f, h = p.dm * f; p.de -= a; p.dn -= b; p.dm -= h; p.e += Math.sin(p.track) * p.v * dt + a; p.n += Math.cos(p.track) * p.v * dt + b; p.m = Math.max(60, p.m + p.climb * dt + h);
       const d = ((p.track - p.turn + 9.4248) % 6.2832) - 3.1416, step = d * (1 - Math.exp(-dt * 1.2)); p.turn += step; p.bank = (p.bank || 0) + (clamp(step / Math.max(dt, .001) * 2.2, -.5, .5) - (p.bank || 0)) * Math.min(1, dt * 2);
       const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1); p.o.visible = edge > 0; p.o.position.set(x, high(p.m), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; if (!p.o.visible) continue;
-      if (p.rotor) p.rotor.rotation.y += dt * 24;
+      if (p.craft) p.craft.step(dt, p.o.position.distanceTo(this.ctx.camera.position) < p.shape.long * 9); if (p.rotor) p.rotor.rotation.y += dt * 24;
       if (p.trail) { const l = p.m > 8000 ? clamp(2.2 * (p.m - 8000) / 1500, 0, 2.2) : 0; p.trail.visible = l > .1 && look.trails; const back = Math.min(l, clamp(Math.min((x + 5.85 * Math.sign(Math.sin(p.turn) || 1)) / (Math.sin(p.turn) || 1e-6), (-z + 3.85 * Math.sign(Math.cos(p.turn) || 1)) / (Math.cos(p.turn) || 1e-6)), .05, 9)); p.trail.scale.set(back, 1, .05); }
       if (k < 590) { const s = Math.sin(p.turn), q = Math.cos(p.turn), put = (along, side, r, g, b_) => { P.setXYZ(k, x + s * along + q * side, p.o.position.y + .004, z - q * along + s * side); c.setXYZ(k++, r * night * size, g * night * size, b_ * night * size); }, blink = (t * .9 + p.r) % 1 < .07 ? 3 : 0, red = (t * .7 + p.r) % 1 < .14 ? 2.2 : 0; put(p.shape.at, -p.shape.tip, .9, .05, .03); put(p.shape.at, p.shape.tip, .05, .8, .2); put(p.shape.tail, 0, blink, blink, blink); put(0, 0, red, red * .08, red * .04); if (p.m < 3000 && p.kind !== 'heli') put(p.shape.long * .4, 0, 1.6, 1.5, 1.25); }
     }
