@@ -12,7 +12,7 @@ import { Sky, Planes, Tags } from './sky.js';
 import { Streets, Fireworks } from './streets.js';
 import { Track } from './track.js';
 import { menu } from './menu.js';
-import { loadJay } from './jay.js';
+import { loadJay, JAY } from './jay.js';
 import { use as useLayout, layouts, layoutOf, setLayout, NAMES as LAYOUTS } from './layout.js';
 import { Me } from './me.js';
 import { Shop } from './shop.js';
@@ -214,7 +214,7 @@ const json = async url => { const r = await fetch(url, { signal: AbortSignal.tim
 async function refresh(first) {
   const id = ++run; busy = true; drawBar();
   try {
-    const p = visit || town || await whereAmI();
+    const p = scene === 'jay' ? JAY : visit || town || await whereAmI(), back = place === JAY;   // the mountain has its own weather
     if (id !== run) return;
     const vars = 'temperature_2m,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m';
     // Rounded to about 1 km: close enough for weather, and the exact spot stays on the device.
@@ -225,7 +225,7 @@ async function refresh(first) {
     if (moved) { sky3.moved(); planes.clear(); passList = null; gossip(p); echoes = []; alerts = []; drawAlerts(); }
     apply(first || moved);
     listen(p, id); warnings(p, id);
-    if (moved && scene === 'area' && builtFor !== p) showScene('area');
+    if (moved && scene === 'area' && builtFor !== p && !back) showScene('area');
     if (radarWanted || !$('lv-map-panel').hidden) { radarWanted = false; await openRadar(moved); }
   } catch (e) {
     if (id !== run) return;
@@ -415,7 +415,7 @@ const glass = new Diorama(ctx);
 const rig = ctx.cameraRig, far = { ...rig.limits }, zoom = rig.zoom.bind(rig), step = rig.update.bind(rig), eye = new ctx.THREE.Raycaster(), spot = new ctx.THREE.Vector2(), HOME = new ctx.THREE.Vector3(0, 1.7, 0), P = new ctx.THREE.Vector3();
 let near = false;
 const names = new Labels(ctx, $('lv-names')); names.on = store.get('names', true); let lightsOn = store.get('lights', true);
-function closeUp(name) { near = name !== 'valley'; rig.limits.minRadius = near ? 1.1 / (rig.fit || 1) : far.minRadius; if (!near && rig.goal.radius < far.minRadius) rig.preset('hero'); }
+function closeUp(name) { near = name !== 'valley'; rig.limits.minRadius = near ? (name === 'jay' ? .42 : 1.1) / (rig.fit || 1) : far.minRadius; if (!near && rig.goal.radius < far.minRadius) rig.preset('hero'); }
 const lens = v => { if (ctx.camera.near !== v) { ctx.camera.near = v; ctx.camera.updateProjectionMatrix(); } };
 function groundUnder() {                                              // where the line of sight meets the ground
   const i = ctx.input, box = i.el.getBoundingClientRect(), x = i.pinch ? i.pinch.cx - box.left : i.pointer.x, y = i.pinch ? i.pinch.cy - box.top : i.pointer.y;
@@ -428,6 +428,7 @@ rig.zoom = t => {
   zoom(t);
 };
 let following = null, streets = null;
+window.__wgWeather = () => street.weather();
 const street = { snow: (x, z) => fields.snowAt(clamp(x, -5.9, 5.9), clamp(z, -3.9, 3.9)), weather: () => live() ? target : { rain: world.rainfall || 0, snow: world.snowfall || 0, storm: 0, temp: world.seaLevelTemp ?? 12 }, date: () => {   // the day and hour on show; with Live off, the middle of the season on the dial
   if (!live()) { const s = Math.floor((((world.season ?? 0) + .5) % 4 + 4) % 4); return { year: new Date().getFullYear(), month: [4, 7, 10, 1][s], day: 15, week: 3, hour: world.timeOfDay * 24 }; }
   const q = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: wx.timezone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(target.t * 1000).map(x => [x.type, x.value])); return { year: +q.year, month: +q.month, day: +q.day, week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(q.weekday), hour: +q.hour + q.minute / 60 }; } };
@@ -500,14 +501,14 @@ let seasonBefore = null;   // Jay Peak is shown in winter; the season you had co
 async function showScene(name, how = size) {
   if (name === 'jay' && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (name !== 'jay' && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
   finger.drop();
-  const id = ++sceneRun; building = true; scene = name; size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
+  const id = ++sceneRun; building = true; scene = name; if (on && (name === 'jay') !== (place === JAY)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }
     else if (name === 'area') {
-      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
+      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && place !== JAY && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
+    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
     if (name === 'garden') { plants.draw(); } store.set('scene', name); store.set('size', how);
@@ -521,7 +522,7 @@ async function showScene(name, how = size) {
 // ---------- names: find one, tap one ----------
 function lights() { const o = glass.group?.children.find(c => c.name === 'holiday'); if (o) o.visible = lightsOn; }
 let home = null;
-if (wg) Object.assign(wg, { me: () => me, shops: () => shops, track });
+if (wg) Object.assign(wg, { me: () => me, shops: () => shops, track, cars: () => glass.cars || [] });
 /** you on the map, and the garage's working doors */
 function people(desc) {
   const w = () => { const q = street.weather(), t = street.date(); return { rain: q.rain, snow: q.snow, storm: q.storm > .3, temp: q.temp, month: t.month - 1, night: ctx.uniforms.uNight.value > .55, north: (home?.lat ?? 45) > 0, deep: fields.snowAt(0, 0) }; }; if (!visit && !town) track.start();
