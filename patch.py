@@ -29,6 +29,8 @@ for old, new in [
     # A broken or negative brightness in one dot can turn the whole picture black on some phones, through the glow effect. Clean it first.
     ('this.composer.addPass(this.renderPass),this.bloom=', 'this.composer.addPass(this.renderPass),this.composer.addPass(new Gh({uniforms:{tDiffuse:{value:null}},vertexShader:Cd.vertexShader,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;float k(float v){return v>=0.&&v<400.?v:(v>=400.?400.:0.);}void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(k(c.r),k(c.g),k(c.b),1.);}`})),this.bloom='),
     # lights glow less the closer you look, so a lamp does not turn into a white blob
+    # rounding could put this a hair below 0, and pow() of that is not a number: a glaring line on the water in line with the sun or moon
+    ('float az = dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5;', 'float az = wSat(dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5);'),
     ('+i.night*.25,this.composer.render(t)', '+i.night*.25,this.bloom.strength*=window.__wgGlow??1,this.composer.render(t)'),
     ('text:"Weatherglass"', 'text:"LivingGlass"'), ('"Weatherglass & Co."', '"LivingGlass & Co."'),
     ('window.__wg=S;', 'window.__wgKit={set shape(v){SH=v},XE,MR,RC,rC,ZE,jE,QE,lC,eR,aR,Ne,Va,Ki,le,TC};window.__wg=S;'),

@@ -5344,7 +5344,7 @@ vec3 wSky(vec3 R) {
   float lumDome = ls * ambI * mix(0.85, mix(0.62, 0.45, dusk), smoothstep(0.0, 0.7, up)) * (1.0 - 0.45 * uNight);
   // warm band toward the light's azimuth, low in the sky
   vec2 rh = R.xz, lh = uLightDir.xz;
-  float az = dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5;
+  float az = wSat(dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5);
   float glow = pow(az, mix(3.5, 2.0, dusk)) * exp(-up * mix(4.0, 2.6, dusk)) * (0.3 + 0.7 * dusk);
   float broad = dusk * 0.5 * exp(-up * 2.0);
   float day = (1.0 - uNight) * (1.0 - 0.6 * uStorm);
