@@ -60,7 +60,7 @@ export function jay() {
 
 function signs(group, d, runs) {
   const T = d.T, sets = [0, 1, 2, 3, 4].map(() => [[], []]), w = .017; ribbons = new T.Group(); ribbons.visible = trailMap(); ribbons.name = 'trail-map'; group.add(ribbons); for (const r of runs) { const wood = wooded(r), [P, C] = sets[wood ? 4 : RANK[r.d] ?? 1], l = new Path(r.p), c = SIGN[r.d] || SIGN.freeride; let was = null; for (let s = 0; s <= l.len + .02; s += .025) { const [x, z, a] = l.at(s), e = [-1, 1].map(k => { const X = x - Math.sin(a) * w * k, Z = z + Math.cos(a) * w * k; return [X, d.height(X, Z) + .012, Z]; }); if (was && !(wood && Math.round(s / .025) % 3 === 0)) { for (const q of [was[0], was[1], e[0], e[0], was[1], e[1]]) { P.push(...q); C.push(...c); } } was = e; } }
-  const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }); sets.forEach(([P, C], i) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); const m = new T.Mesh(g, mat); m.frustumCulled = false; m.userData.kind = i; m.visible = levels[i]; ribbons.add(m); });
+  const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false, blending: T.CustomBlending, opacity: .5 }); d.tickers.push(() => { const r = d.ctx.cameraRig?.goal.radius ?? 9; mat.opacity = Math.min(.95, .42 + Math.max(0, r - 1.5) * .11); });   /* strong from far away, soft up close so the skiers stand out */ sets.forEach(([P, C], i) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 1; m.userData.kind = i; m.visible = levels[i]; ribbons.add(m); });
 }
 
 /** Snow-laden firs: five drooping skirts of branches each, light enough to plant the whole mountain. */
@@ -107,7 +107,7 @@ function life(group, d, ways, runs, data) {
   // the one who shows the way when a planned route is skied
   const guide = group.userData.guide = { on: false, ph: 0, k: 0, show(v) { this.on = v; if (!v) { d.prints?.forget('guidel'); d.prints?.forget('guider'); } }, move(at, turn, kind, dt) { this.at = at; this.turn = turn; this.kind = kind; this.dt = dt; if (kind !== 'lift') this.ph += dt * 1.7; } };
   // true to size close by; from further off everyone grows just enough to stay visible (about 8 dots tall on the screen)
-  const grow = (x, y, z, most = 5.5) => clamp(Math.hypot(x - eye.x, y - eye.y, z - eye.z) * dot * 8.5 / SKIER, 1, most); let dot = 0;
+  const grow = (x, y, z, most = 5.5) => clamp(Math.hypot(x - eye.x, y - eye.y, z - eye.z) * dot * 13 / SKIER, 1, most); let dot = 0;
   let t = 0; const place = (mesh, i, s) => { o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); };
   d.tickers.push(dt => { dt = Math.min(dt, .1); t += dt; eye.copy(d.ctx.camera.position); dot = 2 / d.ctx.camera.projectionMatrix.elements[5] / innerHeight;
     if (tram) { const L = tram.path.len, k = (t / 170) % 2, f = k < 1 ? k : 2 - k, e = clamp((f - .06) / .88, 0, 1), s = e * e * (3 - 2 * e) * L; cabins.forEach((c, i) => { const q = i ? L - s : s, [x, z, a] = tram.path.at(q), side = i ? 1 : -1; c.position.set(x + tram.n[0] * tram.w * side, tram.high(q), z + tram.n[1] * tram.w * side); c.rotation.set(0, -a, Math.sin(t * .9 + i * 2) * .025); c.scale.setScalar(grow(...c.position.toArray(), 1.9)); }); }
