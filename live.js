@@ -3,6 +3,7 @@
 import { loadEarth } from './earth.js';
 import { Freshwater, Saltwater } from './aquarium.js';
 import { loadModels } from './wild.js';
+import { loadBeasts } from './savanna.js';
 import './scene.js';                                                  // the scene must be up before anything here runs
 import { Diorama } from './diorama.js';
 import { SCENES } from './places.js';
@@ -114,7 +115,7 @@ world.update = dt => {
     const gap = ((target.tod - world.timeOfDay + 1.5) % 1) - .5;
     world.timeOfDay = (world.timeOfDay + gap * (1 - Math.exp(-dt * 1.6)) + 1) % 1;
   }
-  worldUpdate(dt); const gust = mine(scene, 'wind', null);
+  worldUpdate(dt); if (glass.desc?.straw && scene === glass.desc.name) { world.seasonal.grass.set(...glass.desc.straw[0]); world.seasonal.grassDry.set(...glass.desc.straw[1]); } const gust = mine(scene, 'wind', null);
   if (!live()) { if (gust !== null) world.seasonal.breeze = gust; return; }
   if (world.dayCycle) travel();                                       // the play button runs through the next 24 hours
   lastTod = world.timeOfDay;
@@ -530,7 +531,7 @@ async function showScene(name, how = size) {
       const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
+    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'serengeti' && loadBeasts(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     { const v = mine(name, 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
