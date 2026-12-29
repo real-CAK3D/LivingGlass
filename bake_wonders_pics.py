@@ -38,9 +38,16 @@ def warm(name):
     import numpy as np
     a = np.asarray(Image.open(HERE + name + '_map.jpg').convert('RGB')).astype(np.float32); r, g, b = a[..., 0], a[..., 1], a[..., 2]; l = .3 * r + .59 * g + .11 * b; leaf = np.clip((g / np.maximum(b, 1) - 1.25) * 3, 0, 1) * np.clip((g / np.maximum(r, 1) - 1) * 6, 0, 1); cold = np.clip((np.maximum(g, b) / np.maximum(r, 1) - .86) * 4, 0, 1) * (1 - leaf)
     k = (l - 128) * .9 + 116; o = np.stack([r + (k * 1.1 - r) * cold, g + (k * .97 - g) * cold, b + (k * .82 - b) * cold], -1) * np.array([.93, .88, .8]); Image.fromarray(o.clip(0, 255).astype(np.uint8)).save(HERE + name + '_map.jpg', quality=84); return name, 'colours evened'
+def natural(name='hermit'):
+    """The crab came painted like a toy. This gives its shell and legs the browns, creams and dull reds of a real one. It reads the picture inside models/src/hermit_crab.glb."""
+    import numpy as np, struct, io
+    b = open(HERE + 'src/hermit_crab.glb', 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); v = j['bufferViews'][j['images'][0]['bufferView']]; o = 28 + L + v.get('byteOffset', 0); a = np.asarray(Image.open(io.BytesIO(b[o:o + v['byteLength']])).convert('RGB').resize((1024, 1024))).astype(np.float32)
+    l = (.3 * a[..., 0] + .5 * a[..., 1] + .2 * a[..., 2])[..., None]; rng = np.random.default_rng(3); n = np.asarray(Image.fromarray((rng.random((128, 128)) * 255).astype(np.uint8)).resize((1024, 1024), 3)).astype(np.float32)[..., None] / 255; f = np.asarray(Image.fromarray((rng.random((512, 512)) * 255).astype(np.uint8)).resize((1024, 1024), 3)).astype(np.float32)[..., None] / 255
+    t = np.clip(l / 190, 0, 1); dark, mid, pale = (np.array(c, np.float32) for c in ([46, 27, 20], [142, 92, 60], [226, 204, 172])); c = np.where(t < .5, dark + (mid - dark) * t * 2, mid + (pale - mid) * (t * 2 - 1)); c = c * .8 + a * .2; c *= .72 + n * .34 + f * .22; Image.fromarray(c.clip(0, 255).astype(np.uint8)).save(HERE + 'hermit_map.jpg', quality=86); return name, 'recoloured'
 only = sys.argv[1:]; NEW = [n for n in ('ellora', 'angkor', 'stonehenge', 'christ', 'colosseum') if not only or n in only]
 with ThreadPoolExecutor(3) as p:
     for r in p.map(one, [q for q in PICS if not only or q[2].rsplit('_', 1)[0].rstrip('2') in only]): print(*r)
 if not only or 'petra' in only: print(*clear_sky('petra'))
 if not only or 'ellora' in only: print(*warm('ellora'))
+if not only or 'hermit' in only: print(*natural())
 for n in NEW: print(*floor(n))

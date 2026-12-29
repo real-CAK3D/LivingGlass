@@ -49,6 +49,11 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
 - `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. All of their animals are made here, no downloads. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
 - `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand, and Chichén Itzá round a photo scan of the real pyramid. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
+- `monuments.js`: Stonehenge, Petra, Ellora, Angkor Wat, the moai, Christ the Redeemer and the Colosseum, each round a photo scan of the real thing
+- `nests.js`, `hamsters.js`: the ant farm, worm farm, beehive and hamster house, all drawn by `shapes.js`
+- `deep.js`: the wreck of the Titanic and the hermit crab beach. `node --max-old-space-size=7000 bake_deep.mjs` and `python bake_wonders_pics.py hermit` make their models
+- `show.js`: the show town, where everyone is acting except one man
+- `hunt.js`: the two searching games, Find the travelers and I spy
 - `ice.js`: ice cliffs, icebergs and basalt columns as solid shapes
 - `where.js`: the real spot behind each scene. Local shows the weather, time and sky there; Live shows yours
 - `beasts.js`: camels, elephants, giraffes, zebras, penguins and macaws, built and moved by code. `skiers.js`: the skiers and snowboarders, made the same way
@@ -158,6 +163,15 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - Scorpion, anthonyvanoo: https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
   - Kukulcán Pyramid, SPLEEN VISION, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/kukulcan-pyramid-8b372b7a807843249a69093c1fa72129
   - Pyramid of Menkaure, PolarNick239, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835b1723c4395a50d0a8c54861c6b
+  - Stonehenge England, GSXNet, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/stonehenge-england-vr-7e7febabef2045a68755cc39c8c7c91f
+  - Petra Treasure, ThomasNicodeme Studio design 3D, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/petra-treasure-al-khazneh-photogrammetrie-test-3bd9120ff8854d6292a55892a4565269
+  - Colosseum, Brian Trepanier, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/colosseum-rome-italy-535dc96e586f40bd956ea3cbff810055
+  - Christ the Redeemer, Brian Trepanier, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/christ-the-redeemer-rio-de-janeiro-brazil-90d53b3cb4b042ce845a24baa679109e
+  - Ellora Caves, GSXNet, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/ellora-caves-india-1a5ec1e212f9451e80dc051e97164d17
+  - Angkor Wat, FUD-UJEP, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/angkor-wat-be70b89f9c264fc19d63dca2ae78b224
+  - Quarry Moai, Ryan Shackleton, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/quarry-moai-rapa-nuieaster-island-dd6027d79fe14549ab7b2eae0d94de5d
+  - Titanic Wreck, Cade, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/titanic-wreck-a95bc5be1d2f481c8e1d5bdbeaebec80
+  - Hermit Crab, kenchoo, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/hermit-crab-7e71ce922fd44ab8b9221737e9618361
   - Jackson's Chameleon, RISD Nature Lab (a scan used as the pattern for the head and horns): https://sketchfab.com/3d-models/jacksons-chameleon-695e5d1b11794acca685c1e86a29d35f
   - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02

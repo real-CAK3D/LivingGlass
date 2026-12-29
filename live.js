@@ -9,6 +9,9 @@ import './scene.js';                                                  // the sce
 import { Diorama } from './diorama.js';
 import { SCENES } from './places.js';
 import { MONUMENTS, MONUMENT_NEEDS } from './monuments.js';
+import { DEEP, DEEP_NEEDS } from './deep.js';
+import { truman } from './show.js';
+import { HUNT, HUNT_NEEDS } from './hunt.js';
 import { WORLD, WANTS } from './world.js';
 import { SIZES, myArea } from './area.js';
 import { STYLES, REAL, viewNames } from './styles.js';
@@ -148,7 +151,7 @@ let held = 0, heldAt = 0;
 const skyTime = () => { if (at === null) return Date.now(); if (held !== target.t) { held = target.t; heldAt = performance.now(); } return target.t * 1000 + performance.now() - heldAt; };
 const sky3 = new Sky(ctx, { at: () => live() ? place : null, time: skyTime, cover: () => live() ? target.cover / 100 : 0 });
 const planes = new Planes(ctx, { at: () => live() && at === null ? place : null }); planes.on = store.get('planes', true);
-const lampLight = () => { world.timeOfDay = .5; relight(); world.sunDir.set(.3, .6, .75).normalize(); world.moonDir.set(-.2, .95, .24).normalize(); world.sunPosition.set(0, 900, 0); world.moonPosition.set(0, 900, 0); world.golden = 0; world.lightIntensity *= .8; };
+const lampLight = () => { world.timeOfDay = .5; relight(); world.sunDir.set(.3, .6, .75).normalize(); world.moonDir.set(-.2, .95, .24).normalize(); world.sunPosition.set(0, 900, 0); world.moonPosition.set(0, 900, 0); world.golden = 0; world.lightIntensity *= .8; const deep = glass.desc?.deep; if (deep) { world.lightIntensity *= deep; world.ambientIntensity *= deep * 1.6; world.skyColor.setRGB(.25, .5, .75); world.groundColor.setRGB(.05, .1, .14); } };
 world._updateLight = () => terra ? terra.light(world, relight) : indoor ? lampLight() : sky3.light(world, relight);                // the sun and moon stand where they really are
 wind.update = dt => {
   if (live()) { const a = target.dir * Math.PI / 180; wind.ambientDir = Math.atan2(Math.cos(a), -Math.sin(a)); }  // blows away from its compass bearing
@@ -517,7 +520,7 @@ let still = null;
 let posed = false;                                                     // the camera was placed for one scene
 // ---------- the plant garden
 const outside_ = () => { if (!on || !wx) return null; const h = wx.hourly, i = h.time.findIndex(t => t > nowS()), l = i < 0 ? [] : h.time.map((_, k) => k).slice(i, i + 48), mean = k => l.reduce((s, j) => s + h[k][j], 0) / l.length; return { now: { t: wx.current.temperature_2m, h: wx.current.relative_humidity_2m }, later: l.length ? { t: mean('temperature_2m'), h: mean('relative_humidity_2m') } : null }; };
-const life = ctx.life = new Life(ctx), talk = new Talk(ctx); let quoted = 0;
+const life = ctx.life = new Life(ctx), talk = ctx.talk = new Talk(ctx); let quoted = 0;
 /** a visitor says something about what just happened */
 life.quote = (list, near) => { if (!talk.on || nowS() - quoted < 14) return; const p = near(); if (!p) return; quoted = nowS(); talk.say(() => p.live === false ? null : [p.x ?? p[0], (p.y ?? p[1]) + .07, p.z ?? p[2]], list[Math.floor(Math.random() * list.length)]); };
 const chatter = new Chatter({ talk, due: () => plants.due(), garden: () => inGarden(), pace: () => life.pace, open: id => plantCard(id), env: q => { const o = outside_()?.now, c = on && wx ? wx.current : null; return { air: plants.airOf(q.p.room), deg, out: o ? { t: o.t, rain: (c?.rain || c?.precipitation || 0) > 0 && !(c?.snowfall > 0), snow: c?.snowfall > 0 } : null, hour: new Date().getHours(), light_: plants.lit(q.p), light: plants.lightly(plants.logOf(q.id)) }; } });
@@ -530,8 +533,8 @@ let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden()
 $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []; if (q) say(q.feed(s[0], s[2])); };
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
-Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, WONDERS, MONUMENTS);
-const NEEDS = { ...WANTS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ants: ['wild'], lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT);
+const NEEDS = { ...WANTS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, truman: ['city', 'crowd'], ants: ['wild'], lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;
@@ -571,7 +574,7 @@ async function showScene(name, how = size) {
 // ---------- names: find one, tap one ----------
 function lights() { const o = glass.group?.children.find(c => c.name === 'holiday'); if (o) o.visible = lightsOn; }
 let home = null;
-if (wg) Object.assign(wg, { me: () => me, shops: () => shops, track, cars: () => glass.cars || [] });
+if (wg) Object.assign(wg, { me: () => me, shops: () => shops, track, cars: () => glass.cars || [], ticks: () => glass.tickers });
 /** you on the map, and the garage's working doors */
 function people(desc) {
   const w = () => { const q = street.weather(), t = street.date(); return { rain: q.rain, snow: q.snow, storm: q.storm > .3, temp: q.temp, month: t.month - 1, night: ctx.uniforms.uNight.value > .55, north: (home?.lat ?? 45) > 0, deep: fields.snowAt(0, 0) }; }; if (!visit && !town) track.start();
@@ -714,6 +717,7 @@ function about(t) {
   if (p?.friend) { const ago = () => [p.words, `${p.friend} is sharing this place. Heard from ${p.seen < 20 ? 'just now' : `${Math.round(p.seen / 60) || 1} min ago`}.`]; info(p.friend, ago(), p); return; } if (p?.me) return void meCard(); if (p && p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.pet) { const say = () => [p.words, `${deg(p.warm || 25)} where it is sitting`, p.fact, terra?.set.eaten ? `${terra.set.eaten} insects eaten so far` : ''], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || !terra) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.person) { p.hop = 1.4; ctx.audio?.play?.('pop', { volume: .06, pitch: 2 }); return void info(p.say, ['Made up, like everyone on the street.'], p); }
+  if (p?.tap && !p.say) { p.tap(); if (p.quiet) return; ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); }
   if (p?.say && p.still) { p.tap?.(); if (p.tap) ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); const c = info(p.name, p.say()), b = p.tap && setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !glass.cars.includes(p)) return clearInterval(b); c.set(p.say()); }, 1000); return; }
   if (p?.plant) return plantCard(p.plant); if (p?.ride) return void info(p.name, [p.say, roads.about(p)], p); if (p) return void info(p.name || 'Car', [p.fact || roads.about(p) || (p.kindName ? 'Made up, not a real boat.' : 'Made up, not real traffic.')], p);
   if (t.sat) return void satCard(t.sat);
