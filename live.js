@@ -12,7 +12,8 @@ import { Sky, Planes, Tags } from './sky.js';
 import { Streets, Fireworks } from './streets.js';
 import { Track } from './track.js';
 import { menu } from './menu.js';
-import { loadJay, JAY } from './jay.js';
+import { loadJay } from './jay.js';
+import { PLACES } from './where.js';
 import { Sounds } from './sounds.js';
 import { note, days as dayList, reach, forget as forgetDays, Replay } from './day.js';
 import { Family } from './family.js';
@@ -217,7 +218,7 @@ const json = async url => { const r = await fetch(url, { signal: AbortSignal.tim
 async function refresh(first) {
   const id = ++run; busy = true; drawBar();
   try {
-    const p = scene === 'jay' ? JAY : visit || town || await whereAmI(), back = place === JAY;   // the mountain has its own weather
+    const p = away() || visit || town || await whereAmI(), back = place?.local;
     if (id !== run) return;
     const vars = 'temperature_2m,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m';
     // Rounded to about 1 km: close enough for weather, and the exact spot stays on the device.
@@ -237,6 +238,13 @@ async function refresh(first) {
     if (!wx) { $('lv-panel').hidden = false; drawPanel(); }
   } finally { if (id === run) { busy = false; drawBar(); } }
 }
+// Live is the weather where you are; Local is the weather of the place in the glass, when it is a real one.
+let local = store.get('local', false); const away = () => local && PLACES[scene] || null;
+function choose(here) {
+  if (terra) return say(`The ${terra.tank ? 'aquarium' : 'terrarium'} has its own climate. Pick another scene for live weather.`);
+  if (on && !!away() === here) return at !== null ? goTo(null) : stop(true);
+  local = here; store.set('local', here); if (!on) return start(); at = null; world.dayCycle = false; refresh(true);
+}
 function start() { on = true; at = null; lastTod = NaN; world.dayCycle = false; store.set('on', true); drawBar(); refresh(true); }
 function stop(reset) {
   if (!on) return;
@@ -255,10 +263,10 @@ const WATER = new Set(['island', 'pond']), koi = () => glass?.name === 'pond' ? 
 function drawBar() {
   $('live').classList.toggle('is-busy', busy); $('live').classList.toggle('is-later', on && at !== null);
   document.body.classList.toggle('is-live-scene', on);
-  $('lv-toggle').setAttribute('aria-pressed', on);
-  $('lv-toggle').lastChild.textContent = on && at !== null ? dayWord(at) + clock(at) : 'Live';
+  const there = !!away(), later = on && at !== null ? dayWord(at) + clock(at) : ''; for (const [id, word, mine] of [['lv-toggle', 'Live', !there], ['lv-local', 'Local', there]]) { const b = $(id); b.setAttribute('aria-pressed', on && mine); b.lastChild.textContent = mine && later || word; }
+  $('lv-local').hidden = !!terra || !PLACES[scene]; $('lv-local').title = PLACES[scene] ? `Weather and time in ${PLACES[scene].name}` : '';
   { const b = $('lv-finger'); b.hidden = !terra && !WATER.has(scene); b.textContent = play ? 'Play' : 'Turn'; b.setAttribute('aria-pressed', play); } $('lv-care').hidden = !terra; $('lv-feed').hidden = !koi(); { const g = glass.name === 'garden'; $('lv-plants-open').hidden = !g; if (!g) $('lv-plants').hidden = true; $('lv-plants-open').setAttribute('aria-expanded', !$('lv-plants').hidden); } document.body.classList.toggle('is-terra', !!terra); $('lv-care').setAttribute('aria-expanded', !$('lv-terra').hidden); $('lv-toggle').hidden = $('lv-radar').hidden = $('lv-near').hidden = !!terra; $('lv-more').hidden = !on || !!terra; $('lv-more').setAttribute('aria-expanded', !$('lv-panel').hidden);
-  $('lv-more').textContent = (on && alerts.length ? '⚠ ' : '') + (target ? `${deg(target.temp)} ${target.words}` : busy ? 'Finding you…' : 'Choose a place');
+  $('lv-more').textContent = (on && alerts.length ? '⚠ ' : '') + (target ? `${deg(target.temp)} ${target.words}` : busy ? away() ? 'Looking…' : 'Finding you…' : 'Choose a place');
   $('lv-radar').setAttribute('aria-expanded', !$('lv-map-panel').hidden); $('lv-near').setAttribute('aria-expanded', !$('lv-around').hidden);
 }
 function drawPanel() {
@@ -286,10 +294,10 @@ function drawPanel() {
 }
 function goTo(t) { world.dayCycle = false; at = t; apply(false); syncRadar(); }
 
-$('lv-toggle').onclick = () => terra ? say(`The ${terra.tank ? 'aquarium' : 'terrarium'} has its own climate. Pick another scene for live weather.`) : !on ? start() : at !== null ? goTo(null) : stop(true);
+$('lv-toggle').onclick = () => choose(false); $('lv-local').onclick = () => choose(true);
 $('lv-more').onclick = () => { $('lv-panel').hidden = !$('lv-panel').hidden; if (!$('lv-panel').hidden) { say(''); $('lv-scenes').hidden = $('lv-around').hidden = true; if (innerWidth <= 900) closeRadar(); } drawPanel(); };
 $('lv-unit').onclick = () => { unit = unit === 'F' ? 'C' : 'F'; store.set('unit', unit); drawPanel(); };
-$('lv-gps').onclick = () => { town = visit = null; store.set('town', null); $('lv-found').replaceChildren(); refresh(true); };
+$('lv-gps').onclick = () => { town = visit = null; store.set('local', local = false); store.set('town', null); $('lv-found').replaceChildren(); refresh(true); };
 $('lv-form').onsubmit = async e => {
   e.preventDefault();
   const q = $('lv-city').value.trim(), out = $('lv-found'); if (!q) return;
@@ -298,7 +306,7 @@ $('lv-form').onsubmit = async e => {
     const { results = [] } = await json(`https://geocoding-api.open-meteo.com/v1/search?count=5&name=${encodeURIComponent(q)}`);
     out.replaceChildren(...results.map(r => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
-      b.onclick = () => { visit = null; town = { lat: r.latitude, lon: r.longitude, name: [r.name, r.admin1].filter(Boolean).join(', ') }; store.set('town', town); out.replaceChildren(); $('lv-city').value = ''; at = null; refresh(true); };
+      b.onclick = () => { visit = null; store.set('local', local = false); town = { lat: r.latitude, lon: r.longitude, name: [r.name, r.admin1].filter(Boolean).join(', ') }; store.set('town', town); out.replaceChildren(); $('lv-city').value = ''; at = null; refresh(true); };
       return b;
     }));
     if (!results.length) out.textContent = 'No town by that name. Try the name without the state.';
@@ -505,11 +513,11 @@ let seasonBefore = null;   // Jay Peak is shown in winter; the season you had co
 async function showScene(name, how = size) {
   if (name === 'jay' && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (name !== 'jay' && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
   finger.drop();
-  const id = ++sceneRun; building = true; scene = name; if (on && (name === 'jay') !== (place === JAY)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
+  const id = ++sceneRun; building = true; scene = name; if (on && away() !== (place?.local ? place : null)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }
     else if (name === 'area') {
-      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && place !== JAY && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
+      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
     } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }

@@ -7,7 +7,6 @@ import { Things } from './jobs.js';
 import { inside } from './places.js';
 import { loadExtras } from './extras.js';
 const W = 12, D = 8, UP = 1.35, SKIER = .016, CHAIR = .32, CAR = .45, REAL = SKIER / 1.75;   // people, chairs and tram cars, all in step with the firs; REAL: one metre of anything next to a person
-export const JAY = { lat: 44.938, lon: -72.505, name: 'Jay Peak, Vermont' };
 let data = null, asked = null, grid = null, ski = null;
 export const loadJay = T => asked ||= loadExtras(T, 'ski').then(q => { ski = q; }, e => console.warn('Simple chairs instead of the detailed ones:', e)).then(() => fetch('models/jay.json').then(r => { if (!r.ok) throw new Error('The mountain could not be loaded. Try again in a minute.'); return r.json(); }).then(q => { const b = Uint8Array.from(atob(q.h), c => c.charCodeAt(0)); grid = new Uint16Array(b.buffer); data = q; })).catch(e => { asked = null; throw e; });
 const KEEP = 'weatherglass.trailmap'; let ribbons = null;
