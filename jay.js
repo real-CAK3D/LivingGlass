@@ -38,7 +38,7 @@ export function jay() {
     const high = s => { let i = 1; while (i < path.s.length - 1 && path.s[i] < s) i++; const span = path.s[i] - path.s[i - 1] || 1, f = clamp((s - path.s[i - 1]) / span, 0, 1); return lerp(tops[i - 1], tops[i], f) - Math.sin(f * Math.PI) * Math.min(.05, span * span * .02); };
     return { ...l, tram, path, n, w, high, a, grey }; });
   // the forest: firs and spruces up to the tree line, thinner near the summit, and only a few in the glades
-  for (let i = 0; i < 90000 && trees.length < 18000; i++) { const x = (rnd() - .5) * 11.7, z = (rnd() - .5) * 7.7, h = metres(x, z) + data.low, v = seen(x, z); if (v || h > 1135 && rnd() < .8) continue; trees.push([x, z, (.095 + rnd() * .07) * (h > 1050 ? .62 : 1), rnd() < .7 ? 7 : 0, rnd()]); }
+  for (let i = 0; i < 90000 && trees.length < 18000; i++) { const x = (rnd() - .5) * 11.7, z = (rnd() - .5) * 7.7, h = metres(x, z) + data.low, v = seen(x, z); if (v || h > 1135 && rnd() < .8) continue; trees.push([x, z, (.095 + rnd() * .07) * (h > 1050 ? .62 : 1), 0, rnd()]); }
   const roads = data.roads.map(p => ({ pts: cut(p), w: .03, color: '#6d7074' })).filter(r => r.pts.length > 1);
   return { name: 'jay', unit: U(), tall: UP, homes: [], ground, solids, blocks, trees: [], rocks: [], roads, blade: .3, flowers: 0, reeds: false, shoreW: 0, grass: () => 0, bare: () => 1, view: { theta: .42, phi: 1.12, radius: 13.5, target: [.4, 1.5, -.2] },
     paint: (g, w, h) => {
