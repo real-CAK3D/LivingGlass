@@ -13,6 +13,9 @@ import { Streets, Fireworks } from './streets.js';
 import { Track } from './track.js';
 import { menu } from './menu.js';
 import { loadJay, JAY } from './jay.js';
+import { Sounds } from './sounds.js';
+import { note, days as dayList, reach, forget as forgetDays, Replay } from './day.js';
+import { Family } from './family.js';
 import { use as useLayout, layouts, layoutOf, setLayout, NAMES as LAYOUTS } from './layout.js';
 import { Me } from './me.js';
 import { Shop } from './shop.js';
@@ -424,6 +427,7 @@ function groundUnder() {                                              // where t
   return null;
 }
 rig.zoom = t => {
+  window.__wgGlow = .22 + .78 * clamp((rig.radius - .4) / 6, 0, 1);
   if (near && glass.height) { rig.limits.minRadius = 1.1 / (rig.fit || 1); if (following) { /* stay with it */ } else if (terra && !terra.tank && t < 1) rig.goalTarget.lerp(terra.pet.pos, Math.min(1, (1 - t) * 1.6)); else if (t < 1 && rig.goal.radius > rig.limits.minRadius * 1.001) { const p = groundUnder(); if (p) { p.y += .06; rig.goalTarget.lerp(p, Math.min(1, (1 - t) * 1.15)); } } else if (t > 1) rig.goalTarget.lerp(HOME, Math.min(1, (t - 1) * .7)); }
   zoom(t);
 };
@@ -527,6 +531,7 @@ if (wg) Object.assign(wg, { me: () => me, shops: () => shops, track, cars: () =>
 function people(desc) {
   const w = () => { const q = street.weather(), t = street.date(); return { rain: q.rain, snow: q.snow, storm: q.storm > .3, temp: q.temp, month: t.month - 1, night: ctx.uniforms.uNight.value > .55, north: (home?.lat ?? 45) > 0, deep: fields.snowAt(0, 0) }; }; if (!visit && !town) track.start();
   me = desc.size && new Me(glass, desc, track, { weather: w, snow: street.snow, edge, camera: () => ctx.camera });
+  if (replay) { me.track = replay.fake; me.hooks.edge = null; trail = replay.trail(glass, desc, glass.group); }
   shops = (desc.shops || []).map(s => new Shop(glass, desc, s, { snow: street.snow, hour: () => street.date().hour, weekday: () => street.date().week, temp: () => street.weather().temp ?? 12, mine: () => me?.home?.shop === s && me.state === 'busy' }));
 }
 /** the middle of the next map: a little ahead of you while driving, so there is road to show */
@@ -534,11 +539,27 @@ function ahead() { const a = track.at; if (track.mode !== 'drive' || track.headi
 /** the spot on the ground under a tap, as latitude and longitude */
 function groundAt(ray) { const y = glass.height(0, 0), t = (y - ray.origin.y) / ray.direction.y, b = glass.desc.index.hit(ray.origin, ray.direction), x = b ? (b.box[0] + b.box[2]) / 2 : ray.origin.x + ray.direction.x * t, z = b ? (b.box[1] + b.box[3]) / 2 : ray.origin.z + ray.direction.z * t, f = glass.desc.toGlass; if (!(b || t > 0) || Math.abs(x) > 5.9 || Math.abs(z) > 3.9) return null; let lat = home.lat, lon = home.lon; for (let i = 0; i < 6; i++) { const [a, b] = f(lat, lon), [c] = f(lat, lon + .001), [, d] = f(lat + .001, lon); lon += (x - a) / (c - a) * .001; lat += (z - b) / (d - b) * .001; } return { lat, lon }; }
 let picking = null, parkedFor = 0;
+// ---------- family, sounds and the day played back ----------
+const family = new Family(track), sounds = new Sounds(ctx, { place: () => {
+  const c = rig.target, r = rig.radius, by = (p, reach) => p ? clamp(1 - (Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + r * .55) / reach, 0, 1) : 0, g = glass.name, w = street.weather(), named = (n, reach) => Math.max(0, ...(glass.cars || []).filter(q => q.name === n && q.live).map(q => by(q.pos, reach))), s = shops[0];
+  return { name: g, frog: terra?.set?.who, night: ctx.uniforms.uNight.value > .5, warm: w.temp ?? 12, rain: w.rain || 0, ice: fields.lakeFrozen > .5, busy: !!s?.bays?.some(b => b.state === 'work'), barking: me?.group.visible && me.hound?.visible && /arking/.test(me.pet3.say),
+    near: k => k === 'shop' ? s ? by({ x: s.w.x, y: s.w.floor, z: s.w.z }, 3.4) : 0 : k === 'truck' ? s?.rig && !['away', 'work'].includes(s.rig.state) ? by(s.rig.cab.getWorldPosition(new ctx.THREE.Vector3()), 3) : 0 : k === 'dog' ? by(me?.pet3?.pos, 3.5) : k === 'guns' ? w.temp < -2 ? named('Snow gun', 2.2) : 0 : k === 'cat' ? named('Groomer', 2) : k === 'lift' ? Math.max(named('Aerial Tram', 3), clamp(1 - r / 5, 0, 1) * .7) : 0 };
+} }); sounds.on = store.get('sounds', true);
+let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { family, sounds, replay: () => replay });
+setInterval(() => { if (!document.hidden) { sounds.update(.15); if (replay && me?.live && !building) stepReplay(.15); } }, 150);
+setInterval(() => { note(track); family.tick().then(() => { if (glass.name === 'area' && me?.live && !building && family.able && !replay) family.draw(glass, glass.desc, me.hooks); }); }, 3000);
+async function playDay(list) {
+  const q = reach(list), wide = Math.max(q.wide / 12, q.tall / 8); kept = { on, tod: world.timeOfDay, size, visit }; replay = new Replay(list, track); on = false; $('lv-panel').hidden = true; visit = { lat: q.lat, lon: q.lon, name: 'Your day', auto: false }; ownSize = null; await showScene('area', wide < 17 ? 'block' : wide < 45 ? 'area' : 'town');
+  if (!replay) return; if (scene !== 'area') return endDay(); say(`Your day in ${Math.round(replay.long)} seconds. Tap Stop to end it.`); $('lv-stopday').hidden = false; await me?.ready; if (me && replay) follow(me);
+}
+function stepReplay(dt) { replay.step(dt); trail?.(); const d = new Date(replay.now * 1000); world.dayCycle = false; world.timeOfDay = (d.getHours() + d.getMinutes() / 60) / 24; $('lv-stopday').textContent = `${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${me?.words || ''} · Stop`; if (replay.done) endDay(); }
+function endDay() { if (!replay) return; replay = trail = null; $('lv-stopday').hidden = true; const b = kept; kept = null; visit = b.visit; world.timeOfDay = b.tod; follow(null); if (b.on) start(); showScene('area', b.size); }
+{ const b = document.createElement('button'); b.type = 'button'; b.id = 'lv-stopday'; b.hidden = true; b.onclick = endDay; $('live').append(b); }
 // a drive shows the whole town; some seconds after parking the map goes back to the size you had chosen
 setInterval(() => { if (!ownSize || document.hidden) return; if (track.mode === 'drive' || me?.state === 'drive') { parkedFor = 0; return; } if (++parkedFor < 5 || visit || town || building) return; parkedFor = 0; const k = ownSize, back = following?.me; ownSize = null; if (scene !== 'area') { size = k; return; } showScene('area', k).then(() => { if (back && me) follow(me); }); }, 4000);
 /** you reached the edge of the glass: move the map along. In a car a block goes by in seconds, so the town is shown until you stop. */
 function edge(who, soon) { if (visit || town || building || scene !== 'area' || performance.now() - recentred < (soon ? 30000 : 12000)) return; recentred = performance.now(); const back = following?.me; if (track.mode === 'drive' && size !== 'town') { ownSize = size; size = 'town'; } showScene('area', size).then(() => { if (back && me) follow(me); }); }
-function populate(desc) { me = null; shops = []; if (glass.name !== 'area') track.stop(); if (desc.inside) { streets = null; fields.cleared = null; return; } streets = new Streets(glass, desc, street); streets.on = peopleOn; }
+function populate(desc) { family.clear(); me = null; shops = []; if (glass.name !== 'area') track.stop(); if (desc.inside) { streets = null; fields.cleared = null; return; } streets = new Streets(glass, desc, street); streets.on = peopleOn; }
 let before = null, outside = () => {};
 const hideWildlife = () => { const g = ctx.modules.life?.group; if (!g) return () => {}; g.visible = false; return () => { g.visible = true; }; };   // no fireflies, birds or blowing leaves in there
 const HOMES = { terrarium: Terrarium, desert: Desert, spiders: SpiderTank, snakes: SnakeTank, frogs: FrogTank, freshwater: Freshwater, saltwater: Saltwater };
@@ -625,7 +646,7 @@ $('lv-find').oninput = () => {
 function touch(x, y) {
   const c = ctx.camera, tall = innerHeight / (2 * Math.tan(c.fov * Math.PI / 360)); let best = null; const test = (thing, pos, least, big, make) => { const s = tags.spot(pos); if (!s) return; const d = Math.hypot(s[0] - x, s[1] - y), far = c.position.distanceTo(P.set(...(Array.isArray(pos) ? pos : [pos.x, pos.y, pos.z]))), px = big * tall / far; if (px < 4 || d > Math.max(least, px * .75)) return; if (!best || d < best.d) best = { d, pos, make, thing }; };
   if (terra?.things) { for (const q of terra.things) test(q, q.pos, 14, q.big, () => ({ thing: q })); return best?.make() || null; } if (terra) { test(terra.pet, terra.pet.pos, 60, 2.4, () => ({ thing: terra.pet })); return best?.make() || null; } for (const p of planes.list.values()) if (p.inside && planes.group.visible) test(p, p.pos, 22, .34, () => ({ thing: p })); if (santa.live) test(santa, santa.pos, 30, 1.4, () => ({ thing: santa })); if (best) return best.make();
-  if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const q of glass.cars || []) if (q.live) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
+  for (const m of family.people) test(m, m.pos, 16, 2.2 * m.s, () => ({ thing: m })); if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const q of glass.cars || []) if (q.live) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
   if (best) { const p = best.pos; if (!glass.desc?.index?.hidden([p.x, p.y + .01, p.z], c.position)) return best.make(); best = null; }
   if (live() && sky3.night > .15) { for (const o of sky3.up) if (o.seen) test(o, o.pos, 13, 1, () => ({ sat: o })); for (const q of sky3.planets) if (q.alt > 0) test(q, q.pos, 14, 1, () => ({ planet: q })); if (best) return best.make(); if (glass.name === 'area' && glass.desc.index.hit(eye.ray.origin, eye.ray.direction)) return null; for (const q of sky3.stars || []) if (q.name && q.alt > 0 && q.mag < Math.min(3.2, sky3.faint)) test(q, q.pos, 11, 1, () => ({ star: q })); }
   return best?.make() || null;
@@ -644,7 +665,7 @@ function about(t) {
     tags.picked = 'p' + p.info.hex; const say = () => { if (p.gone) return ['It has landed or flown out of range.']; const q = p.info, r = p.route, type = q.desc ? q.desc.toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase()) : q.t, up = p.climb > 1.5 ? ', climbing' : p.climb < -1.5 ? ', coming down' : ''; return [r && `${r.from.city} (${r.from.code}) to ${r.to.city} (${r.to.code})`, type, `${unit === 'F' ? `${(Math.round(p.m * 3.281 / 100) * 100).toLocaleString()} ft` : `${(Math.round(p.m / 50) * 50).toLocaleString()} m`} up${up}, ${speed(p.v * 3600)}`, `${miles(planes.far(p))} from you, to the ${astro.compass(Math.atan2(p.e, p.n) * 57.2958)}`, r && 'The route comes from the flight number and can be out of date.']; };
     const c = info(p.name, say(), p); planes.route(p).then(() => { if (c.id === cardRun) $('lv-card-name').textContent = p.name; c.set(say()); }); const tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return;
   }
-  if (p?.me) return void meCard(); if (p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
+  if (p?.friend) { const ago = () => [p.words, `${p.friend} is sharing this place. Heard from ${p.seen < 20 ? 'just now' : `${Math.round(p.seen / 60) || 1} min ago`}.`]; info(p.friend, ago(), p); return; } if (p?.me) return void meCard(); if (p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.pet) { const say = () => [p.words, `${deg(p.warm || 25)} where it is sitting`, p.fact, terra?.set.eaten ? `${terra.set.eaten} insects eaten so far` : ''], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || !terra) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.person) { p.hop = 1.4; ctx.audio?.play?.('pop', { volume: .06, pitch: 2 }); return void info(p.say, ['Made up, like everyone on the street.'], p); }
   if (p?.say && p.still) { p.tap?.(); if (p.tap) ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); const c = info(p.name, p.say()), b = p.tap && setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !glass.cars.includes(p)) return clearInterval(b); c.set(p.say()); }, 1000); return; }
@@ -757,4 +778,5 @@ const SHEETS = ['lv-panel', 'lv-scenes', 'lv-around', 'lv-plants', 'lv-terra', '
 menu({ track, store, say, pane: ctx.renderer.domElement, scene: () => scene, isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
   follow: () => { if (!me?.live || !me.group.visible) return say('You are not in this view. Open My area without a searched place.'); follow(me); },
   toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ['Star names', starNames, () => $('lv-stars-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
+  sounds: () => sounds.on, setSounds: v => { sounds.on = v; store.set('sounds', v); if (!v) for (const b of Object.values(sounds.beds)) b.g.gain.value = 0; }, family, days: dayList, playDay, forgetDays, replaying: () => !!replay, stopDay: endDay, seeFamily: m => { follow(m); },
   closeAll: () => { const was = SHEETS.some(i => !$(i)?.hidden); for (const i of SHEETS) if (i === 'lv-map-panel') closeRadar(); else if (i === 'lv-card') card(null, null); else if ($(i)) $(i).hidden = true; drawBar(); return was; } });

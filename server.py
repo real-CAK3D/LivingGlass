@@ -1,6 +1,6 @@
 """Weatherglass web server: the page's own files, plus three look-ups that those sites do not let a page make by itself.
 Only the fixed addresses below are ever contacted. Listens on this PC only; Tailscale passes the phone through."""
-import contextlib, gzip, json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+import contextlib, gzip, hashlib, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,7 +196,41 @@ def lift(q):
     return private(os.path.join('..', 'house', 'lift.json'), {})
 
 
-LOOKUPS = {'/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+# Family and friends who share their place. Only in memory, only for ten minutes, never in a file or a log.
+FAMILY, FAMILY_LOCK = {}, threading.Lock()
+
+
+def family(q=None, mine=None):
+    now = time.time()
+    with FAMILY_LOCK:
+        for k in [k for k, p in FAMILY.items() if now - p['at'] > 600]:
+            del FAMILY[k]
+        # the phone's own secret number never goes out, only a short name made from it
+        return {'people': [{**{k: v for k, v in p.items() if k != 'at'}, 'key': hashlib.sha256(i.encode()).hexdigest()[:12], 'mine': i == mine, 'ago': round(now - p['at'])} for i, p in FAMILY.items()]}
+
+
+def join_family(d):
+    i = str(d['id'])
+    if not re.fullmatch(r'[0-9a-f]{32}', i):
+        raise ValueError('id')
+    if d.get('off'):
+        with FAMILY_LOCK:
+            FAMILY.pop(i, None)
+        return family()
+    num = lambda k, lo, hi: min(hi, max(lo, float(d[k])))
+    p = {'name': re.sub(r'[^\w .\'-]', '', str(d.get('name', '')))[:24] or 'Someone', 'who': int(num('who', 0, 17)), 'car': re.sub(r'[^a-z]', '', str(d.get('car', '')))[:12] or 'sedan',
+         'paint': d['paint'] if re.fullmatch(r'#[0-9a-fA-F]{6}', str(d.get('paint', ''))) else '#5577aa', 'lat': num('lat', -90, 90), 'lon': num('lon', -180, 180), 'mode': d['mode'] if d.get('mode') in ('still', 'walk', 'run', 'drive') else 'still',
+         'heading': None if d.get('heading') is None else num('heading', -360, 360), 'speed': num('speed', 0, 90), 'acc': num('acc', 1, 5000), 'at': time.time()}
+    if any(v != v for v in p.values()):
+        raise ValueError('not a number')
+    with FAMILY_LOCK:
+        if i not in FAMILY and len(FAMILY) >= 24:
+            raise ValueError('full')
+        FAMILY[i] = p
+    return family(mine=i)
+
+
+LOOKUPS = {'/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -209,10 +243,12 @@ class Handler(SimpleHTTPRequestHandler):
         # Only this page may write: a page from another site cannot send this kind of request without being let in first.
         size, where = int(self.headers.get('Content-Length') or 0), urllib.parse.urlsplit(self.headers.get('Origin') or '').netloc
         self.close_connection = True
-        if self.path != '/api/plants' or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or where not in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')):
+        if self.path not in ('/api/plants', '/api/family') or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or where not in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')):
             return self.reply(403, {'error': 'not allowed'})
         try:
             d = json.loads(self.rfile.read(size))
+            if self.path == '/api/family':
+                return self.reply(200, join_family(d))
             self.reply(200, set_warm(d) if 'warm' in d else note_plants(d))
             threading.Thread(target=share, daemon=True).start()
         except (KeyError, ValueError, TypeError):

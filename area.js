@@ -191,8 +191,9 @@ export async function myArea(place, size, quality, tell = () => {}) {
   if (real_?.whole) {                                                    // every tree the laser saw, at its own height
     const most = quality.pick({ block: 600, area: 2200, town: 4500 }[size], { block: 1100, area: 4500, town: 8000 }[size], { block: 1500, area: 6500, town: 11000 }[size]), all = [];
     for (const l of real_.trees) for (let i = 0; i < l.length; i += 3) { const [X, Y] = square(l[i], l[i + 1]), x = (X - cx) * k, z = (Y - cy) * k; if (within(x, z, .05) && l[i + 2] > (size === 'town' ? 60 : 24) && free(x, z)) all.push([x, z, l[i + 2] / 10]); }
-    const keep = Math.min(1, most / all.length), wide = Math.min(1.5, keep ** -.35);
-    for (const [x, z, h] of all) { if (rnd() > keep) continue; real++; const q = rnd(); if (h < 3.4) { trees.push([x, z, h * .8 * U, q < .4 ? 5 : 4, rnd()]); continue; } trees.push([x, z, h * U * Math.min(T, 1.2) * (size === 'block' ? 1 : wide), q < north ? 0 : q < north + .14 ? 2 : q < north + .18 ? 3 : 1, rnd()]); }
+    const keep = Math.min(1, most / all.length), wide = size === 'block' ? 1 : Math.min(1.12, keep ** -.2);
+    for (const [x, z, h] of all) { if (rnd() > keep) continue; real++; const q = rnd(); if (h < 3.4) { trees.push([x, z, h * .8 * U, q < .4 ? 5 : 4, rnd()]); continue; } const c = q < north ? 0 : q < north + .14 ? 2 : q < north + .18 ? 3 : 1, reach = h * .3 * U, open = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => free(x + a * reach, z + b * reach));   // broad trees next to a house or street are narrower in life than the model
+      trees.push([x, z, h * U * Math.min(T, 1.2) * wide * (c === 0 ? .95 : c === 2 ? .85 : open ? .78 : .6), c, rnd()]); }
   } else if (seen) {
     const most = quality.pick({ block: 480, area: 1500, town: 2600 }[size], { block: 900, area: 3200, town: 6000 }[size], { block: 1200, area: 4500, town: 9000 }[size]);
     for (const [a, b, r] of plantCrowns(seen, PW, PH, pm, rnd, most, (a, b) => free((a / PW - .5) * W, (b / PH - .5) * D), { block: 2, area: 3, town: 6 }[size])) { const x = (a / PW - .5) * W, z = (b / PH - .5) * D; if (within(x, z, .05) && !(size === 'town' && r < 1.7)) { tree(x, z, r); real++; } }

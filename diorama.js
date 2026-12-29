@@ -386,9 +386,10 @@ export class Diorama {
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .07, glass); roughnessFactor = mix(roughnessFactor, .35, wet * .7 * (1. - sn));')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (hgt > 0.) normal = wgBump(-vViewPosition, normal, hgt * (1. - sn), .0006);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float afar = mix(.42, 1., smoothstep(.3, 5.5, length(vViewPosition)));   // lights are gentler up close
           float fres = .04 + .96 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 4.); totalEmissiveRadiance += glass * fres * uSkyColor * (1. - uNight) * .45;
-          if (k > 0.) totalEmissiveRadiance += lit * mix(vec3(1.,.5,.17), vec3(1.,.78,.48), wgHash(vec2(floor(k), floor(aw.y / 3.1) + floor(aw.x / 3.) * 7.))) * 1.35;
-          if (k < -1.) totalEmissiveRadiance += diffuseColor.rgb * uNight * (k < -2.5 ? .12 : 5.);`);
+          if (k > 0.) totalEmissiveRadiance += lit * mix(.6, 1., afar) * mix(vec3(1.,.5,.17), vec3(1.,.78,.48), wgHash(vec2(floor(k), floor(aw.y / 3.1) + floor(aw.x / 3.) * 7.))) * 1.35;
+          if (k < -1.) totalEmissiveRadiance += diffuseColor.rgb * uNight * (k < -2.5 ? .12 : 5. * afar * afar);`);
     };
     m.customProgramCacheKey = () => 'wg-diorama-solid5'; return m;
   }

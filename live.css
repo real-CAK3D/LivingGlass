@@ -95,3 +95,5 @@ body:not(.lv-tools) .wg-hud>:not(.wg-toasts){display:none!important}.wg-brand{ma
 #live input[type=color]{width:64px;height:38px;padding:3px;border:1px solid #fff6e421;border-radius:12px;background:#fffaf00f;cursor:pointer}
 .lv-people{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}#live .lv-people button{height:96px;padding:0;background-image:url(models/people.jpg);background-size:900% 200%;border-width:2px}#live .lv-people [aria-pressed=true]{border-color:#ffd98a}
 @media(max-width:900px){#live #lv-terra{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));max-height:46dvh;width:min(400px,calc(100vw - 16px))}#lv-msg{top:calc(66px + env(safe-area-inset-top))!important}#lv-card{bottom:calc(12px + env(safe-area-inset-bottom))!important}.wg-brand{display:none}}
+#lv-stopday{pointer-events:auto;position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 24px);padding:12px 18px;border-radius:18px;z-index:5;background:#151311d9;color:#fff6e4;border:1px solid #fff6e440;font-weight:600;font-variant-numeric:tabular-nums}
+#lv-stopday[hidden]{display:none}
