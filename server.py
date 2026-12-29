@@ -20,7 +20,7 @@ def private(name, other):
 
 
 def read_sensor(s):
-    """One room reading: Celsius, percent, and the Pi's processor in Celsius or None. sensors.json says how: "ssh" with "run", or "url" (and "cpu", a second address). Only reads, never changes anything there."""
+    """One room reading: Celsius, percent, the Pi's processor in Celsius or None, and light in lux (l) and air pressure in hPa (p) where it has them. sensors.json says how: "ssh" with "run", or "url" (and "cpu", a second address). Only reads, never changes anything there."""
     if 'ssh' in s:
         tool = shutil.which('ssh') or r'C:\Windows\System32\OpenSSH\ssh.exe'
         r = subprocess.run([tool, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', s['ssh'], s['run']], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -47,7 +47,12 @@ def read_sensor(s):
         except (OSError, ValueError, KeyError, TypeError):
             c = None
     c = float(c) if c is not None else None
-    return t, h, c if c is not None and t < c < 100 else None
+    more = {}
+    for k, names, low, high in (('l', ('l', 'lux'), 0, 130000), ('p', ('p', 'pressure'), 850, 1090)):
+        v = next((d[n] for n in names if isinstance(d.get(n), (int, float))), None)
+        if v is not None and low <= v <= high:
+            more[k] = round(float(v), 1)
+    return t, h, c if c is not None and t < c < 100 else None, more
 
 
 def watch_rooms():
@@ -55,9 +60,9 @@ def watch_rooms():
     while True:
         for room, s in private('sensors.json', {}).items():
             try:
-                t, h, c = read_sensor(s)
+                t, h, c, more = read_sensor(s)
                 with writing, open(os.path.join(PRIVATE, 'air.jsonl'), 'a', encoding='utf8') as f:
-                    f.write(json.dumps({'at': int(time.time() * 1000), 'room': room, 't': round(t, 2), 'h': round(h, 1), **({'c': round(c, 1)} if c else {})}) + '\n')
+                    f.write(json.dumps({'at': int(time.time() * 1000), 'room': room, 't': round(t, 2), 'h': round(h, 1), **({'c': round(c, 1)} if c else {}), **more}) + '\n')
             except Exception as e:
                 print('sensor:', room, type(e).__name__, flush=True)
         share()
@@ -69,7 +74,7 @@ def air(days=50):
 
     A Pi heats its own sensor, and more so when it works hard. "heat" in sensors.json says how much of the gap between processor and sensor
     is added to the reading; the gap is averaged over the last hour, because a processor's temperature jumps about. Readings without a processor temperature use the fixed "warm"."""
-    now, last, sums, gaps, rooms = time.time() * 1000, {}, {}, {}, private('sensors.json', {})
+    now, last, sums, gaps, lit, rooms = time.time() * 1000, {}, {}, {}, {}, private('sensors.json', {})
     try:
         with open(os.path.join(PRIVATE, 'air.jsonl'), encoding='utf8') as f:
             for line in f:
@@ -83,13 +88,22 @@ def air(days=50):
                         gap = sum(x[1] for x in g) / len(g)
                         w = s['heat'] * gap if s.get('heat') else None
                     w = max(-5, min(20, s.get('warm', 0) if w is None else w))
-                    last[q['room']] = {'at': q['at'], 't': q['t'], 'h': q['h'], 'w': round(w, 2), **({'gap': round(gap, 2)} if q.get('c') else {})}
+                    last[q['room']] = {'at': q['at'], 't': q['t'], 'h': q['h'], 'w': round(w, 2), **({'gap': round(gap, 2)} if q.get('c') else {}), **({'p': q['p']} if 'p' in q else {})}
+                    if 'l' in q:
+                        lit.setdefault(q['room'], []).append((q['at'], q['l']))
                     s = sums.setdefault(q['room'], {}).setdefault(int(q['at'] // 216e5), [0, 0, 0, 0])
                     s[0] += q['t']; s[1] += q['h']; s[2] += w; s[3] += 1
                 except (ValueError, KeyError):
                     continue
     except FileNotFoundError:
         pass
+    # light: now, the brightest and the mean of the last day, and how much of that day was measured. The mean counts each hour once, however many readings it has.
+    for r, l in lit.items():
+        day, hours = [x for x in l if now - x[0] < 864e5], {}
+        for at, v in day:
+            hours.setdefault(int(at // 36e5), []).append(v)
+        if day:
+            last[r].update(l=l[-1][1], lt=l[-1][0], top=max(v for _, v in day), day=round(sum(sum(v) / len(v) for v in hours.values()) / len(hours), 1), hours=len(hours))
     return last, {r: [[k * 216e5, round(a / n, 2), round(b / n, 1), round(w / n, 2)] for k, (a, b, w, n) in sorted(s.items())] for r, s in sums.items()}
 
 
@@ -107,14 +121,14 @@ shared, sharing = [''], threading.Lock()
 
 def share():
     """Sends the web version its copy of the plants, watering log and room air. Off unless share.json, beside plants.json, names a gist.
-    Only the fields listed here leave the PC: no photos, house, addresses or computer names."""
+    Only the fields listed here leave the PC: no photos, house, addresses or computer names, and no light, because lamps going on and off show when someone is home."""
     to = private('share.json', {}).get('gist')
     if not to:
         return
     try:
         with sharing:
             d, keep = plants(None), ('id', 'name', 'latin', 'sure', 'depthIn', 'widthIn', 'pot', 'state', 'room', 'water', 'noDrain', 'vineFt')
-            out = json.dumps({'shared': True, 'plants': [{k: p[k] for k in keep if k in p} for p in d['plants']], 'log': d['log'], 'air': d['air'], 'past': d['past'],
+            out = json.dumps({'shared': True, 'plants': [{k: p[k] for k in keep if k in p} for p in d['plants']], 'log': d['log'], 'air': {r: {k: v for k, v in a.items() if k in ('at', 't', 'h', 'w', 'gap')} for r, a in d['air'].items()}, 'past': d['past'],
                               'rooms': {k: {'name': r['name'], 'by': 'room sensor', 'warm': r['warm']} for k, r in d['rooms'].items()}}, separators=(',', ':'))
             if out == shared[0] or not d['plants']:
                 return

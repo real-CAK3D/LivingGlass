@@ -5,7 +5,7 @@ const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp((
 /** tunnels: { p: [[x, y], ...], r }; rooms: [x, y, half width, half height]; top(x): the height of the ground above; color(x, y): linear colour of the soil */
 export class Bank {
   constructor({ tunnels = [], rooms = [], top, color, floor = .1, fine = 1, sod = [.1, .085, .05] }) {
-    this.top = top; this.floor = floor; const NX = this.nx = Math.round(560 * fine), NY = this.ny = Math.round(190 * fine), G = this.g = new Float32Array((NX + 1) * (NY + 1)); this.high = Math.max(...Array.from({ length: 60 }, (_, i) => top(-6 + i * .2)));
+    this.top = top; this.floor = floor; const NX = this.nx = Math.round(560 * fine), high = this.high = Math.max(...Array.from({ length: 60 }, (_, i) => top(-6 + i * .2))), NY = this.ny = Math.round(190 * fine * Math.max(1, high / 3.5)), G = this.g = new Float32Array((NX + 1) * (NY + 1));
     for (const t of tunnels) for (let k = 1; k < t.p.length; k++) { const a = t.p[k - 1], b = t.p[k], R = t.r * 1.35; this.each(Math.min(a[0], b[0]) - R, Math.max(a[0], b[0]) + R, Math.min(a[1], b[1]) - R, Math.max(a[1], b[1]) + R, (x, y, q) => { const r = t.r * (.82 + .36 * noise(x * 5, y * 5)), d = seg([x, y], a, b) / r; if (d < 1) G[q] = Math.max(G[q], Math.sqrt(1 - d * d) * r * 1.5); }); }
     for (const [cx, cy, a, b] of rooms) this.each(cx - a * 1.25, cx + a * 1.25, cy - b * 1.25, cy + b * 1.25, (x, y, q) => { const w = .9 + .24 * noise(x * 3.2 + 7, y * 3.2), v = (y - cy) / b, d = Math.hypot((x - cx) / a, v < 0 ? v * 1.12 : v) / w; if (d < 1) G[q] = Math.max(G[q], (1 - d ** 5) * Math.min(.72, Math.min(a, b) * 1.45)); });
     this.color = color; this.sod = sod;
