@@ -5,5 +5,5 @@
   "installCommand": "",
   "outputDirectory": ".",
   "functions": { "api/lookups.py": { "maxDuration": 30, "excludeFiles": "{models,vendor,icons}/**" } },
-  "rewrites": [{ "source": "/api/:what(planes|satellites|news|plants)", "destination": "/api/lookups?what=:what" }]
+  "rewrites": [{ "source": "/api/:what(planes|satellites|satellite|news|plants|traffic)", "destination": "/api/lookups?what=:what" }]
 }

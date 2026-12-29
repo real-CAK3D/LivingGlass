@@ -100,8 +100,8 @@
     <strong id="lv-news-title">Local news</strong>
     <div id="lv-news" class="lv-list"></div>
     <strong>Show</strong>
-    <div class="lv-picks"><button id="lv-planes-on" type="button">Planes</button><button id="lv-stars-on" type="button">Star names</button><button id="lv-people-on" type="button">People</button></div>
-    <small>Flights: <a href="https://adsb.fi">adsb.fi</a>, routes from <a href="https://www.adsbdb.com">adsbdb</a>. Satellites: <a href="https://celestrak.org">CelesTrak</a>. Stars: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>. City lights: <a href="https://earthdata.nasa.gov/gibs">NASA</a> satellite picture from 2016. Space weather: NOAA. Headlines: Bing News. Stories: Wikipedia. Earthquakes: USGS. Flights are asked for by a spot rounded to about 10 km, stories to about 1 km, and news by town name. People, buses, vans, plows and trains are made up.</small>
+    <div class="lv-picks"><button id="lv-planes-on" type="button">Planes</button><button id="lv-lines-on" type="button">Constellations</button><button id="lv-stars-on" type="button">Star names</button><button id="lv-people-on" type="button">People</button></div>
+    <small>Flights: <a href="https://adsb.fi">adsb.fi</a>, routes and owners from <a href="https://www.adsbdb.com">adsbdb</a>, photos <a href="https://airport-data.com">airport-data.com</a>. Traffic: © <a href="https://www.tomtom.com">TomTom</a>. Satellites: <a href="https://celestrak.org">CelesTrak</a>. Stars: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>. City lights: <a href="https://earthdata.nasa.gov/gibs">NASA</a> satellite picture from 2016. Space weather: NOAA. Headlines: Bing News. Stories: Wikipedia. Earthquakes: USGS. Flights are asked for by a spot rounded to about 10 km, stories to about 1 km, and news by town name. People, buses, vans, plows and trains are made up.</small>
   </section>
   <section id="lv-card" aria-label="About this place" hidden>
     <div class="lv-row"><strong id="lv-card-name"></strong><button id="lv-card-close" type="button">Close</button></div>
@@ -118,6 +118,7 @@
 <div id="veil"><div class="veil-inner"><div class="veil-title">LivingGlass</div><div class="veil-sub" id="veil-sub">waking everything up…</div></div></div>
 <script>{ const l = ['waking the frogs…', 'filling the pond…', 'watering the ferns…', 'winding up the crickets…', 'polishing the glass…', 'feeding the koi…', 'checking the sky outside…', 'warming the basking rock…', 'letting the chameleon choose a colour…', 'hanging the clouds…']; document.getElementById('veil-sub').textContent = l[Math.floor(Math.random() * l.length)]; }</script>
 <div id="fatal"></div>
+<script>try { const q = JSON.parse(localStorage.getItem('wg.live.quality')); if (q && !new URLSearchParams(location.search).has('quality')) history.replaceState(null, '', location.pathname + '?quality=' + q + location.hash); } catch { /* automatic */ }</script>
 <script src="vendor/leaflet.js"></script>
 <script type="module" src="live.js"></script>
 </body>

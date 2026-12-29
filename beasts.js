@@ -2,6 +2,7 @@
 import { Body, crowd, teach } from './skiers.js';
 import { clamp, lerp } from './diorama.js';
 import { GAITS } from './prints.js';
+import { part } from './look.js';
 const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, COAT = 0, LIGHT = 1, HAIR = 2, DARK = 3, PALE = 4, EYE = 5, LOAD = 6;
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)), wave = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU)), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 /** a round body along a line of [x, y, z, half width, half height] */
@@ -62,7 +63,7 @@ const GAIT = { camel: 'camel', saddled: 'camel', elephant: 'elephant', giraffe: 
 export const NAME = { camel: ['Camel', 'One hump makes it a dromedary. The hump holds fat, not water.'], saddled: ['Camel', 'Saddled up and waiting for riders by the pyramids.'], elephant: ['African elephant', 'Eats for up to 18 hours a day and walks on its toes.'], giraffe: ['Giraffe', 'Walks by moving both legs on one side together.'], zebra: ['Zebra', 'Every coat of stripes is different.'], penguin: ['Emperor penguin', 'The fathers keep the egg on their feet through the winter.'] };
 /** a herd: list of { x, z, size?, path?: [[x, z], ...] (walks along it and back round), r?: how far it wanders, turn?, baby? }; m: glass units per metre */
 export function roam(group, d, kind, list, m, { may = () => true, cloths = ['#a3262a', '#1f5a8a', '#c98b1d', '#3d7a4a'], words } = {}) {
-  const T = d.T, c = crowd(T, kind, list.length, group, false, LOOK[kind].replaceAll('dyeOf', 'vDye')), o = new T.Object3D(), G = GAITS[GAIT[kind]], F = new T.Vector3(), V = new T.Vector3(), S = new T.Vector3(), M = new T.Matrix4(), [name, fact] = words || NAME[kind], y = (x, z) => d.height(clamp(x, -5.95, 5.95), clamp(z, -3.95, 3.95));
+  [group, d] = part(group, d, 'animals'); const T = d.T, c = crowd(T, kind, list.length, group, false, LOOK[kind].replaceAll('dyeOf', 'vDye')), o = new T.Object3D(), G = GAITS[GAIT[kind]], F = new T.Vector3(), V = new T.Vector3(), S = new T.Vector3(), M = new T.Matrix4(), [name, fact] = words || NAME[kind], y = (x, z) => d.height(clamp(x, -5.95, 5.95), clamp(z, -3.95, 3.95));
   const all = list.map((q, i) => { c.dress(i, cloths[i % cloths.length], '#333', '#333', '#333', cloths[i % cloths.length]); let s = 0; const at = q.path && [0]; if (q.path) for (let k = 1; k < q.path.length; k++) at.push(s += Math.hypot(q.path[k][0] - q.path[k - 1][0], q.path[k][1] - q.path[k - 1][1])); return { ...q, k: m * (q.size || 1), at, long: s, s: (q.start || 0) * s, h: q.turn ?? Math.random() * TAU, ph: Math.random() * TAU, t: Math.random(), mode: q.path ? 'walk' : Math.random() < .5 ? 'graze' : 'stand', wait: Math.random() * 14, home: [q.x, q.z], mix: 0, live: true, car: true, big: kind === 'penguin' ? .2 : 1.2, pos: new T.Vector3(), name: q.baby ? name + ' calf' : name, fact }; });
   d.cars = [...(d.cars || []), ...all]; d.tickers.push(dt => { dt = Math.min(dt, .1); all.forEach((q, i) => {
     let go = false; const v = PACE_OF[kind] * q.k * (q.fast || 1); q.t += dt * .07; if (q.path) { go = true; q.s = (q.s + v * dt) % q.long; let k = 1; while (k < q.at.length - 1 && q.at[k] < q.s) k++; const f = (q.s - q.at[k - 1]) / (q.at[k] - q.at[k - 1] || 1), a = q.path[k - 1], b = q.path[k]; q.x = lerp(a[0], b[0], f); q.z = lerp(a[1], b[1], f); const w = Math.atan2(b[1] - a[1], b[0] - a[0]); q.set = q.set ? q.set : (q.h = w, true); q.h += Math.atan2(sin(w - q.h), cos(w - q.h)) * Math.min(1, dt * 1.2); }
@@ -73,5 +74,6 @@ export function roam(group, d, kind, list, m, { may = () => true, cloths = ['#a3
 }
 /** birds in the air: list of { path(t) -> [x, y, z], speed, blue } */
 export function flock(group, d, list, m) {
+  [group, d] = part(group, d, 'animals');
   const T = d.T, c = crowd(T, 'macaw', list.length, group, false, LOOK.macaw.replaceAll('dyeOf', 'vDye')), o = new T.Object3D(); list.forEach((q, i) => { const k = q.blue ? '#0000ff' : '#ff0000'; c.dress(i, k, k, k, k, k); }); let t = 0; d.tickers.push(dt => { t += Math.min(dt, .1); list.forEach((q, i) => { const a = q.path(t * q.speed), b = q.path(t * q.speed + .02); o.position.set(...a); o.rotation.set(0, -Math.atan2(b[2] - a[2], b[0] - a[0]), clamp(Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])), -.5, .5), 'YXZ'); o.scale.setScalar(m); o.updateMatrix(); c.mesh.setMatrixAt(i, o.matrix); c.pose(i, 'fly', t * 1.7 + i * .37); }); c.done(); });
 }

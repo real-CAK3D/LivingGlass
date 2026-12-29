@@ -1,11 +1,13 @@
 // The farm's animals, barn and tractor. They stand, graze, look round and (the elk) wander, using the movements that came with the models.
 import { models, outdoors } from './wild.js';
 import { GAITS } from './prints.js';
+import { part } from './look.js';
 const M = .052;                                                       // units per metre for the animals: a little larger than life, so they can be seen
 /** barn: [x, z, turn, length]; tractor: [x, z, turn]; cows, sheep, elk: [[x, z], ...]; dog: [x, z, turn] */
 export function herd(group, d, { barn, tractor, cows, sheep, elk, dog }) {
   const f = models('farm'); if (!f) return; const skin = outdoors(d.ctx), warm = outdoors(d.ctx, { userData: { warm: true } }), y = (x, z) => d.height(x, z), put = (o, x, z, turn, s) => { o.position.set(x, y(x, z), z); o.rotation.y = turn; o.scale.setScalar(s); group.add(o); return o; };
   if (barn) put(f.still('barn', skin), barn[0], barn[1], barn[2], barn[3]).position.y -= .02; if (tractor) put(f.still('tractor', skin), tractor[0], tractor[1], tractor[2], .2);
+  [group, d] = part(group, d, 'animals');
   const bodies = [], kind = (name, spots, clips, bodiesOf) => { for (let b = 0; b < Math.min(bodiesOf, spots.length); b++) { const a = f.moving(name, warm), s = a.metres * M; bodies.push({ a, clips, t: b * 2.3 + Math.random() * 4, clip: clips[b % clips.length], rate: .8 + Math.random() * .3 }); spots.forEach(([x, z, turn], i) => { if (i % bodiesOf === b) put(a.copy(), x, z, turn ?? (i * 2.4 + b) % 6.28, s * (.92 + (i * 37 % 10) / 60)); }); } };
   if (cows) kind('cow', cows, ['graze', 'stand'], 2); if (sheep) kind('sheep', sheep, ['all'], 2); if (dog) kind('dog', [dog], ['all'], 1);
   const walkers = (elk || []).map(([x, z], i) => { const a = f.moving('elk', warm), o = put(a.copy(), x, z, i * 2, a.metres * M * (1 - i * .08)); return { a, o, x, z, home: [x, z], h: i * 2, t: i * 3, clip: i ? 'graze' : 'stand', wait: 4 + i * 5 }; });

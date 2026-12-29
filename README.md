@@ -53,7 +53,9 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - Misted glass wipes with a finger or the mouse using the normal hand tool; dragging clear glass turns the view
 - Snow on the ground follows the real or forecast depth, and falling snow piles up on top
 - Data: Open-Meteo (weather), National Weather Service (US warnings), Iowa Environmental Mesonet (US radar and HRRR forecast), RainViewer (radar elsewhere), OpenStreetMap (map). No keys.
-- More data: adsb.fi (planes), adsbdb (flight routes, can be wrong), CelesTrak (satellites), d3-celestial (stars), Bing News, Wikipedia, USGS (earthquakes), NOAA (northern lights), NASA GIBS Black Marble (city light). Planes only show for right now. Locations sent are rounded: about 10 km for planes, 1 km for weather and stories
+- `look.js`: what is shown, for the whole app and for each scene, saved on the device. `part()` groups people, animals or boats so they can be switched off.
+- `traffic.js`: real traffic in "My area" from TomTom: coloured roads, crashes, roadwork and closures. The cars are made up but drive at the real speed. It needs a free TomTom key in the server setting `TOMTOM_API_KEY`; without one it stays off. The key never goes to the page, and only whole map squares are asked for.
+- More data: adsb.fi (planes), adsbdb (flight routes, can be wrong, and owners), airport-data.com (plane photos), CelesTrak (satellites), d3-celestial (stars), Bing News, Wikipedia, USGS (earthquakes), NOAA (northern lights), NASA GIBS Black Marble (city light). Planes only show for right now. Locations sent are rounded: about 10 km for planes, 1 km for weather and stories
 - GPS only works on localhost or https.
 
 ## Models added on 2026-12-27

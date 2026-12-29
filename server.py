@@ -5,7 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'api'))
-from lookups import fetch, news, planes, remembered, satellites
+from lookups import fetch, news, planes, remembered, satellite, satellites, traffic
 # The owner's plants, watering log and room sensors. They live outside the project, so they are never published with it.
 PRIVATE = os.environ.get('WEATHERGLASS_PLANTS', os.path.join(os.path.dirname(HERE), 'weatherglass-private', 'plants'))
 writing = threading.Lock()
@@ -230,7 +230,7 @@ def join_family(d):
     return family(mine=i)
 
 
-LOOKUPS = {'/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+LOOKUPS = {'/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/satellite': satellite, '/api/traffic': traffic, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -33,6 +33,8 @@ import { board } from './times.js';
 import { Finger } from './finger.js';
 import { EVENTS, Santa, Calendar, force, isForced } from './events.js';
 import * as astro from './astro.js';
+import { look, setLook, mine, setMine, onLook, shown } from './look.js';
+import { Traffic } from './traffic.js';
 const $ = id => document.getElementById(id);
 const wg = window.__wg, ctx = wg?.ctx;
 const HOUR = 3600, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), nowS = () => Date.now() / 1000;
@@ -57,8 +59,8 @@ const CODES = {
 };
 const sky = c => { const [words = 'Unknown', rain = 0, snow = 0, storm = 0, fog = 0] = CODES[c] || []; return { words, rain, snow, storm, fog }; };
 const deg = c => { const v = Math.round(unit === 'F' ? c * 1.8 + 32 : c); return `${v < 0 ? '−' : ''}${Math.abs(v)}°`; };
-const speed = k => unit === 'F' ? `${Math.round(k * .621)} mph` : `${Math.round(k)} km/h`;
-const clock = (t, opts) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: wx?.timezone, ...opts }).format(t * 1000);
+const speed = k => unit === 'F' ? `${Math.round(k * .621).toLocaleString()} mph` : `${Math.round(k).toLocaleString()} km/h`;
+const clock = (t, opts) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: wx?.timezone, ...(look.clock24 ? { hourCycle: 'h23' } : {}), ...opts }).format(t * 1000);
 
 function sample(t) {                                                  // the weather at a moment: measured now, or the hourly forecast
   const h = wx.hourly, c = wx.current, i = clamp(Math.round((t - h.time[0]) / HOUR), 0, h.time.length - 1);
@@ -112,14 +114,14 @@ world.update = dt => {
     const gap = ((target.tod - world.timeOfDay + 1.5) % 1) - .5;
     world.timeOfDay = (world.timeOfDay + gap * (1 - Math.exp(-dt * 1.6)) + 1) % 1;
   }
-  worldUpdate(dt);
-  if (!live()) return;
+  worldUpdate(dt); const gust = mine(scene, 'wind', null);
+  if (!live()) { if (gust !== null) world.seasonal.breeze = gust; return; }
   if (world.dayCycle) travel();                                       // the play button runs through the next 24 hours
   lastTod = world.timeOfDay;
   const base = world._seaTemp - world.tempOffset;
   world.tempOffset = target.simTemp - base; world._seaTemp = target.simTemp;
   world.humidity = target.fog ? .9 : clamp(target.hum / 100, .5, .7);
-  world.seasonal.breeze = clamp(target.wind / 32, .05, 1.7);
+  world.seasonal.breeze = gust ?? clamp(target.wind / 32, .05, 1.7);
 };
 const temperatureAt = world.temperatureAt.bind(world);               // the box cools 5 degrees per unit of height; when it is
 world.temperatureAt = y => live() && target.rain ? world._seaTemp - Math.max(0, y) : temperatureAt(y);  // raining, keep it rain all the way up
@@ -149,7 +151,7 @@ function travel() {
 }
 function plan(w) {                                                    // which clouds the sky should hold
   const wet = Math.max(w.rain, w.snow), out = [];
-  const n = w.storm ? 6 : Math.max(wet ? 3 : 0, w.cover < 8 ? 0 : Math.ceil(w.cover / 100 * 7));
+  const n = w.storm ? 6 : Math.max(wet ? 3 : 0, w.cover < 8 || mine(scene, 'no clouds') ? 0 : Math.ceil(w.cover / 100 * 7));
   const raining = wet ? (wet > .5 ? 3 : 2) : 0;
   for (let i = 0; i < n; i++) {
     const r = i < raining, s = w.storm && i < 2 ? 1 - i * .3 : 0;
@@ -182,7 +184,7 @@ function tend(dt) {
 // Snow on the ground follows the real depth (now, or forecast for the chosen hour); what falls in the glass piles up on top.
 const snowLevel = d => d > .003 ? 1.4 * (1 - Math.exp(-d / .12)) : 0;
 function settle(f) {
-  const want = snowLevel(target.depth), top = want + (target.snow ? .5 : 0), s = fields.snow;
+  const want = { none: 0, deep: 1.25 }[mine(scene, 'snow')] ?? snowLevel(target.depth), top = want + (target.snow ? .5 : 0), s = fields.snow;
   for (let i = 0; i < s.length; i++) {
     if (fields.water[i] && fields.lakeFrozen < .5) continue;
     const kept = 1 - (fields.cleared?.[i] || 0), goal = want * kept * (.8 + .4 * ((i * 7919 % 97) / 97));
@@ -449,9 +451,9 @@ const street = { snow: (x, z) => fields.snowAt(clamp(x, -5.9, 5.9), clamp(z, -3.
   if (!live()) { const s = Math.floor((((world.season ?? 0) + .5) % 4 + 4) % 4); return { year: new Date().getFullYear(), month: [4, 7, 10, 1][s], day: 15, week: 3, hour: world.timeOfDay * 24 }; }
   const q = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: wx.timezone, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(target.t * 1000).map(x => [x.type, x.value])); return { year: +q.year, month: +q.month, day: +q.day, week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(q.weekday), hour: +q.hour + q.minute / 60 }; } };
 const days = new Calendar(street); let dayClock = 0;
-const tags = new Tags(ctx, $('lv-sky')), fire = new Fireworks(ctx, (x, z) => ctx.terrain.height(x, z)); const santa = new Santa(ctx, days, (...a) => fire.spark(...a)); let starNames = store.get('stars', true), peopleOn = store.get('people', true), party = 0;
+const tags = new Tags(ctx, $('lv-sky')), fire = new Fireworks(ctx, (x, z) => ctx.terrain.height(x, z)); const santa = new Santa(ctx, days, (...a) => fire.spark(...a)); let peopleOn = store.get('people', true), party = 0;
 rig.update = t => {
-  sky3.linesOn = starNames; sky3.update(t); planes.update(t); if ((dayClock -= t) < 0) { dayClock = 1; days.read(); } santa.update(t); fire.update(t); if ((party -= t) < 0) { party = 1; celebrate(); tell(); }
+  sky3.update(t); planes.update(t); if ((dayClock -= t) < 0) { dayClock = 1; days.read(); } santa.update(t); fire.update(t); if ((party -= t) < 0) { party = 1; celebrate(); tell(); }
   if (following) { const p = following.pos; if (following.gone || following.live === false || following.plane && !following.inside) { follow(null); } else { rig.goalTarget.set(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); rig.target.lerp(rig.goalTarget, 1 - Math.exp(-t * 5)); } }
   finger.update(t); if (terra) terra.update(t);
   aim(t); trails.look(t); names.update(t); tags.update(t, tagList());
@@ -460,10 +462,12 @@ const trails = new Trails({ ctx, glass, rig, store, say, unit: () => unit, follo
 function follow(q) { following = q; if (q?.me) rig.goal.phi = Math.min(rig.goal.phi, .72); if (q) rig.goal.radius = Math.max(rig.limits.minRadius, (q.pet ? 6.6 : q.big ? Math.max(2.6, q.big * 3.2) : q.person ? 1.3 : q.plane ? 2.6 : 1.7) / (rig.fit || 1)); const b = $('lv-follow'); if (b) { b.textContent = q ? 'Stop following' : 'Follow'; b.setAttribute('aria-pressed', !!q); } }
 function tagList() {                                                  // names that float beside planes, satellites, planets and stars
   const out = []; if (!live()) return out; const night = sky3.night || 0;
-  if (names.on) for (const [k, p] of planes.list) if (p.inside) out.push({ key: 'p' + k, name: p.name, pos: p.pos, color: '#8fd3ff', rank: 3 - planes.far(p) / 20, thing: p });
+  if (look.planeNames) for (const [k, p] of planes.list) if (p.inside) out.push({ key: 'p' + k, name: p.name, pos: p.pos, color: '#8fd3ff', rank: 3 - planes.far(p) / 20, thing: p });
   if (night > .15) {
-    for (const o of sky3.up) if (o.seen && (o.kind === 'stations' || o.lead || o.kind === 'visual' && o.alt > 25 && starNames || o === tags.sat)) out.push({ key: 's' + o.id, name: o.label, pos: o.pos, color: '#fff', rank: o.kind === 'stations' || o.lead ? 5 : 1, sat: o });
-    if (starNames) { for (const q of sky3.planets) if (q.alt > 3) out.push({ key: q.name, name: q.name, pos: q.pos, color: '#ffd98a', rank: 4, planet: q }); for (const q of sky3.stars || []) if (q.name && q.mag < Math.min(1.3, sky3.faint) && q.alt > 6) out.push({ key: '*' + q.name, name: q.name, pos: q.pos, color: '#cfe0ff', rank: 1.6 - q.mag, star: q, bare: true }); for (const f of sky3.figures) if (f.big <= 2) out.push({ key: '#' + f.name, name: f.name, pos: f.pos, color: 'transparent', rank: f.big == 1 ? 1.2 : .4, figure: f, bare: true }); }
+    for (const o of sky3.up) if (o.seen && (o.kind === 'stations' || o.lead || o.kind === 'visual' && o.alt > (look.satNames > 1 ? 8 : 25) || look.satNames > 1 && o.kind === 'starlink' && o.alt > 35) && look.satNames > 0 || o.seen && o === tags.sat) out.push({ key: 's' + o.id, name: o.label, pos: o.pos, color: '#fff', rank: o.kind === 'stations' || o.lead ? 5 : 1, sat: o });
+    if (look.planets) for (const q of sky3.planets) if (q.alt > 3) out.push({ key: q.name, name: q.name, pos: q.pos, color: '#ffd98a', rank: 4, planet: q });
+    if (look.stars) for (const q of sky3.stars || []) if (q.name && q.mag < Math.min(1.3, sky3.faint) && q.alt > 6) out.push({ key: '*' + q.name, name: q.name, pos: q.pos, color: '#cfe0ff', rank: 1.6 - q.mag, star: q, bare: true });
+    if (look.figures) for (const f of sky3.figures) if (f.big <= (look.lines > 1 ? 3 : 2)) out.push({ key: '#' + f.name, name: f.name, pos: f.pos, color: 'transparent', rank: f.big == 1 ? 1.2 : .4, figure: f, bare: true });
   }
   return out;
 }
@@ -528,6 +532,7 @@ async function showScene(name, how = size) {
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
     } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
+    { const v = mine(name, 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
     if (name === 'garden') { plants.draw(); } store.set('scene', name); store.set('size', how);
     if (live()) settle(1);
@@ -660,7 +665,7 @@ $('lv-find').oninput = () => {
 function touch(x, y) {
   const c = ctx.camera, tall = innerHeight / (2 * Math.tan(c.fov * Math.PI / 360)); let best = null; const test = (thing, pos, least, big, make) => { const s = tags.spot(pos); if (!s) return; const d = Math.hypot(s[0] - x, s[1] - y), far = c.position.distanceTo(P.set(...(Array.isArray(pos) ? pos : [pos.x, pos.y, pos.z]))), px = big * tall / far; if (px < 4 || d > Math.max(least, px * .75)) return; if (!best || d < best.d) best = { d, pos, make, thing }; };
   if (terra?.things) { for (const q of terra.things) test(q, q.pos, 14, q.big, () => ({ thing: q })); return best?.make() || null; } if (terra) { test(terra.pet, terra.pet.pos, 60, 2.4, () => ({ thing: terra.pet })); return best?.make() || null; } for (const p of planes.list.values()) if (p.inside && planes.group.visible) test(p, p.pos, 22, .34, () => ({ thing: p })); if (santa.live) test(santa, santa.pos, 30, 1.4, () => ({ thing: santa })); if (best) return best.make();
-  for (const m of family.people) test(m, m.pos, 16, 2.2 * m.s, () => ({ thing: m })); if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const q of glass.cars || []) if (q.live) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
+  for (const m of family.people) test(m, m.pos, 16, 2.2 * m.s, () => ({ thing: m })); if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const q of glass.cars || []) if (q.live && (!q.part || (q.part === 'works' ? look.works : shown(glass, q.part)))) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
   if (best) { const p = best.pos; if (!glass.desc?.index?.hidden([p.x, p.y + .01, p.z], c.position)) return best.make(); best = null; }
   if (live() && sky3.night > .15) { for (const o of sky3.up) if (o.seen) test(o, o.pos, 13, 1, () => ({ sat: o })); for (const q of sky3.planets) if (q.alt > 0) test(q, q.pos, 14, 1, () => ({ planet: q })); if (best) return best.make(); if (glass.name === 'area' && glass.desc.index.hit(eye.ray.origin, eye.ray.direction)) return null; for (const q of sky3.stars || []) if (q.name && q.alt > 0 && q.mag < Math.min(3.2, sky3.faint)) test(q, q.pos, 11, 1, () => ({ star: q })); }
   return best?.make() || null;
@@ -669,23 +674,45 @@ const miles = km => unit === 'F' ? `${km < 16 ? (km * .621).toFixed(1) : Math.ro
 function info(name, lines, q) {                                       // the same card, for things that are not buildings
   const id = ++cardRun, body = $('lv-card-body'); follow(null); names.picked = null; if (innerWidth <= 900) { $('lv-scenes').hidden = $('lv-panel').hidden = $('lv-around').hidden = true; closeRadar(); drawScenes(); }
   $('lv-card').hidden = false; $('lv-card-name').textContent = name; const text = t => Object.assign(document.createElement('p'), { textContent: t }), box = document.createElement('div'); box.append(...lines.filter(Boolean).map(text)); body.replaceChildren(box);
-  if (q) { const b = document.createElement('button'), row = document.createElement('div'); row.className = 'lv-picks'; b.id = 'lv-follow'; b.type = 'button'; b.onclick = () => follow(following ? null : q); row.append(b); if (q.trail) { const w = document.createElement('button'); w.type = 'button'; w.textContent = 'Plan a way here'; w.onclick = () => trails.planTo(q.trail); row.append(w); } body.append(row); follow(null); }
+  if (q) { const b = document.createElement('button'), row = document.createElement('div'); row.className = 'lv-picks'; b.id = 'lv-follow'; b.type = 'button'; b.onclick = () => follow(following ? null : q); row.append(b); if (q.trail && !q.plane) { const w = document.createElement('button'); w.type = 'button'; w.textContent = 'Plan a way here'; w.onclick = () => trails.planTo(q.trail); row.append(w); } body.append(row); follow(null); }
   return { id, set: list => { if (id === cardRun) box.replaceChildren(...list.filter(Boolean).map(text)); } };
 }
 function meCard() { const say = () => [me?.words, track.error || `GPS is good to about ${unit === 'F' ? `${Math.round(track.acc * 3.281)} ft` : `${Math.round(track.acc)} m`}.`, me?.state === 'busy' ? 'You are really here. What you are doing is made up.' : ''], c = info('You', say(), me), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !me) return clearInterval(tick); c.set(say()); }, 1000); }
 function about(t) {
   tags.picked = t.key || null; tags.sat = t.sat || null; const p = t.thing;
   if (p?.plane) {
-    tags.picked = 'p' + p.info.hex; const say = () => { if (p.gone) return ['It has landed or flown out of range.']; const q = p.info, r = p.route, type = q.desc ? q.desc.toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase()) : q.t, up = p.climb > 1.5 ? ', climbing' : p.climb < -1.5 ? ', coming down' : ''; return [r && `${r.from.city} (${r.from.code}) to ${r.to.city} (${r.to.code})`, type, `${unit === 'F' ? `${(Math.round(p.m * 3.281 / 100) * 100).toLocaleString()} ft` : `${(Math.round(p.m / 50) * 50).toLocaleString()} m`} up${up}, ${speed(p.v * 3600)}`, `${miles(planes.far(p))} from you, to the ${astro.compass(Math.atan2(p.e, p.n) * 57.2958)}`, r && 'The route comes from the flight number and can be out of date.']; };
-    const c = info(p.name, say(), p); planes.route(p).then(() => { if (c.id === cardRun) $('lv-card-name').textContent = p.name; c.set(say()); }); const tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return;
+    tags.picked = 'p' + p.info.hex; planeCard(p); return;
   }
-  if (p?.friend) { const ago = () => [p.words, `${p.friend} is sharing this place. Heard from ${p.seen < 20 ? 'just now' : `${Math.round(p.seen / 60) || 1} min ago`}.`]; info(p.friend, ago(), p); return; } if (p?.me) return void meCard(); if (p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
+  if (p?.friend) { const ago = () => [p.words, `${p.friend} is sharing this place. Heard from ${p.seen < 20 ? 'just now' : `${Math.round(p.seen / 60) || 1} min ago`}.`]; info(p.friend, ago(), p); return; } if (p?.me) return void meCard(); if (p && p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.pet) { const say = () => [p.words, `${deg(p.warm || 25)} where it is sitting`, p.fact, terra?.set.eaten ? `${terra.set.eaten} insects eaten so far` : ''], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || !terra) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.person) { p.hop = 1.4; ctx.audio?.play?.('pop', { volume: .06, pitch: 2 }); return void info(p.say, ['Made up, like everyone on the street.'], p); }
   if (p?.say && p.still) { p.tap?.(); if (p.tap) ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); const c = info(p.name, p.say()), b = p.tap && setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !glass.cars.includes(p)) return clearInterval(b); c.set(p.say()); }, 1000); return; }
-  if (p?.plant) return plantCard(p.plant); if (p?.ride) return void info(p.name, [p.say], p); if (p) return void info(p.name || 'Car', [p.fact || (p.kindName ? 'Made up, not a real boat.' : 'Made up, not real traffic.')], p);
-  if (t.sat) { const o = t.sat, say = () => [o.label === 'Space Station' ? 'The International Space Station, with its crew on board' : o.lead ? 'New Starlink satellites still flying in a row' : o.kind === 'starlink' ? 'Internet satellite' : o.label.startsWith('Rocket') ? 'Used rocket still going around the Earth' : 'Satellite', `${miles(o.far)} away, ${Math.round(o.alt)}° up in the ${astro.compass(astro.bearing(o.dir))}`, 'Lit by the sun, which is why you can see it.']; const c = info(o.label, say()), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); if (o.dir && o.alt > 0) c.set(say()); }, 1000); return; }
+  if (p?.plant) return plantCard(p.plant); if (p?.ride) return void info(p.name, [p.say, roads.about(p)], p); if (p) return void info(p.name || 'Car', [p.fact || roads.about(p) || (p.kindName ? 'Made up, not a real boat.' : 'Made up, not real traffic.')], p);
+  if (t.sat) return void satCard(t.sat);
   const q = t.planet || t.star || t.figure; info(q.name, [t.planet ? 'Planet' : t.star ? 'Star' : `Constellation${q.english && q.english !== q.name ? `: ${q.english}` : ''}`, `${Math.round(q.alt)}° up in the ${astro.compass(q.dir ? astro.bearing(q.dir) : q.az)}`, t.planet && 'Shown where it really is. Planets do not twinkle like stars do.']);
+}
+const feet = m => unit === 'F' ? `${(Math.round(m * 3.281 / 100) * 100).toLocaleString()} ft` : `${(Math.round(m / 50) * 50).toLocaleString()} m`, tidy = s => (s || '').toLowerCase().replace(/(^|[\s/(-])\w/g, c => c.toUpperCase());
+/** a card of facts that keeps itself up to date: rows() gives [label, value] pairs, more is what stands under it */
+function facts(name, rows, q, more) {
+  const c = info(name, [], q), box = $('lv-card-body').firstChild, dl = document.createElement('dl'), foot = document.createElement('div'); dl.className = 'lv-facts'; box.append(dl, foot); const draw = () => { const l = rows().filter(r => r && r[1]); if (l.length !== dl.children.length / 2) dl.replaceChildren(...l.flatMap(() => [document.createElement('dt'), document.createElement('dd')])); l.forEach(([k, v], i) => { const a = dl.children[i * 2], b = dl.children[i * 2 + 1]; if (a.textContent !== k) a.textContent = k; if (b.textContent !== v) b.textContent = v; }); };
+  draw(); const tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); draw(); }, 1000); return { id: c.id, draw, foot, top: n => box.prepend(n), live: () => c.id === cardRun };
+}
+const SQUAWK = { 7500: 'Hijack signal', 7600: 'Lost its radio', 7700: 'Emergency' }, SORT = { A1: 'Light aircraft', A2: 'Small aircraft', A3: 'Airliner', A4: 'Large airliner', A5: 'Heavy wide-body', A6: 'High performance', A7: 'Helicopter', B1: 'Glider', B2: 'Balloon or airship', B4: 'Ultralight', B6: 'Drone' };
+function planeCard(p) {
+  const f = () => p.frame || {}, rows = () => { if (p.gone) return [['Now', 'It has landed or flown out of range']]; const q = p.info, r = p.route, left = r ? 6371 * Math.acos(clamp(Math.sin(q.lat * .0174533) * Math.sin(r.to.lat * .0174533) + Math.cos(q.lat * .0174533) * Math.cos(r.to.lat * .0174533) * Math.cos((r.to.lon - q.lon) * .0174533), -1, 1)) : 0, min = r && p.v > .03 ? left / p.v / 60 : 0, up = Math.round(Math.abs(p.climb) * 196.85 / 100) * 100;
+    return [['From', r && `${r.from.city} (${r.from.code})`], ['To', r && `${r.to.city} (${r.to.code})`], ['Still to go', r && left < 12 && p.m < 900 ? 'Landing now' : r && `${miles(left)}${min ? `, about ${min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} hr ${Math.round(min % 60)} min`}` : ''}`], ['Aircraft', f().type ? `${f().manufacturer} ${f().type}` : q.desc ? tidy(q.desc) : q.t], ['Kind', SORT[q.category]], ['Built', q.year], ['Registration', q.r], ['Owner', f().registered_owner || (q.ownOp && tidy(q.ownOp))], ['Registered in', f().registered_owner_country_name], ['Flight', p.call], ['Height', `${feet(p.m)}${p.climb > 1.5 ? ', climbing' : p.climb < -1.5 ? ', coming down' : ', level'}${up >= 200 ? ` ${unit === 'F' ? `${up.toLocaleString()} ft` : `${Math.round(up / 3.281)} m`} a minute` : ''}`], ['Cleared to', p.m > 1500 && q.nav_altitude_mcp && Math.abs(q.nav_altitude_mcp * .3048 - p.m) > 200 && feet(q.nav_altitude_mcp * .3048)], ['Ground speed', speed(p.v * 3600)], ['Flying', astro.compass(p.track * 57.2958)], ['From you', `${miles(planes.far(p))} ${astro.compass(Math.atan2(p.e, p.n) * 57.2958)}`], ['Signal', SQUAWK[q.squawk]]]; };
+  const c = facts(p.name, rows, p); c.foot.append(Object.assign(document.createElement('small'), { textContent: 'Position from adsb.fi. The route comes from the flight number and can be out of date; the time left is an estimate.' }));
+  planes.route(p).then(() => { if (c.live()) { $('lv-card-name').textContent = p.name; c.draw(); } });
+  planes.airframe(p).then(a => { if (!c.live()) return; c.draw(); const u = a?.url_photo_thumbnail; if (!/^https:\/\/(www\.|image\.)?airport-data\.com\//.test(u || '')) return; const i = Object.assign(document.createElement('img'), { className: 'lv-photo', alt: `Photo of ${p.info.r || 'this aircraft'}`, referrerPolicy: 'no-referrer' }); i.onerror = () => i.remove(); i.src = u; c.top(i); c.foot.append(Object.assign(document.createElement('small'), { textContent: ` Photo of this very aircraft: airport-data.com.` })); });
+}
+const OWNERS = { US: 'United States', ISS: 'International partners', CIS: 'Russia', PRC: 'China', JPN: 'Japan', ESA: 'European Space Agency', FR: 'France', UK: 'United Kingdom', IND: 'India', CA: 'Canada', GER: 'Germany', IT: 'Italy', ISRA: 'Israel', SKOR: 'South Korea', EUME: 'EUMETSAT', EUTE: 'Eutelsat', SES: 'SES', BRAZ: 'Brazil', AUS: 'Australia', SPN: 'Spain', TURK: 'Turkey', UAE: 'United Arab Emirates', UKR: 'Ukraine', ARGN: 'Argentina', FRIT: 'France and Italy' }, SITES = { AFETR: 'Cape Canaveral, Florida', KSCUT: 'Uchinoura, Japan', AFWTR: 'Vandenberg, California', TYMSC: 'Baikonur, Kazakhstan', PLMSC: 'Plesetsk, Russia', FRGUI: 'Kourou, French Guiana', TANSC: 'Tanegashima, Japan', JSC: 'Jiuquan, China', TAISC: 'Taiyuan, China', XICLF: 'Xichang, China', WSC: 'Wenchang, China', SRILR: 'Sriharikota, India', VOSTO: 'Vostochny, Russia', WLPIS: 'Wallops Island, Virginia', RLLB: 'Mahia, New Zealand', SVOBO: 'Svobodny, Russia', DLS: 'Dombarovsky, Russia', SEAL: 'Sea Launch, Pacific Ocean', YAVNE: 'Palmachim, Israel', SNMLP: 'San Marco, Kenya', ERAS: 'a plane over the ocean' };
+function satCard(o) {
+  let rec = {}, pass = 'Working it out…', asked = 'Asking CelesTrak, up to half a minute…'; const what = () => o.label === 'Space Station' ? 'Space station with a crew on board' : o.kind === 'stations' ? 'China’s space station, with a crew on board' : o.kind === 'starlink' ? o.lead || o.train ? 'New Starlink internet satellite, still climbing' : 'Starlink internet satellite' : rec.OBJECT_TYPE === 'R/B' || o.label.startsWith('Rocket') ? 'Used rocket, still going around the Earth' : 'Satellite', born = () => rec.LAUNCH_DATE ? new Date(rec.LAUNCH_DATE + 'T12:00Z') : null;
+  const rows = () => { const ms = skyTime(), p = astro.fly(o, ms), r = Math.hypot(...p), v = Math.sqrt(398600.4 * (2 / r - 1 / (o.a * 6378.135))), lat = Math.asin(p[2] / r) * 57.2958, lon = ((Math.atan2(p[1], p[0]) * 57.2958 - astro.siderealTime(ms)) % 360 + 540) % 360 - 180, round = 1440 / o.turns, b = born(), years = b && (Date.now() - b) / 31557.6e6;
+    return [['What it is', what()], ['Belongs to', OWNERS[rec.OWNER] || rec.OWNER], ['Launched', b ? `${b.toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' })}${years > 1 ? `, ${Math.floor(years)} year${years >= 2 ? 's' : ''} ago` : ''}` : o.id.slice(0, 4)], ['From', SITES[rec.LAUNCH_SITE]], ['Size', rec.RCS > 0 && rec.OBJECT_TYPE ? rec.RCS > 20 ? 'Very large' : rec.RCS > 1 ? 'Large, bigger than a car door' : rec.RCS > .1 ? 'Small, like a table' : 'Tiny' : ''], ['State', { '+': 'Working', '-': 'Not working', P: 'Partly working', B: 'Spare', S: 'Spare', X: 'Mission extended', D: 'Fell back to Earth' }[rec.OPS_STATUS_CODE]], ['Height', miles(astro.height(p))], ['Speed', speed(v * 3600)], ['Once around', `${Math.round(round)} min, ${o.turns.toFixed(1)} times a day`], ['Now above', `${Math.abs(lat).toFixed(1)}° ${lat < 0 ? 'south' : 'north'}, ${Math.abs(lon).toFixed(1)}° ${lon < 0 ? 'west' : 'east'}`], ['From you', o.dir && o.alt > 0 ? `${miles(o.far)}, ${Math.round(o.alt)}° up in the ${astro.compass(astro.bearing(o.dir))}` : 'Below the horizon'], ['In sunlight', o.dir ? o.lit ? 'Yes, which is why you can see it' : 'No, it is in the Earth’s shadow' : ''], ['Next good view', pass], ['Catalog number', rec.NORAD_CAT_ID && String(rec.NORAD_CAT_ID)], ['Owner and launch', asked]]; };
+  const c = facts(o.label, rows); c.foot.append(Object.assign(document.createElement('small'), { textContent: 'Orbit and records from CelesTrak. The size is how big it looks to radar.' }));
+  fetch('/api/satellite?id=' + encodeURIComponent(o.id)).then(r => r.ok ? r.json() : Promise.reject()).then(r => { rec = r; asked = ''; if (c.live()) c.draw(); }).catch(() => { asked = 'CelesTrak did not answer. Tap again later.'; if (c.live()) c.draw(); });
+  setTimeout(() => { const from = skyTime() + 15 * 6e4; let now = null, best = null; for (let t = from; t < from + 72 * 36e5; t += 60000) { if (astro.look(astro.sun(t).at, t, place)[0] > -6) { if (now) break; t += 3e5; continue; } const s = astro.watcher(t, place)(astro.fly(o, t)); if (s.alt > 12 && s.sunlit) { now ||= t; if (!best || s.alt > best.alt) best = { alt: s.alt, t, from: astro.compass(astro.bearing(s.dir)) }; } else if (now) break; } pass = best ? `${clock(now / 1000, { weekday: 'short' })}, up to ${Math.round(best.alt)}° in the ${best.from}` : 'None in the next 3 nights'; if (c.live()) c.draw(); }, 60);
 }
 async function tellOne(title, body, id) {
   const p = document.createElement('p'); p.textContent = 'Loading the story…'; body.append(p);
@@ -708,7 +735,7 @@ function item(title, detail, go, href) { const n = document.createElement(href ?
 const safe = u => /^https?:\/\//.test(u) ? u : '#';
 function newsList(list) { const d = document.createElement('div'); d.className = 'lv-list'; d.append(...list.map(a => item(a.title, [a.from, a.when && ago(a.when)].filter(Boolean).join(', '), null, safe(a.link)))); return d; }
 function drawAround() {
-  $('lv-planes-on').setAttribute('aria-pressed', planes.on); $('lv-stars-on').setAttribute('aria-pressed', starNames); $('lv-people-on').setAttribute('aria-pressed', peopleOn); if ($('lv-around').hidden) return;
+  $('lv-planes-on').setAttribute('aria-pressed', planes.on); $('lv-stars-on').setAttribute('aria-pressed', look.stars); $('lv-lines-on').setAttribute('aria-pressed', look.lines > 0); $('lv-people-on').setAttribute('aria-pressed', peopleOn); if ($('lv-around').hidden) return;
   const above = [...planes.list.values()].filter(p => p.inside).sort((a, b) => planes.far(a) - planes.far(b)), c = sky3.count, night = sky3.night || 0;
   $('lv-planes').replaceChildren(...above.slice(0, 6).map(p => item(p.name, `${miles(planes.far(p))} ${astro.compass(Math.atan2(p.e, p.n) * 57.2958)}`, () => { if (!p.gone) { $('lv-around').hidden = true; drawBar(); about({ thing: p }); if (near) follow(p); } })));
   $('lv-skynote').textContent = !live() ? 'Turn on Live to see real planes, stars and satellites.' : [at !== null ? 'Planes show only for right now, not for later hours.' : !planes.on ? '' : planes.note || (above.length ? '' : 'No planes close by at the moment.'), sky3.sats.some(o => o.kind === 'starlink') ? `${c.above} Starlink satellites are above you${c.above ? night > .1 ? `, ${c.lit} of them in sunlight${sky3.faint < 5.2 ? ', though too faint to spot by eye from here' : ''}.` : '. It is too bright to see them.' : '.'}` : ''].filter(Boolean).join(' ');
@@ -720,7 +747,8 @@ function drawAround() {
 }
 $('lv-near').onclick = () => { const h = $('lv-around').hidden = !$('lv-around').hidden; if (!h) { say(''); $('lv-panel').hidden = $('lv-scenes').hidden = true; if (innerWidth <= 900) { closeRadar(); card(null, null); } if (place || town) gossip(place || town); else if (!newsNote) newsNote = 'Turn on Live or pick My area first.'; } drawBar(); drawScenes(); drawAround(); };
 $('lv-planes-on').onclick = () => { planes.on = !planes.on; store.set('planes', planes.on); drawAround(); };
-$('lv-stars-on').onclick = () => { starNames = !starNames; store.set('stars', starNames); drawAround(); };
+$('lv-stars-on').onclick = () => { setLook('stars', !look.stars); drawAround(); };
+$('lv-lines-on').onclick = () => { setLook('lines', look.lines ? 0 : 1); setLook('figures', look.lines > 0); drawAround(); };
 $('lv-people-on').onclick = () => { peopleOn = !peopleOn; if (streets) { streets.on = peopleOn; if (streets.group) streets.group.visible = peopleOn; } store.set('people', peopleOn); drawAround(); };
 const SEE = document.createElement('div'); SEE.className = 'lv-picks'; $('lv-season').after(SEE);
 for (const k in EVENTS) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: EVENTS[k][0] }); b.dataset.k = k; b.onclick = () => showEvent(isForced(k) ? null : k); SEE.append(b); }
@@ -787,10 +815,25 @@ addEventListener('appinstalled', () => { offer = null; add.hidden = true; });
 add.onclick = async () => { const o = offer; offer = null; add.hidden = true; await o?.prompt(); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('No offline copy:', e));
 
+// ---------- real traffic, and how the app behaves as a display ----------
+const roads = new Traffic(ctx, glass, { snow: street.snow, night: () => ctx.uniforms.uNight.value }); if (wg) wg.roads = roads;
+setInterval(() => { if (!building && !replay && (at === null || !live())) roads.tick(home); if (glass.prints?.mesh) glass.prints.mesh.visible = !mine(scene, 'no tracks'); if (mine('app', 'no mist')) pane?.setCondensation?.(0); }, 1000);
+let touched = performance.now(); const idle = () => (performance.now() - touched) / 1000, sheetOpen = () => SHEETS.some(i => $(i) && !$(i).hidden);
+for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { touched = performance.now(); document.body.classList.remove('lv-still-life'); }, { passive: true, capture: true });
+setInterval(() => { document.body.classList.toggle('lv-still-life', look.idle && idle() > 8 && !sheetOpen() && !trails.ride); }, 500);
+{ const turn = rig.update; rig.update = t => { if (look.turn && idle() > 5 && !following && !trails.ride && !sheetOpen()) rig.goal.theta += t * [0, .02, .06][look.turn]; turn(t); }; }
+let lock = null; const wake = async () => { try { if (look.awake && !document.hidden && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!look.awake) await lock?.release(); } catch { /* the phone said no, for example with a low battery */ } }; onLook(k => { if (k === 'awake') wake(); }); document.addEventListener('visibilitychange', wake); wake();
+let toured = performance.now(); setInterval(() => { if (!look.tour || document.hidden || building || idle() < 45 || sheetOpen() || trails.ride || replay || following) return; if (performance.now() - Math.max(toured, 0) < look.tour * 6e4) return; toured = performance.now(); const l = ['valley', ...Object.keys(SCENES)].filter(k => k !== 'garden'); showScene(l[(l.indexOf(scene) + 1) % l.length]); }, 5000); onLook(k => { if (k === 'tour') toured = performance.now(); });
+/** jump to the next dark hour and look up */
+async function tonight() {
+  if (terra || glass.desc?.inside) return say('Pick an outdoor scene first.'); if (!on) start(); for (let i = 0; i < 60 && !(wx && place && target); i++) await new Promise(r => setTimeout(r, 250)); if (!live()) return say('The weather has to load first. Try again in a moment.');
+  let t = Date.now(); for (let i = 0; i < 150 && astro.look(astro.sun(t).at, t, place)[0] > -14; i++) t += 6e5; goTo(Math.abs(t - Date.now()) < 6e5 ? null : t / 1000); if (!look.lines) setLook('lines', 1); if (!look.figures) setLook('figures', true); rig.goal.radius = Math.min(far.maxRadius || 15, 13.5 / (rig.fit || 1)); rig.goal.phi = 1.42; rig.goalTarget.set(0, 3.1, 0); say(`The sky at ${clock(target.t)}. Tap a star, a figure or a moving dot.`);
+}
+const inScene = () => { const s = new Set(); glass.group?.traverse?.(o => { if (o.userData.part) s.add(o.userData.part); }); if (glass.sails && ['venice', 'park', 'hawaii', 'amazon', 'paris'].includes(glass.name)) s.add('boats'); return [...s]; };
 // ---------- the menu button and the settings page ----------
 const SHEETS = ['lv-trails', 'lv-panel', 'lv-scenes', 'lv-around', 'lv-plants', 'lv-terra', 'lv-card', 'lv-map-panel', 'lv-settings'];
-menu({ track, store, say, pane: ctx.renderer.domElement, scene: () => scene, isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
+menu({ look, setLook, mine: (k, u) => mine(scene, k, u), setMine: (k, v) => setMine(scene, k, v), appMine: (k, u) => mine('app', k, u), setApp: (k, v) => setMine('app', k, v), parts: inScene, tonight, planes: () => planes.on, flipPlanes: () => $('lv-planes-on').click(), live: () => on, outside: () => !terra && !glass.desc?.inside, resettle: () => { if (live()) { apply(false); settle(1); } }, roads: () => roads, saveView: () => setMine(scene, 'view', { theta: rig.goal.theta, phi: rig.goal.phi, radius: rig.goal.radius, at: rig.goalTarget.toArray() }), track, store, say, pane: ctx.renderer.domElement, scene: () => scene, isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
   follow: () => { if (!me?.live || !me.group.visible) return say('You are not in this view. Open My area without a searched place.'); follow(me); },
-  toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ['Star names', starNames, () => $('lv-stars-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
+  toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
   sounds: () => sounds.on, setSounds: v => { sounds.on = v; store.set('sounds', v); if (!v) for (const b of Object.values(sounds.beds)) b.g.gain.value = 0; }, family, days: dayList, playDay, forgetDays, replaying: () => !!replay, stopDay: endDay, seeFamily: m => { follow(m); },
   closeAll: () => { const was = SHEETS.some(i => !$(i)?.hidden); for (const i of SHEETS) if (i === 'lv-map-panel') closeRadar(); else if (i === 'lv-card') card(null, null); else if ($(i)) $(i).hidden = true; drawBar(); return was; } });

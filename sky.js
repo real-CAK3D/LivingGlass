@@ -1,4 +1,5 @@
 // The real sky over the glass while Live is on: sun, moon, planets, stars and satellites where they truly are, and the aircraft flying nearby.
+import { look } from './look.js';
 import { Solid, clamp, hex } from './diorama.js';
 import * as A from './astro.js';
 import { get } from './mapdata.js';
@@ -46,7 +47,7 @@ export class Sky {
     const g = this.dome.geometry; g.setAttribute('position', new this.T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new this.T.Float32BufferAttribute(c, 3)); g.setIndex(ix); this.dome.visible = true;
   }
   /** The faintest star you could see right now: city lights and a bright moon both hide stars. */
-  get limit() { const m = this.moonAt ? this.moon.lit ** 1.6 * clamp((this.moonAt[0] + 2) / 30, 0, 1) : 0; return (this.dark ?? 5.4) - m * 1.5 * clamp(((this.dark ?? 5.4) - 3.4) / 3, .2, 1); }
+  get limit() { if (look.dark) return 6; const m = this.moonAt ? this.moon.lit ** 1.6 * clamp((this.moonAt[0] + 2) / 30, 0, 1) : 0; return (this.dark ?? 5.4) - m * 1.5 * clamp(((this.dark ?? 5.4) - 3.4) / 3, .2, 1); }
   async space() {
     const at = this.hooks.at(); if (!at || Date.now() - (this.spaceAt || 0) < 36e5) return; this.spaceAt = Date.now();
     try { const rows = await json('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'), last = rows.at(-1), kp = +(last.Kp ?? last[1]), pole = [80.7, -72.7], r = Math.PI / 180, mag = Math.abs(Math.asin(Math.sin(at.lat * r) * Math.sin(pole[0] * r) + Math.cos(at.lat * r) * Math.cos(pole[0] * r) * Math.cos((at.lon - pole[1]) * r)) / r); this.kp = kp; this.polar = mag > 62.5 - 2 * kp; } catch { this.polar = false; }
@@ -86,7 +87,7 @@ export class Sky {
     if (!this.on) { this.on = true; this.group.visible = true; this.load(); } if (this.shown === null) return;
     this.space(); this.lights(); const ms = this.shown, night = this.night = this.sky.stars.material.uniforms.uVis.value, moving = Math.abs(ms - (this.lastMs ?? ms)) > 5000 * Math.max(dt, .016); this.lastMs = ms;
     if (this.stars && (!this.drawn || Math.abs(ms - this.drawn) > 15000)) this.draw(ms, at);
-    this.dome.material.opacity = this.ctx.world.night * (.055 + .05 * this.hooks.cover()); this.lines.material.opacity = this.linesOn ? night * .055 : 0; this.lines.visible = this.linesOn && night > .02;
+    this.dome.material.opacity = this.ctx.world.night * (.055 + .05 * this.hooks.cover()); this.lines.material.opacity = night * [0, .13, .42][look.lines]; this.lines.visible = look.lines > 0 && night > .02;
     const watch = A.watcher(ms, at), n = this.sats.length;
     if (n) {                                                          // sweep the whole list a slice at a time, then follow the ones above the horizon every frame
       if (Math.abs(ms - (this.swept ?? 0)) > 45000 && !this.fresh) { this.fresh = []; this.cursor = 0; this.sweepAt = ms; }
@@ -96,7 +97,7 @@ export class Sky {
     const p = this.dots.geometry.attributes.position, a = this.dots.geometry.attributes.a; let k = 0, above = 0, lit = 0;
     for (const o of this.up) {
       const s = watch(A.fly(o, ms)); o.alt = s.alt; o.far = s.far; o.dir = s.dir; o.lit = s.sunlit; o.seen = false; if (s.alt < 0) continue; if (o.kind === 'starlink' && s.alt > 10) { above++; if (s.sunlit) lit++; }
-      if (!s.sunlit || s.alt < 4 || k >= this.most) continue; o.seen = true; o.pos = onDome(s.dir, .97); p.setXYZ(k, ...o.pos); const near = clamp(700 / s.far, .3, 1.3) * clamp((s.alt - 3) / 10, .2, 1); a.setXY(k, .05 + o.shine * .05, Math.min(1.6, o.shine * near * 1.5)); k++;
+      if (!look.sats || !s.sunlit || s.alt < 4 || k >= this.most) continue; o.seen = true; o.pos = onDome(s.dir, .97); p.setXYZ(k, ...o.pos); const near = clamp(700 / s.far, .3, 1.3) * clamp((s.alt - 3) / 10, .2, 1); a.setXY(k, .05 + o.shine * .05, Math.min(1.6, o.shine * near * 1.5)); k++;
     }
     this.count = { above, lit }; p.needsUpdate = a.needsUpdate = true; this.dots.geometry.setDrawRange(0, k); this.dots.material.uniforms.night.value = night; this.dots.material.uniforms.high.value = this.ctx.renderer.getDrawingBufferSize(this.size).y;
   }
@@ -168,11 +169,13 @@ export class Planes {
     if (!this.routes.has(p.call)) this.routes.set(p.call, json('https://api.adsbdb.com/v0/callsign/' + encodeURIComponent(p.call)).then(r => r.response?.flightroute || null).catch(() => null));
     const f = await this.routes.get(p.call), q = p.info; let r = null;
     if (f?.origin && f.destination && q) { const km = (a, b) => { const x = (a.longitude - b.longitude) * 111 * Math.cos((a.latitude + b.latitude) * Math.PI / 360), y = (a.latitude - b.latitude) * 111; return Math.hypot(x, y); }, here = { latitude: q.lat, longitude: q.lon }, whole = km(f.origin, f.destination), a = km(f.origin, here), b = km(here, f.destination), brg = Math.atan2((f.destination.longitude - q.lon) * Math.cos(q.lat * Math.PI / 180), f.destination.latitude - q.lat), off = Math.abs(((brg - p.track + 9.4248) % 6.2832) - 3.1416);
-      if (a + b < whole * 1.25 + 120 && (b < 120 || a < 120 || off < 1.2)) r = { airline: f.airline?.name?.replace(/ (Air ?lines|Airways|Air Lines).*$/i, '') || '', from: { city: f.origin.municipality, code: f.origin.iata_code }, to: { city: f.destination.municipality, code: f.destination.iata_code } }; }
+      if (a + b < whole * 1.25 + 120 && (b < 120 || a < 120 || off < 1.2)) r = { airline: f.airline?.name?.replace(/ (Air ?lines|Airways|Air Lines).*$/i, '') || '', from: { city: f.origin.municipality, code: f.origin.iata_code, name: f.origin.name }, to: { city: f.destination.municipality, code: f.destination.iata_code, name: f.destination.name, lat: f.destination.latitude, lon: f.destination.longitude }, whole }; }
     p.route = r; p.name = this.title(p); return r;
   }
   async routeNext() { const near = [...this.list.values()].filter(p => p.route === undefined && /^[A-Z]{3}\d/.test(p.call)).sort((a, b) => Math.hypot(a.e, a.n) - Math.hypot(b.e, b.n)).slice(0, 5); for (const p of near) await this.route(p); }
   far(p) { return Math.hypot(p.e, p.n); }
+  /** The aircraft itself: its maker, owner and a photo. */
+  async airframe(p) { const k = p.info.hex; if (!/^[0-9a-f]{6}$/i.test(k)) return null; const kept = this.frames ||= new Map(); if (!kept.has(k)) kept.set(k, json('https://api.adsbdb.com/v0/aircraft/' + k).then(r => r.response?.aircraft || null).catch(() => null)); return p.frame = await kept.get(k); }
   update(dt) {
     const at = this.on ? this.hooks.at() : null; this.group.visible = !!at; if (!at) { if (this.list.size) this.clear(); return; }
     this.clock -= dt; if (this.clock <= 0 && !this.busy && !document.hidden) { this.clock = 10; this.poll(at); }
@@ -183,7 +186,7 @@ export class Planes {
       const d = ((p.track - p.turn + 9.4248) % 6.2832) - 3.1416, step = d * (1 - Math.exp(-dt * 1.2)); p.turn += step; p.bank = (p.bank || 0) + (clamp(step / Math.max(dt, .001) * 2.2, -.5, .5) - (p.bank || 0)) * Math.min(1, dt * 2);
       const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1); p.o.visible = edge > 0; p.o.position.set(x, high(p.m), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; if (!p.o.visible) continue;
       if (p.rotor) p.rotor.rotation.y += dt * 24;
-      if (p.trail) { const l = p.m > 8000 ? clamp(2.2 * (p.m - 8000) / 1500, 0, 2.2) : 0; p.trail.visible = l > .1; const back = Math.min(l, clamp(Math.min((x + 5.85 * Math.sign(Math.sin(p.turn) || 1)) / (Math.sin(p.turn) || 1e-6), (-z + 3.85 * Math.sign(Math.cos(p.turn) || 1)) / (Math.cos(p.turn) || 1e-6)), .05, 9)); p.trail.scale.set(back, 1, .05); }
+      if (p.trail) { const l = p.m > 8000 ? clamp(2.2 * (p.m - 8000) / 1500, 0, 2.2) : 0; p.trail.visible = l > .1 && look.trails; const back = Math.min(l, clamp(Math.min((x + 5.85 * Math.sign(Math.sin(p.turn) || 1)) / (Math.sin(p.turn) || 1e-6), (-z + 3.85 * Math.sign(Math.cos(p.turn) || 1)) / (Math.cos(p.turn) || 1e-6)), .05, 9)); p.trail.scale.set(back, 1, .05); }
       if (k < 590) { const s = Math.sin(p.turn), q = Math.cos(p.turn), put = (along, side, r, g, b_) => { P.setXYZ(k, x + s * along + q * side, p.o.position.y + .004, z - q * along + s * side); c.setXYZ(k++, r * night * size, g * night * size, b_ * night * size); }, blink = (t * .9 + p.r) % 1 < .07 ? 3 : 0, red = (t * .7 + p.r) % 1 < .14 ? 2.2 : 0; put(p.shape.at, -p.shape.tip, .9, .05, .03); put(p.shape.at, p.shape.tip, .05, .8, .2); put(p.shape.tail, 0, blink, blink, blink); put(0, 0, red, red * .08, red * .04); if (p.m < 3000 && p.kind !== 'heli') put(p.shape.long * .4, 0, 1.6, 1.5, 1.25); }
     }
     this.lamps.geometry.setDrawRange(0, k); P.needsUpdate = c.needsUpdate = true; this.lamps.material.uniforms.high.value = this.ctx.renderer.getDrawingBufferSize(this.size).y;

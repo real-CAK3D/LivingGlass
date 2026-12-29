@@ -1,5 +1,6 @@
 // The real boats in Lighthouse bay (models/boats.*): a fishing boat, a tug and a wooden speedboat, under way with wakes or tied up at the piers.
 import { models, outdoors } from './wild.js';
+import { part } from './look.js';
 const SEA = .1;
 // name, length in the glass, how far it sits in the water, and either a loop [middle x, z, width, depth, speed, start] or a mooring [x, z, turn]
 const BOATS = [
@@ -8,6 +9,7 @@ const BOATS = [
   { name: 'riva', say: 'Wooden speedboat', L: .4, sink: .026, loop: [-.5, 2.85, 2.5, .3, -.19, 0] },
   { name: 'fisher', say: 'Fishing boat, tied up', L: .46, sink: .063, dock: 0 }, { name: 'riva', say: 'Speedboat, tied up', L: .38, sink: .025, dock: 1 }, { name: 'fisher', say: 'Fishing boat, tied up', L: .48, sink: .065, dock: 2 }];
 export function fleet(group, d, coast, sea, list = BOATS) {
+  [group, d] = part(group, d, 'boats');
   const f = models('boats'), T = d.T; if (!f) return; const skin = outdoors(d.ctx), night = d.ctx.uniforms.uNight, out = [];
   const lamp = (r, g, b) => new T.ShaderMaterial({ uniforms: { uNight: night }, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float uNight; void main() { gl_FragColor = vec4(mix(vec3(${r * .25}, ${g * .25}, ${b * .25}), vec3(${r}.0, ${g}.0, ${b}.0), uNight), 1.); }` }), dot = new T.SphereGeometry(.0042, 8, 6), RED = lamp(6, 0, 0), GREEN = lamp(0, 5, 1), WHITE = lamp(6, 5, 3);
   const wakeGeo = new T.PlaneGeometry(1, 1, 24, 12); wakeGeo.rotateX(-Math.PI / 2); wakeGeo.translate(-.5, 0, 0);   // from the bow (0) back to 1
