@@ -4,6 +4,7 @@ import { eiffel } from './eiffel.js';
 import { fleet } from './boats.js';
 import { spray } from './wet.js';
 import { mine } from './look.js';
+import { firs } from './jay.js';
 const H = l => l.map(hex), O3 = [0, 0, 0], shade = (c, k) => c.map(v => v * k), SEA = .1;
 const sight = (d, x, y, z, name, fact, big = 1.4) => { d.cars = [...(d.cars || []), { live: true, car: true, big, pos: new d.T.Vector3(x, y, z), name, fact }]; };
 
@@ -95,6 +96,16 @@ export const STYLES = {
   amazon: { woods: true, wild: true, space: 1.35, tall: 2, across: { block: 2500, area: 5000, town: 10000 }, names: 5, at: { block: [-3.3560, -60.2100, 'The Amazon near Manaus'], area: [-3.1390, -59.9000, 'Meeting of the Waters, Amazon'], town: [-2.6300, -60.9500, 'Anavilhanas islands, Rio Negro'] } },
   serengeti: { base: '#a58f55', bare: true, wild: true, space: .95, sat: .55, sparse: .05, forest: .22, tall: 2, across: { block: 2500, area: 5000, town: 10000 }, names: 5 },
 };
+Object.assign(STYLES, {
+  jay: { base: '#e9eef4', bare: true, wild: true, white: true, rim: [.78, .82, .9], space: 1, tall: 1.25, across: { block: 2600, area: 5200, town: 11000 }, names: 5, at: { block: [44.9285, -72.5185, 'Jay Peak, Vermont'], area: [44.9310, -72.5120, 'Jay Peak, Vermont'] }, extras(group, d, q) { if (q.firs) firs(group, d, q.firs, .45); } },
+  lake: { wild: true, woods: true, space: 1.25, tall: 1.5, across: { block: 2600, area: 6000, town: 13000 }, names: 5, at: { block: [45.6985, -69.7330, 'Mount Kineo, Moosehead Lake'], area: [45.6950, -69.7300, 'Mount Kineo, Moosehead Lake'], town: [45.6700, -69.7100, 'Moosehead Lake, Maine'] } },
+  city: { base: CITY.color, avenue: .35, tall: { block: .62, area: .72, town: 1.1 }, across: { block: 560 }, names: 12, at: { block: [41.8887, -87.6248, 'The Chicago River'] } },
+  bay: { coast: true, tall: 1.25, names: 6, at: { block: [43.83705, -69.50610], town: [43.8420, -69.5080] }, prepare(q) { q.head = q.where(43.83700, -69.50595); }, build(q) { ledges(q); }, extras(group, d, q) { surf(group, d, q); boats(group, d, q, lobsterBoat, 5, 5, true); } },
+  farm: { wild: true, space: 1.05, sat: .62, forest: .22, tall: 1.6, at: { block: [40.0125, -76.1390] }, across: { block: 1500, area: 3600, town: 9000 }, names: 5 },
+  island: { wild: true, woods: true, sea: -3, space: 1.2, tall: 1.4, across: { block: 3000, area: 6500, town: 13500 }, names: 5, at: { block: [-16.5060, -151.7390], town: [-16.5000, -151.7380] } },
+  canyon: { base: '#a8694a', bare: true, wild: true, space: .8, sat: .72, gamma: 1, rock: .95, stone: [138, 82, 58], rim: [.3, .15, .09], tall: 1.2, across: { block: 1500, area: 3500, town: 9000 }, names: 5 },
+  valley: { wild: true, woods: true, space: 1.15, rock: 1.15, tall: 1, across: { block: 3000, area: 6000, town: 11000 }, names: 6, at: { block: [37.7480, -119.5950, 'Yosemite Falls'], area: [37.7400, -119.5850, 'Yosemite Valley'], town: [37.7360, -119.5800, 'Yosemite Valley'] } },
+});
 /** what the three views of a place are called */
 export const viewNames = k => STYLES[k]?.wild ? WILD : { block: 'Block', area: 'Neighborhood', town: 'Town' };
 /** the places that are always built from the real map, and the view they open with */

@@ -24,7 +24,7 @@ export async function quakes(p) {
 /** Places near here that have their own Wikipedia article. */
 export async function stories(p, reach) {
   const q = (await json(`https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${p.lat.toFixed(2)}|${p.lon.toFixed(2)}&gsradius=${Math.round(reach)}&gslimit=200&format=json&origin=*`)).query?.geosearch || [];
-  return q.map(s => ({ title: s.title, lat: s.lat, lon: s.lon }));
+  return q.filter(s => s.title !== 'Palazzo Bernardo Nani').map(s => ({ title: s.title, lat: s.lat, lon: s.lon }));
 }
 const told = new Map();
 export function story(title) {

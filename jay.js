@@ -55,7 +55,7 @@ export function jay() {
       for (const l of lifts) line(l.p, 'rgba(228,234,242,.8)', .05); for (const q of runs) { if (q.a) { g.fillStyle = '#f6f9fd'; g.beginPath(); q.p.forEach(([x, z]) => g.lineTo(X(x), Z(z))); g.fill(); continue; } const k = width(q) * 2; line(q.p, '#e3e9f2', k * 1.12); line(q.p, '#f6f9fd', k); if (!glade(q)) for (let j = -3; j <= 3; j++) line(q.p.map(([x, z], i) => { const a = q.p[Math.max(0, i - 1)], b = q.p[Math.min(q.p.length - 1, i + 1)], t = Math.atan2(b[1] - a[1], b[0] - a[0]); return [x - Math.sin(t) * j * k * .13, z + Math.cos(t) * j * k * .13]; }), 'rgba(170,186,208,.32)', .004); }
       for (const q of data.homes) for (const [x, z] of q.p) { g.fillStyle = 'rgba(206,213,222,.35)'; g.beginPath(); g.arc(X(x), Z(z), w * .006, 0, 7); g.fill(); } for (const q of roads) { line(q.pts, '#dfe5ec', .044); line(q.pts, '#80858b', .028); }
     },
-    extras: (group, d) => { firs(group, d, trees); signs(group, d, runs); evening(group, d, runs.filter(r => !r.a && !glade(r) && new Path(r.p).len > .45), ways); life(group, d, ways, runs.filter(r => !r.a && new Path(r.p).len > .45), data); } };
+    extras: (group, d) => { firs(group, d, trees, .24); signs(group, d, runs); evening(group, d, runs.filter(r => !r.a && !glade(r) && new Path(r.p).len > .45), ways); life(group, d, ways, runs.filter(r => !r.a && new Path(r.p).len > .45), data); } };
 }
 
 function signs(group, d, runs) {
@@ -64,10 +64,10 @@ function signs(group, d, runs) {
 }
 
 /** Snow-laden firs: five drooping skirts of branches each, light enough to plant the whole mountain. */
-function firs(group, d, list) {
+export function firs(group, d, list, frost = 1) {
   const T = d.T, P = [], C = [], N = [], put = (p, c, n) => { P.push(...p); C.push(...c); N.push(...n); }, green = [.035, .075, .05], mid = [.07, .125, .085], snow = [.8, .86, .93], rnd = random(3);
   for (let l = 0; l < 6; l++) { const y0 = .06 + l * .145, top = Math.min(1, y0 + .3), r = .235 * (1 - l / 6.6), n = 8, spin = l * 1.1, rim = Array.from({ length: n * 2 }, (_, i) => { const a = spin + i / (n * 2) * 6.283, out = i % 2 ? .55 : .9 + rnd() * .25; return [Math.cos(a) * r * out, y0 + (i % 2 ? .055 : -.01 - rnd() * .02), Math.sin(a) * r * out]; });
-    for (let i = 0; i < n * 2; i++) { const a = rim[(i + 1) % (n * 2)], b = rim[i], up = p => { const q = Math.hypot(p[0], p[2]) || 1; return [p[0] / q * .75, .66, p[2] / q * .75]; }, heavy = rnd() < .28; put([0, top, 0], heavy ? snow : mid, [0, 1, 0]); put(a, i % 2 ? snow : green, up(a)); put(b, i % 2 ? green : snow, up(b)); } }
+    for (let i = 0; i < n * 2; i++) { const a = rim[(i + 1) % (n * 2)], b = rim[i], up = p => { const q = Math.hypot(p[0], p[2]) || 1; return [p[0] / q * .75, .66, p[2] / q * .75]; }, heavy = rnd() < .28 * frost; put([0, top, 0], heavy ? snow : mid, [0, 1, 0]); const w = frost < 1 && rnd() > frost ? mid : snow; put(a, i % 2 ? w : green, up(a)); put(b, i % 2 ? green : w, up(b)); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
   const n = Math.min(list.length, d.ctx.quality.pick(6500, 13000, 18000)), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: T.DoubleSide }), n), o = new T.Object3D(), tone = new T.Color();
   for (let i = 0; i < n; i++) { const [x, z, h, , r] = list[i], w = h * (.85 + (r * 53 % 1) * .4); o.position.set(x, d.height(x, z) - h * .04, z); o.rotation.y = r * 6.283; o.scale.set(w, h * 1.15, w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, tone.setScalar(.72 + (r * 91 % 1) * .4)); }

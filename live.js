@@ -17,7 +17,10 @@ import { Streets, Fireworks } from './streets.js';
 import { Track } from './track.js';
 import { menu } from './menu.js';
 import { loadJay } from './jay.js';
-import { PLACES } from './where.js';
+import { PLACES, MAPS } from './where.js';
+import { NESTS } from './nests.js';
+import { hamsters } from './hamsters.js';
+import { WONDERS, WONDER_NEEDS } from './wonders.js';
 import { Trails } from './trails.js';
 import { Sounds } from './sounds.js';
 import { note, days as dayList, reach, forget as forgetDays, Replay } from './day.js';
@@ -111,7 +114,8 @@ const { world, wind, fields } = ctx, clouds = ctx.modules.clouds, fog = ctx.modu
 const worldUpdate = world.update.bind(world), windUpdate = wind.update.bind(wind);
 let fogClock = 0, cloudClock = 0, lastTod = NaN, hourShown = null, minuteShown = '', echoes = [];
 let terra = null;                                                     // the terrarium in the glass, if one is
-const live = () => on && target && !terra;
+let indoor = false;                                                    // a scene that stands in a room, like the ant farm: always the same gentle light, no weather
+const live = () => on && target && !terra && !indoor;
 
 world.update = dt => {
   glass.update(dt);
@@ -143,7 +147,8 @@ let held = 0, heldAt = 0;
 const skyTime = () => { if (at === null) return Date.now(); if (held !== target.t) { held = target.t; heldAt = performance.now(); } return target.t * 1000 + performance.now() - heldAt; };
 const sky3 = new Sky(ctx, { at: () => live() ? place : null, time: skyTime, cover: () => live() ? target.cover / 100 : 0 });
 const planes = new Planes(ctx, { at: () => live() && at === null ? place : null }); planes.on = store.get('planes', true);
-world._updateLight = () => terra ? terra.light(world, relight) : sky3.light(world, relight);                // the sun and moon stand where they really are
+const lampLight = () => { world.timeOfDay = .5; relight(); world.sunDir.set(.3, .6, .75).normalize(); world.moonDir.set(-.2, .95, .24).normalize(); world.sunPosition.set(0, 900, 0); world.moonPosition.set(0, 900, 0); world.golden = 0; world.lightIntensity *= .8; };
+world._updateLight = () => terra ? terra.light(world, relight) : indoor ? lampLight() : sky3.light(world, relight);                // the sun and moon stand where they really are
 wind.update = dt => {
   if (live()) { const a = target.dir * Math.PI / 180; wind.ambientDir = Math.atan2(Math.cos(a), -Math.sin(a)); }  // blows away from its compass bearing
   windUpdate(dt);
@@ -198,7 +203,7 @@ function settle(f) {
   }
 }
 function apply(first) {
-  if (!on || !wx || terra) return;
+  if (!on || !wx || terra || indoor) return;
   let t = at ?? nowS(), w = sample(t); if (glass?.desc?.sheltered) w = { ...w, rain: 0, snow: 0, depth: 0 }; hourShown = at === null ? null : Math.round(at / 1800);
   const simTemp = w.snow ? Math.min(w.temp, -2) : w.rain ? Math.max(w.temp, 11) : glass?.desc?.sheltered ? 21 : w.temp;  // so the scene drops the kind that is really falling
   target = { ...w, simTemp, t, tod: sunClock(t), clouds: plan(w) };
@@ -253,6 +258,7 @@ async function refresh(first) {
 // Live is the weather where you are; Local is the weather of the place in the glass, when it is a real one.
 let local = store.get('local', false); const away = () => local && PLACES[scene] || null;
 function choose(here) {
+  if (indoor) return say('This one stands indoors. Pick another scene for live weather.');
   if (terra) return say(`The ${terra.tank ? 'aquarium' : 'terrarium'} has its own climate. Pick another scene for live weather.`);
   if (on && !!away() === here) return at !== null ? goTo(null) : stop(true);
   local = here; store.set('local', here); if (!on) return start(); at = null; world.dayCycle = false; refresh(true);
@@ -523,8 +529,8 @@ let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden()
 $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []; if (q) say(q.feed(s[0], s[2])); };
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
-Object.assign(SCENES, WORLD);
-const NEEDS = { ...WANTS, lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, WONDERS);
+const NEEDS = { ...WANTS, ...WONDER_NEEDS, ants: ['wild'], lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;
@@ -534,22 +540,22 @@ let seasonBefore = null;   // Jay Peak is shown in winter; the season you had co
 /** the scene the settings and the buttons go by: Paris is built like an area, but it is a scene of its own */
 const key = () => scene === 'area' && visit?.of in REAL ? visit.of : scene;
 /** a famous place built from the real map, close by, in its streets, or from far above */
-function realView(k, how = REAL[k] || 'area') { visit = { ...PLACES[k], of: k, style: k, local: undefined }; at = null; const p = showScene('area', how); if (on) refresh(true); return p; }
+function realView(k, how = REAL[k] || 'area') { visit = { ...MAPS[k], of: k, style: k, local: undefined }; at = null; const p = showScene('area', how); if (on) refresh(true); return p; }
 /** a place someone typed that lies next to one we know looks like it */
-const styleFor = v => { if (v.style !== undefined) return; v.style = Object.keys(STYLES).find(k => { const p = PLACES[k]; return Math.hypot((p.lat - v.lat) * 111, (p.lon - v.lon) * 111 * Math.cos(p.lat * Math.PI / 180)) < ({ paris: 6, venice: 3, times: 9, tokyo: 12, giza: 3, cape: 1.5 }[k] || 0); }) || null; };
+const styleFor = v => { if (v.style !== undefined) return; v.style = Object.keys(STYLES).find(k => { const p = MAPS[k]; return Math.hypot((p.lat - v.lat) * 111, (p.lon - v.lon) * 111 * Math.cos(p.lat * Math.PI / 180)) < ({ paris: 6, venice: 3, times: 9, tokyo: 12, giza: 3, cape: 1.5 }[k] || 0); }) || null; };
 async function showScene(name, how = size) {
   if (name in REAL) return realView(name); if (name !== 'area' && visit?.of) { visit = null; at = null; if (on) refresh(true); }
-  if (name === 'area' && visit) { styleFor(visit); if (visit.of) { const c = STYLES[visit.of]?.at?.[how], p = PLACES[visit.of]; Object.assign(visit, { lat: c?.[0] ?? p.lat, lon: c?.[1] ?? p.lon, name: c?.[2] || p.name }); } }
-  if (name === 'jay' && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (name !== 'jay' && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
+  if (name === 'area' && visit) { styleFor(visit); if (visit.of) { const c = STYLES[visit.of]?.at?.[how], p = MAPS[visit.of]; Object.assign(visit, { lat: c?.[0] ?? p.lat, lon: c?.[1] ?? p.lon, name: c?.[2] || p.name }); } }
+  const winter = name === 'jay' || name === 'area' && visit?.of === 'jay'; if (winter && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (!winter && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
   finger.drop(); talk.clear(); life.hush();
-  const id = ++sceneRun; building = true; scene = name; if (on && away() !== (place?.local ? place : null)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
+  const id = ++sceneRun; building = true; scene = name; standing = ''; if (on && away() !== (place?.local ? place : null)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }
     else if (name === 'area') {
       const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else populate(glass.desc); }
+    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     { const v = mine(key(), 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
@@ -628,7 +634,9 @@ $('lv-mist').onclick = () => { terra?.spritz(6); drawCare(); }; $('lv-bowl').onc
 $('lv-uvb').onclick = () => { terra.set.uvb = !terra.set.uvb; terra.keep(); drawCare(); }; $('lv-heat').oninput = e => { terra.set.heat = +e.target.value; drawCare(); }; $('lv-hum').oninput = e => { terra.set.humid = +e.target.value; drawCare(); };
 $('lv-watch').onclick = () => { follow(following ? null : terra.pet); $('lv-watch').textContent = following ? 'Stop following' : 'Follow'; if (innerWidth <= 900) { $('lv-terra').hidden = true; drawBar(); } };
 setInterval(() => { if (terra && !$('lv-terra').hidden && !document.hidden) drawCare(); }, 700); window.addEventListener('pagehide', () => terra?.keep());
-function forget() { if (terra) moveOut(); fields.cleared = null; follow(null); names.set([]); $('lv-card').hidden = true; $('lv-find').value = ''; $('lv-hits').replaceChildren(); }
+function shelter() { indoor = true; before = Object.fromEntries(['season', 'timeOfDay', 'humidity', 'tempOffset', 'dayCycle'].map(k => [k, world[k]])); clouds.clear(); fog?.clear?.(); fields.clear(); world.dayCycle = false; sky3.indoors = true; outside = hideWildlife(); drawBar(); }
+function comeOut() { indoor = false; sky3.indoors = false; outside(); Object.assign(world, before); drawBar(); if (on && wx) apply(true); }
+function forget() { if (terra) moveOut(); if (indoor) comeOut(); fields.cleared = null; follow(null); names.set([]); $('lv-card').hidden = true; $('lv-find').value = ''; $('lv-hits').replaceChildren(); }
 function flyTo(p) {
   const zoomed = { block: 4.5, area: 3, town: 2.4 }[glass.desc.size] || 4.5; rig.goalTarget.set(p.x, p.y, p.z); rig.goal.radius = Math.min(rig.goal.radius, zoomed / (rig.fit || 1));
 }
@@ -803,13 +811,20 @@ $('lv-go').onsubmit = async e => {
     if (!spots.length) out.textContent = 'Nothing found. Check the spelling, or add the city or country.';
   } catch { if (id === goRun) out.textContent = 'The place search did not answer. Try again in a minute.'; }
 };
+/** scenes that are not a place on the map: three distances to look from instead */
+function standAt(k) {
+  const v = glass.desc?.view || { theta: .3, phi: 1.2, radius: 16, target: [0, 1.4, 0] }, c = glass.desc?.closeUp, pet = terra?.pet?.pos, q = k === 'whole' ? { theta: .38, phi: 1.13, radius: 21.5, target: [0, 1.7, 0] } : k === 'middle' ? { ...v, radius: Math.min(v.radius, 14.5) } : c || (pet ? { theta: v.theta, phi: 1.2, radius: 5.4, target: pet.toArray() } : { ...v, radius: v.radius * .48 });
+  follow(null); if ($('lv-watch')) $('lv-watch').textContent = 'Follow'; standing = k; Object.assign(rig.goal, { theta: q.theta, phi: q.phi, radius: q.radius }); rig.goalTarget.set(...q.target); posed = true; drawScenes();
+}
+let standing = '';
 function drawScenes() {
   $('lv-area-name').textContent = visit && !visit.of ? visit.name : 'My area'; const real = scene === 'area' ? visit?.of : STYLES[scene] ? scene : null;
   $('lv-names-tools').hidden = building || glass.name !== 'area'; $('lv-names-on').setAttribute('aria-pressed', names.on); $('lv-lights-on').setAttribute('aria-pressed', lightsOn); $('lv-lights-on').hidden = !holidays() || glass.desc?.size === 'town';
   const b = (label, active, go) => { const n = document.createElement('button'); n.type = 'button'; n.textContent = label; n.setAttribute('aria-pressed', active); n.onclick = go; return n; };
   $('lv-area').replaceChildren(...Object.entries(SIZES).map(([k, v]) => b(v[0], scene === 'area' && !visit?.of && size === k, () => { if (visit?.of) { visit = null; at = null; if (on) refresh(true); } showScene('area', k); })), ...(visit && !visit.of ? [b('Back to my area', false, () => { visit = null; at = null; showScene('area'); if (on) refresh(true); })] : []));
   $('lv-looks').replaceChildren(b('Original valley', scene === 'valley', () => showScene('valley')), ...Object.entries(SCENES).map(([k, v]) => b(v[0], scene === k || real === k, () => showScene(k))));
-  $('lv-views-name').hidden = $('lv-views').hidden = !real; if (real) { $('lv-views-name').textContent = `${SCENES[real]?.[0] || PLACES[real].name}, from the real map`; $('lv-views').replaceChildren(...(real in REAL ? [] : [b('The scene', scene === real, () => showScene(real))]), ...Object.entries(viewNames(real)).map(([k, v]) => b(v, scene === 'area' && size === k, () => { if (visit?.of === real) showScene('area', k); else realView(real, k); }))); }
+  $('lv-views-name').hidden = $('lv-views').hidden = !real; if (real) { $('lv-views-name').textContent = MAPS[real].twin ? `A real place like it: ${MAPS[real].name}` : `${SCENES[real]?.[0] || MAPS[real].name}, from the real map`; $('lv-views').replaceChildren(...(real in REAL ? [] : [b('The scene', scene === real, () => showScene(real))]), ...Object.entries(viewNames(real)).map(([k, v]) => b(v, scene === 'area' && size === k, () => { if (visit?.of === real) showScene('area', k); else realView(real, k); }))); }
+  else if (scene !== 'area' && glass.name === scene) { $('lv-views-name').hidden = $('lv-views').hidden = false; $('lv-views-name').textContent = 'Three views'; $('lv-views').replaceChildren(...[['close', 'Close'], ['middle', 'Middle'], ['whole', 'Whole']].map(([k, v]) => b(v, standing === k, () => standAt(k)))); }
   $('lv-scene-note').textContent = building ? stage : sceneNote;
   if (building && scene !== 'valley') { clearTimeout(msgTimer); $('lv-msg').textContent = stage; $('lv-msg').hidden = false; told = true; } else if (told) { told = false; say(''); }
   $('lv-scene').setAttribute('aria-expanded', !$('lv-scenes').hidden);

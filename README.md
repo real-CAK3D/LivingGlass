@@ -47,6 +47,9 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `giza.js`: the Pyramids of Giza, laid out from published plans (positions within a few metres) at true size, 1 m = .0096 units. People and camels are about twice their size. The Sphinx is worked out from distances and skinned when the scene opens. Sandstorms and the evening light show live here too.
 - `life.js`: cause and effect. Scenes report what happens (`happen('look' or 'scare', …)`), people and animals ask what to make of it. `talk.js`: the speech bubbles. `chatter.js`: what the plants say, and the colors for how each one is doing. `volcano.js` has `Streams`: which lava streams run, and when.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
+- `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. All of their animals are made here, no downloads. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
+- `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand, and Chichén Itzá round a photo scan of the real pyramid. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
+- `ice.js`: ice cliffs, icebergs and basalt columns as solid shapes
 - `where.js`: the real spot behind each scene. Local shows the weather, time and sky there; Live shows yours
 - `beasts.js`: camels, elephants, giraffes, zebras, penguins and macaws, built and moved by code. `skiers.js`: the skiers and snowboarders, made the same way
 - `prints.js`: feet, paws, hooves, claws, tyres, skis and boards leave marks in snow, sand and loose dirt. Marks fade with time, new snow, rain and wind. A scene's `marks` says where its ground is soft
@@ -153,6 +156,8 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - Chair Lift, Kagelok: https://sketchfab.com/3d-models/chair-lift-afd305cdd4cb450f80b59f24b4b3e236
   - Ski gongola and lift station detailed drafts, Wilin_Amaurea: https://sketchfab.com/3d-models/ski-gongola-and-lift-station-detailed-drafts-a8fabd3e955643a2a9e9f09bd46635db
   - Scorpion, anthonyvanoo: https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
+  - Kukulcán Pyramid, SPLEEN VISION, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/kukulcan-pyramid-8b372b7a807843249a69093c1fa72129
+  - Pyramid of Menkaure, PolarNick239, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835b1723c4395a50d0a8c54861c6b
   - Jackson's Chameleon, RISD Nature Lab (a scan used as the pattern for the head and horns): https://sketchfab.com/3d-models/jacksons-chameleon-695e5d1b11794acca685c1e86a29d35f
   - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02

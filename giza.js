@@ -1,7 +1,7 @@
 // The Giza plateau, laid out by the real positions of its monuments and at their real sizes, turned so that all of it fits the glass: you look from the Sphinx towards the desert, with Khufu on the right and Menkaure on the left.
 // Placed from published plans, to within a few metres: three pyramids, six queens' pyramids, the tomb fields, temples, causeways, the Sphinx in its quarry, and the edge of the city. People and camels are twice their size, or they could not be seen.
 import { Solid, clamp, lerp, smooth, random, fbm, noise, hex } from './diorama.js';
-import { models } from './wild.js';
+import { models, outdoors } from './wild.js';
 import { palms } from './island.js';
 import { roam } from './beasts.js';
 import { mine } from './look.js';
@@ -111,6 +111,7 @@ export function giza() {
       const T = d.T, k = d.ctx.quality.pick(.62, .85, 1), life = d.ctx.life, sizes = {}; d.wash = {}; d.washY = { khufu: level(60), khafre: level(70), menkaure: level(71), sphinx: level(19.4) };
       const raise = (name, more) => { const s = new Solid(), p = BIG[name].slice(); p[5] = Math.round(p[5] * lerp(.7, 1, (k - .62) / .38)); sizes[name] = pyramid(s, p, { q: k, ...more }); const o = new T.Mesh(s.geometry(), washed(d, name, p[3])); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; group.add(o); };
       raise('khufu', { seed: 3, top: 11 }); raise('khafre', { seed: 8, cap: .235, granite: .012 }); raise('menkaure', { seed: 5, granite: .25, gash: 1, col: 0xb0946a });
+      { const scan = models('menkaure'), old = group.children.at(-1); if (scan) { const [e, s, base, , floor] = BIG.menkaure, [x, z] = at(e, s), o = scan.still('menkaure', outdoors(d.ctx, { color: new T.Color(1.12, 1.02, .9) })); o.scale.setScalar(base * U * 1.17); o.position.set(x, level(floor) - .035, z); o.rotation.y = -TURN + mine('giza', 'face', 0); group.add(o); old.visible = false; } }
       { const s = new Solid(); SMALL.forEach((p, i) => pyramid(s, p, { q: k * .8, seed: 20 + i, ruin: p[6] === 9 ? .6 : p[6] * .35, steps: p[6] === 9, top: p[6] === 9 ? 0 : 5 + p[6] * 2, col: 0xaa9068 })); const [x, z] = at(0, 0), y = sizes.khufu.y0 + sizes.khufu.H; for (const [a, b] of [[-.018, 0], [.018, 0], [0, .02]]) beam(s, [x + a, y - .004, z + b], [x, y + .085, z], .0012, hex(0x4a4640)); const o = new T.Mesh(s.geometry(), d.solid); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; group.add(o); }
       sphinx(d, group, d.ctx.quality.pick(.62, .46, .36));
       const g = models('sea'); if (g) { const spots = { palm1: [], palm2: [], palm3: [], seafern: [] }; for (let i = 0; i < 400 && spots.palm1.length + spots.palm2.length + spots.palm3.length < 46; i++) { const e = 425 + rnd() * 330, s = -160 + rnd() * 720, [x, z] = at(e, s); if (!inside(x, z, .15) || homes.some(o => Math.hypot(o[0] - e, o[1] - s) < o[2] * .85) || e < 470 && s > 400 && s < 560) continue; spots['palm' + (1 + i % 3)].push([x, ground(x, z) - .01, z, .09 + rnd() * .07, rnd() * TAU, rnd() * .12]); } palms(g, group, d, spots); }
