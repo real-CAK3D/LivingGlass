@@ -55,7 +55,7 @@ export class Pack {
 export const herd = Base => class extends Base {
   get limit() { return 3; }
   get usual() { return 1; }
-  get many() { return clamp(Math.round(this.set.many?.[this.set.who || 'one'] ?? this.usual), 1, this.limit); }
+  get many() { return clamp(Math.round(this.set.many?.[this.set.who || 'one'] ?? (this.set.who === 'veiled' ? this.set.many?.one : null) ?? this.usual), 1, this.limit); }
   get things() { return this.pet?.things; }
   settle(n) { this.set.many = { ...this.set.many, [this.set.who || 'one']: clamp(n, 1, this.limit) }; for (const f of this.food) f.by = null; this.pet.leave(); this.pet = this.makePet(); this.keep(); }
 };

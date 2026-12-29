@@ -132,6 +132,18 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - 5x7 Ojai Cali Rug, walkerhicks: https://sketchfab.com/3d-models/5x7-ojai-cali-rug-1cd66dd7ecfd4e52b1c8b6047076123b
   - Vintage Stereo Hi-Fi Stack w/ Speakers, Glowbox 3D: https://sketchfab.com/3d-models/vintage-stereo-hi-fi-stack-w-speakers-31f5862ac47b436f8db70f8aa47d2b07
   - Sleeping Cat On The Bed 1 (3D scan), Alben Tan: https://sketchfab.com/3d-models/sleeping-cat-on-the-bed-1-3d-scan-ae07a741be6944e8ba5e2657069d3aaf
+  - PitBull, Joseph.AD: https://sketchfab.com/3d-models/pitbull-2be37d5b9f754ed4bcc2d8f41b23a1d7
+  - Lawn Mower, sixpence: https://sketchfab.com/3d-models/lawn-mower-0b63793c9cc44cd589938f940f9a0df6
+  - Yellow semi-truck with trailer, Chenzoss: https://sketchfab.com/3d-models/yellow-semi-truck-with-trailer-ee0a8763bd8941f1bc546b43332d4001
+  - Old, dirty, stacked tires, ZiemniaQ: https://sketchfab.com/3d-models/old-dirty-stacked-tires-pbr-textures-free-f9d64bd1fdde49fe8571f83f59114663
+  - Wheel Loader, doty_aecom: https://sketchfab.com/3d-models/wheel-loader-a294549f416149ad823dddf804f69610
+  - Chair Lift, Kagelok: https://sketchfab.com/3d-models/chair-lift-afd305cdd4cb450f80b59f24b4b3e236
+  - Ski gongola and lift station detailed drafts, Wilin_Amaurea: https://sketchfab.com/3d-models/ski-gongola-and-lift-station-detailed-drafts-a8fabd3e955643a2a9e9f09bd46635db
+  - Scorpion, anthonyvanoo: https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
+  - Jackson's Chameleon, RISD Nature Lab (a scan used as the pattern for the head and horns): https://sketchfab.com/3d-models/jacksons-chameleon-695e5d1b11794acca685c1e86a29d35f
+  - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02
 - `earth.js`: photographed sand and soil in the tanks, from Poly Haven (CC0): sand_01, brown_mud_leaves_01. Also saved for later scenes in `models/src/ground`: coast_sand_01, red_sand, forrest_ground_01
+- `lake.js`: the Maine lake. Loons are modelled here, the moose is the farm's elk reshaped; boats when it is warm, ice fishing once the lake freezes
+- Real roof shapes near home come from USGS 3DEP lidar (public domain). They are worked out and kept on the owner's computer only, never in this project
 - `manifest.json`, `sw.js`, `icons/`: let the page be installed as an app and open without a connection
