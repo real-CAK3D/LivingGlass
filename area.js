@@ -1,6 +1,7 @@
 // Your own area, built from open map data and aerial photos. Returns a description for diorama.js.
 import { homeFor, tame } from './homes.js';
 import { ownHomes, raise } from './dwelling.js';
+import { survey, square, raiseReal } from './roofs.js';
 import { raiseShop, Shop } from './shop.js';
 import { W, D, Solid, clamp, lerp, random, hex, pick, clip, area, rect } from './diorama.js';
 import { N, Z, get, readTile, pmtile, overture, aerial, relief, readPhoto, plantCrowns } from './mapdata.js';
@@ -43,6 +44,7 @@ export async function myArea(place, size, quality, tell = () => {}) {
     Promise.all(list.map(async ([x, y]) => ({ z: Z, x, y, l: readTile(new Uint8Array(await get(info.tiles[0].replace('{z}', Z).replace('{x}', (x + N) % N).replace('{y}', y)))) }))),
     patient(relief(list, us, size === 'block' ? 1024 : 512), 30000), patient(theme('buildings'), 40000), close ? patient(theme('base'), 40000) : null, patient(theme('places'), 30000),
     us ? patient(aerial(list, { x0: cx - rx, x1: cx + rx, y0: cy - ry, y1: cy + ry }, PW, PH, { block: 16, area: 15, town: 14 }[size]), 45000) : null]);
+  const real_ = us && (await ownHomes()).length ? await survey(list) : null;   // measured roofs and trees, where the owner has them
   tell('Finding trees, roofs and driveways…'); await new Promise(ok => setTimeout(ok, 30));
   const seen = photo && readPhoto(photo, pm);
   if (seen) { const sum = [0, 0, 0]; let n = 0; for (let i = 0; i < seen.hard.length; i += 7) if (seen.hard[i]) { n++; for (let c = 0; c < 3; c++) sum[c] += photo.rgb[i * 4 + c]; } if (n > 300) { const grey = (sum[0] + sum[1] + sum[2]) / 3, by = [1.03, 1, .95].map((v, c) => clamp(v * grey / sum[c], .75, 1.3)); for (let i = 0; i < photo.rgb.length; i += 4) for (let c = 0; c < 3; c++) photo.rgb[i + c] *= by[c]; } }
@@ -133,11 +135,20 @@ export async function myArea(place, size, quality, tell = () => {}) {
     own.push({ lat: h.at[0], lon: h.at[1], base, up, turn: h.turn, at: (u, v) => [x + (u * c - v * q) * m, z + (u * q + v * c) * m], door: h.parts.find(p => p.is === 'door' && p.side === 'front'), blocks: blocks.slice(first) });
   }
   builds.sort((a, b) => Math.abs(area(b.ring)) - Math.abs(area(a.ring)));
-  let shrunk = 0, drawn3d = 0;
+  let shrunk = 0, drawn3d = 0, surveyed = 0;
   for (const b of builds.slice(0, quality.pick(3500, 6000, 9000))) {
     const m2 = Math.abs(area(b.ring)) / U / U; if (m2 < 7) continue;
     const o = rect(b.ring), y0 = Math.min(...b.ring.map(p => ground(...p))), y1 = Math.max(...b.ring.map(p => ground(...p))), shed = m2 < 42 || /shed|garage|outbuilding/.test(b.kind), work = /commercial|education|medical|civic|industrial|transportation|entertainment|service|religious/.test(b.kind) || m2 > 700, flat = /apartments|commercial|parking|industrial/.test(b.kind) || m2 > 620 || b.h > 11.5;
     // a ready-made house model only stands where the map has no house: a real one keeps its own outline, and nothing it may not have (a garage, a porch) is added
+    const scan = real_?.homes[b.look?.id];
+    if (scan && scan.x < .4 && b.whole && !b.low) {                       // measured from the air: its own roof, wall heights and chimneys
+      const [X, Y] = square(...scan.at), at = [(X - cx) * k, (Y - cy) * k], y = y0 + (y1 - y0) * .25, real = roofFrom(b.ring), flat_ = !scan.p, top = y + scan.h * up, eave = y + scan.e * up, seed = 1 + rnd() * 90, wall = b.look.wall || (work && flat_ ? pick(BLOCKS, rnd()) : pick(PAINTS, rnd())), roof = flat_ ? real || pick(FLAT, rnd()) : tame(real || pick(ROOFS, rnd()), .13);
+      const lines = raiseReal(solids, scan, at, y, m, up, { wall, roof, flat: flat_, seed: seed + (work && flat_ ? 100 : 0), blank: shed }); surveyed++;
+      if (y - y0 > .1 * m) solids.prism(b.ring, y0 - .02, y - .1 * up, hex(0x8d8a84), null, m, 0);   // the foundation shows on a slope
+      if (close && !shed && !work && m2 < 420) { eaves.push({ lines, r: seed / 91 }); houses.push({ o, y0, y1, wall, h: scan.h * up, made: false }); }
+      blocks.push({ ring: b.ring, h: scan.h * up, top, eave, name: b.name, kind: b.kind, shed, house: !shed && !work, tall: scan.h, m2, whole: true }); continue;
+    }
+    if (scan) b.h = scan.h;
     const real3d = b.made && close && b.whole !== undefined && !shed && !flat && !work && !b.low && m2 < 420 && dwell.length < homesMost && !made3d.get(b.look?.id) && m2 * m * m > o.w * o.d * .68 ? homeFor(o, y0 - .06 * m, m, rnd, { h: b.h, wall: b.look?.wall || pick(PAINTS, rnd()), roof: b.look?.roof || roofFrom(b.ring), toward: nearest(o.x, o.z, drivable) }) : null;
     if (real3d) { real3d.s[1] *= T; dwell.push(real3d); blocks.push({ ring: b.ring, h: real3d.high * T, top: y0 + real3d.high * T, eave: y0 + real3d.high * T * .55, name: b.name, kind: b.kind, shed: false, house: true, tall: b.h, m2, whole: b.whole }); continue; }
     const bits = made3d.get(b.look?.id), tallest = Math.max(b.h || 0, ...(bits || []).map(q => q.h)), fit = Math.min(1, (6.35 - y1) / (tallest * up || 1)); if (fit < 1) { shrunk++; b.h *= fit; }
@@ -177,7 +188,12 @@ export async function myArea(place, size, quality, tell = () => {}) {
   // ---------- trees, standing where the photo shows crowns ----------
   const north = Math.abs(place.lat) > 44 ? .5 : .14, tree = (x, z, r) => { if (r < 1.7) return trees.push([x, z, (r * 1.05 + .3) * U, rnd() < .4 ? 5 : 4, rnd()]); const q = rnd(), c = q < north ? 0 : q < north + .14 ? 2 : q < north + .18 ? 3 : 1, tall_ = Math.min(r / [.3, .5, .27, .56][c] * (c === 1 ? 1.12 : 1), 25); trees.push([x, z, tall_ * U * Math.min(T, 1.2), c, rnd()]); }; let real = 0;
   for (const [x, z] of mappedTrees) if (free(x, z)) { tree(x, z, 2.6 + rnd() * 1.4); }
-  if (seen) {
+  if (real_?.whole) {                                                    // every tree the laser saw, at its own height
+    const most = quality.pick({ block: 600, area: 2200, town: 4500 }[size], { block: 1100, area: 4500, town: 8000 }[size], { block: 1500, area: 6500, town: 11000 }[size]), all = [];
+    for (const l of real_.trees) for (let i = 0; i < l.length; i += 3) { const [X, Y] = square(l[i], l[i + 1]), x = (X - cx) * k, z = (Y - cy) * k; if (within(x, z, .05) && l[i + 2] > (size === 'town' ? 60 : 24) && free(x, z)) all.push([x, z, l[i + 2] / 10]); }
+    const keep = Math.min(1, most / all.length), wide = Math.min(1.5, keep ** -.35);
+    for (const [x, z, h] of all) { if (rnd() > keep) continue; real++; const q = rnd(); if (h < 3.4) { trees.push([x, z, h * .8 * U, q < .4 ? 5 : 4, rnd()]); continue; } trees.push([x, z, h * U * Math.min(T, 1.2) * (size === 'block' ? 1 : wide), q < north ? 0 : q < north + .14 ? 2 : q < north + .18 ? 3 : 1, rnd()]); }
+  } else if (seen) {
     const most = quality.pick({ block: 480, area: 1500, town: 2600 }[size], { block: 900, area: 3200, town: 6000 }[size], { block: 1200, area: 4500, town: 9000 }[size]);
     for (const [a, b, r] of plantCrowns(seen, PW, PH, pm, rnd, most, (a, b) => free((a / PW - .5) * W, (b / PH - .5) * D), { block: 2, area: 3, town: 6 }[size])) { const x = (a / PW - .5) * W, z = (b / PH - .5) * D; if (within(x, z, .05) && !(size === 'town' && r < 1.7)) { tree(x, z, r); real++; } }
   } else {
@@ -233,6 +249,6 @@ export async function myArea(place, size, quality, tell = () => {}) {
   };
   if (place.name !== 'Your location') { const y = ground(0, 0) + blocks.reduce((a, b) => inside([0, 0], b.ring) ? Math.max(a, b.h) : a, 0) + { block: .42, area: .4, town: .4 }[size], pin = new Solid(), red = hex(0xff5a45); pin.tube(0, -.16, 0, .001, .05, .16, red, 10, -3); pin.tube(0, 0, 0, .05, .001, .05, red, 10, -3); props.push({ solid: pin, at: [[0, y, 0, size === 'block' ? .9 : 1.2]] }); }
 
-  const count = v => v.toLocaleString(), note = [`${count(mapped)} mapped buildings`, drawn3d && `${count(drawn3d)} drawn in their real shape`, shrunk && `${count(shrunk)} shortened to fit under the glass`, seen && `${count(real)} trees placed where the ${photo.year} aerial photo shows them`, seen && 'roof colors and driveways from the same photo', !seen && (us ? 'aerial photo unavailable, so trees are made up' : 'no aerial photos outside the lower 48 states, so trees are made up'), poles.length && `${count(poles.length)} mapped power poles`, made && `${count(made)} houses filled in along streets, because the map has few or none here`, !hillsAt && 'hills unavailable, shown flat', places.length && `${count(places.length)} businesses and landmarks`].filter(Boolean).join('; ') + '. Tree types, wall colors, windows, people, vehicles and holiday lights are made up.';
+  const count = v => v.toLocaleString(), note = [`${count(mapped)} mapped buildings`, drawn3d && `${count(drawn3d)} drawn in their real shape`, surveyed && `${count(surveyed)} with their real roof, measured by USGS laser survey`, shrunk && `${count(shrunk)} shortened to fit under the glass`, real_?.whole ? `${count(real)} trees at their measured height` : seen && `${count(real)} trees placed where the ${photo.year} aerial photo shows them`, seen && 'roof colors and driveways from the same photo', !seen && (us ? 'aerial photo unavailable, so trees are made up' : 'no aerial photos outside the lower 48 states, so trees are made up'), poles.length && `${count(poles.length)} mapped power poles`, made && `${count(made)} houses filled in along streets, because the map has few or none here`, !hillsAt && 'hills unavailable, shown flat', places.length && `${count(places.length)} businesses and landmarks`].filter(Boolean).join('; ') + '. Tree types, wall colors, windows, people, vehicles and holiday lights are made up.';
   return { name: 'area', homes: dwell, own, shops: garages, size, places, streets: named, index, addresses, yards, toGlass, across, top: (x, z) => index.at(x, z)?.top ?? ground(x, z), signs: signs?.list || [], unit: U, tall: T, plow: true, blade: { block: .28, area: .22, town: .14 }[size], flowers: size === 'block' ? .25 : 0, reeds: false, shoreW: size === 'block' ? .4 : .15, ground, paint, solids, blocks, trees, roads, note, props, extras, parked, lampsAt: lamps.length > 5 ? lamps.map(edgeOf) : null };
 }

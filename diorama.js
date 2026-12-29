@@ -158,7 +158,7 @@ const FACADE = `
   float sn = snowCover(vP.xz, wn) * smoothstep(.15, .6, wn.y), wet = clamp(gr.y, 0., 1.) * smoothstep(-.2, .5, wn.y);
   float lit = 0., glass = 0., hgt = 0., k = vAw.z; vec2 aw = vAw.xy; vec2 fw = fwidth(aw); float mpp = max(fw.x, fw.y), close = 1. - smoothstep(.02, .06, mpp), tiles = 1. - smoothstep(.07, .2, mpp), mid = 1. - smoothstep(.5, 1.6, mpp);
   vec3 base = diffuseColor.rgb;
-  bool office = k > 100., walls = k > 0. || (k < -.7 && k > -.8);
+  bool office = k > 100., walls = k > 0. || (k < -.7 && k > -.8), board = k < -.85 && k > -.95;
   if (walls) {
     float sd = fract(k * .377);
     if (office ? sd < .45 : (k > 0. && sd < .3)) { vec2 b = vec2(aw.x / .48, aw.y / .17); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float m = smoothstep(0., .09, f.x) * smoothstep(0., .22, f.y); base *= mix(1., mix(1.18, .8 + .36 * wgHash(floor(b)), m), close); hgt = m * close; }
@@ -178,7 +178,8 @@ const FACADE = `
       float blind = step(wgHash(id * 1.7 + 4.), .5) * step(mix(r.z, r.w, .3 + .5 * wgHash(id + 2.)), f.y) * mid;
       base = mix(base, mix(vec3(.02,.028,.035), vec3(.3,.28,.25), blind * .5), glass); lit *= 1. - blind * .35; hgt = mix(hgt, 0., fr.x * fr.y);
     }
-  } else if (k < -.4 && k > -.6) { vec2 b = vec2(aw.x / .36, aw.y / .3); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); base *= mix(1., (.62 + .62 * wgHash(floor(b))) * (1. - .45 * smoothstep(.16, 0., f.y)) * (1. - .3 * smoothstep(.08, 0., f.x)), tiles) * (.72 + .55 * wgFbm(aw * .5)) * (.9 + .2 * wgNoise(vec2(aw.x * 3., aw.y * .35))); hgt = (1. - f.y) * tiles; }
+  } else if (board) { float f = fract(aw.y / .24); base *= (1. - .3 * close * smoothstep(.22, 0., f)) * (.86 + .28 * wgFbm(aw * .33)); hgt = f * close * .8; }
+  else if (k < -.4 && k > -.6) { vec2 b = vec2(aw.x / .36, aw.y / .3); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); base *= mix(1., (.62 + .62 * wgHash(floor(b))) * (1. - .45 * smoothstep(.16, 0., f.y)) * (1. - .3 * smoothstep(.08, 0., f.x)), tiles) * (.72 + .55 * wgFbm(aw * .5)) * (.9 + .2 * wgNoise(vec2(aw.x * 3., aw.y * .35))); hgt = (1. - f.y) * tiles; }
   else if (k < -.7 && k > -.8) { vec2 b = vec2(aw.x / .3, aw.y / .1); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float m = smoothstep(0., .07, f.x) * smoothstep(0., .16, f.y); base *= mix(1., mix(1.45, .78 + .42 * wgHash(floor(b)), m), close) * (.86 + .28 * wgFbm(aw * .4)); hgt = m * close; }
   else if (k < -.2 && k > -.3) base *= (.68 + .36 * wgNoise(aw * 4.)) * (.75 + .5 * wgFbm(aw * .16));
   else if (k > -.1) base *= .85 + .3 * wgNoise3(vP * 70.);

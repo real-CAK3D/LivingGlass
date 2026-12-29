@@ -1,6 +1,6 @@
 """Weatherglass web server: the page's own files, plus three look-ups that those sites do not let a page make by itself.
 Only the fixed addresses below are ever contacted. Listens on this PC only; Tailscale passes the phone through."""
-import gzip, json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+import contextlib, gzip, json, os, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -184,7 +184,19 @@ def me(q):
     return private(os.path.join('..', 'me.json'), {})
 
 
-LOOKUPS = {'/api/homes': homes, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+def roofs(q):
+    """Measured roofs and trees of one map square of the owner's neighborhood, already packed. Kept outside the project too."""
+    with contextlib.suppress(FileNotFoundError), open(os.path.join(PRIVATE, '..', 'house', 'roofs', f"{int(q['x'][0])}_{int(q['y'][0])}.json.gz"), 'rb') as f:
+        return f.read()
+    return {}
+
+
+def lift(q):
+    """The two-post lift for the owner's garage. Its license does not let the model be handed on, so it is not part of the project."""
+    return private(os.path.join('..', 'house', 'lift.json'), {})
+
+
+LOOKUPS = {'/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -223,7 +235,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(code, body)
 
     def reply(self, code, body):
-        data = gzip.compress(json.dumps(body, separators=(',', ':')).encode(), 5)
+        data = body if isinstance(body, bytes) else gzip.compress(json.dumps(body, separators=(',', ':')).encode(), 5)
         self.send_response(code)
         for k, v in (('Content-Type', 'application/json'), ('Content-Encoding', 'gzip'), ('Content-Length', str(len(data)))):
             self.send_header(k, v)

@@ -121,6 +121,7 @@ export function hangLights(eaves, group, d, m, most) {
   for (const e of eaves) {
     if (e.r > .5 || at.length > most) continue; const set = SETS[Math.floor(e.r * 9973) % SETS.length], c = Math.cos(e.turn), s = Math.sin(e.turn), A = e.w / 2 * 1.01 + .1 * m, B = e.d / 2 * 1.01 + .12 * m, drop = e.rise * .1, P = (a, b, y) => [e.x + a * c - b * s, y, e.z + a * s + b * c]; let k = 0;
     const run = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), n = Math.max(2, Math.round(l / gap)); for (let i = 0; i < n; i++) { const f = i / n; at.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]); col.push(set[k++ % set.length]); } };
+    if (e.lines) { for (const l of e.lines) run(...l); continue; }
     for (const q of [1, -1]) { run(P(-A, B * q, e.y - drop), P(A, B * q, e.y - drop)); for (const x of [1, -1]) run(P(A * x, B * q, e.y - drop), P(A * x, 0, e.y + e.rise)); }
   }
   if (!at.length) return null;
