@@ -60,6 +60,7 @@ def watch_rooms():
                     f.write(json.dumps({'at': int(time.time() * 1000), 'room': room, 't': round(t, 2), 'h': round(h, 1), **({'c': round(c, 1)} if c else {})}) + '\n')
             except Exception as e:
                 print('sensor:', room, type(e).__name__, flush=True)
+        share()
         time.sleep(600)
 
 
@@ -99,6 +100,31 @@ def plants(q):
     sensors = private('sensors.json', {})
     return {'now': time.time() * 1000, 'plants': data['plants'], 'log': private('log.json', {}), 'air': last[0], 'past': last[1],
             'rooms': {k: {'name': s.get('name', k), 'by': s.get('by', ''), 'warm': s.get('warm', 0)} for k, s in sensors.items()}}
+
+
+shared, sharing = [''], threading.Lock()
+
+
+def share():
+    """Sends the web version its copy of the plants, watering log and room air. Off unless share.json, beside plants.json, names a gist.
+    Only the fields listed here leave the PC: no photos, house, addresses or computer names."""
+    to = private('share.json', {}).get('gist')
+    if not to:
+        return
+    try:
+        with sharing:
+            d, keep = plants(None), ('id', 'name', 'latin', 'sure', 'depthIn', 'widthIn', 'pot', 'state', 'room', 'water', 'noDrain', 'vineFt')
+            out = json.dumps({'shared': True, 'plants': [{k: p[k] for k in keep if k in p} for p in d['plants']], 'log': d['log'], 'air': d['air'], 'past': d['past'],
+                              'rooms': {k: {'name': r['name'], 'by': 'room sensor', 'warm': r['warm']} for k, r in d['rooms'].items()}}, separators=(',', ':'))
+            if out == shared[0] or not d['plants']:
+                return
+            r = subprocess.run([shutil.which('gh') or 'gh', 'api', '-X', 'PATCH', f'gists/{to}', '--input', '-', '--silent'], input=json.dumps({'files': {'plants.json': {'content': out}}}), text=True, encoding='utf8',
+                               capture_output=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if r.returncode:
+                raise OSError(r.stderr[:200])
+            shared[0] = out
+    except Exception as e:
+        print('web copy not sent:', type(e).__name__, e, flush=True)
 
 
 def set_warm(d):
@@ -148,7 +174,12 @@ def note_plants(d):
     return {'log': log}
 
 
-LOOKUPS = {'/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+def homes(q):
+    """Houses built by hand from the owner's photos. Kept outside the project, because they say where the owner lives."""
+    return private(os.path.join('..', 'house', 'homes.json'), [])
+
+
+LOOKUPS = {'/api/homes': homes, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -166,6 +197,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             d = json.loads(self.rfile.read(size))
             self.reply(200, set_warm(d) if 'warm' in d else note_plants(d))
+            threading.Thread(target=share, daemon=True).start()
         except (KeyError, ValueError, TypeError):
             self.reply(400, {'error': 'bad request'})
         except OSError:

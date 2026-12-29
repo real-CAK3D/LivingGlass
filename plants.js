@@ -9,7 +9,7 @@ export const list = () => data.plants;
 export const mine = () => data.plants !== EXAMPLE;
 export async function loadPlants(force) {
   if (!force && Date.now() - got < 6e4 && data.plants.length) return data;
-  for (const wait of [9000, 14000]) try { const r = await fetch('./api/plants', { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw 0; const d = await r.json(); if (d.plants?.length) { data = { log: {}, air: {}, past: {}, rooms: {}, ...d }; own = true; got = Date.now(); try { localStorage.setItem(LAST, JSON.stringify(data)); } catch { /* no room to remember it */ } return data; } break; } catch { if (own) return data; }
+  for (const wait of [9000, 14000]) try { const r = await fetch('./api/plants', { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw 0; const d = await r.json(); if (d.plants?.length) { data = { log: {}, air: {}, past: {}, rooms: {}, ...d }; own = !d.shared; got = Date.now(); try { localStorage.setItem(LAST, JSON.stringify(data)); } catch { /* no room to remember it */ } return data; } break; } catch { if (own) return data; }
   try { const d = JSON.parse(localStorage.getItem(LAST) || 'null'); if (d?.plants?.length) { data = d; got = Date.now(); return data; } } catch { /* never loaded here */ }   // the PC does not answer: the last list this device saw
   let log = {}; try { log = JSON.parse(localStorage.getItem('wg.live.plants') || '{}'); } catch { /* start empty */ } data = { plants: EXAMPLE, log, air: {}, past: {}, rooms: {} }; got = Date.now(); return data;
 }
@@ -43,6 +43,7 @@ async function water(ids, name) {
 // ---------- the log
 async function send(body) { const r = await fetch('./api/plants', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(r.status === 400 ? 'That could not be used.' : 'It was not saved. Is the PC on?'); return r.json(); }
 export async function note(ids, what, at = Date.now()) {
+  if (data.shared) { if (what === 'water') ids.forEach((i, n) => setTimeout(() => hooks.garden()?.pour(String(i)), n * 60)); hooks.say('Poured here only. The real log is kept at home, so nothing was saved.'); return false; }
   if (busy) return false; busy = true; ids = ids.map(String);
   try { if (own) data.log = (await send({ ids, what, at })).log; else { for (const i of ids) { const l = data.log[i] ||= []; what === 'undo' ? l.pop() : l.push({ at, what }); } localStorage.setItem('wg.live.plants', JSON.stringify(data.log)); }
     if (what === 'water') ids.slice(0, 40).forEach((i, n) => setTimeout(() => hooks.garden()?.pour(i), n * 60)); return true;
@@ -61,7 +62,7 @@ let filter = 'all';
 export function draw() {
   const g = hooks.garden(), l = due(); g?.mark(l.filter(wants).map(q => q.id)); $('lv-plants-open').dataset.n = l.filter(wants).length || ''; if ($('lv-plants').hidden) return;
   const out = hooks.outside()?.now, rooms = [...new Set(data.plants.map(p => p.room))].map(r => { const a = airOf(r), name = r === 'bath' ? 'Bathroom' : data.rooms[r]?.name || 'Room', e = make('div', undefined, { className: 'lv-air' }); e.append(make('b', name), make('span', `${hooks.deg(a.t)}, ${Math.round(a.h)}%`), make('small', a.real ? `${a.by}${data.rooms[r].warm ? ', corrected' : ''}` : a.by));
-    if (a.real) { const c = make('button', 'Correct', { type: 'button', title: 'Tell it what a real thermometer in this room says' }); c.onclick = () => correct(r, e); e.append(c); } return e; });
+    if (a.real && !data.shared) { const c = make('button', 'Correct', { type: 'button', title: 'Tell it what a real thermometer in this room says' }); c.onclick = () => correct(r, e); e.append(c); } return e; });
   if (out) { const e = make('div', undefined, { className: 'lv-air' }); e.append(make('b', 'Outside'), make('span', `${hooks.deg(out.t)}, ${Math.round(out.h)}%`), make('small', 'live weather')); rooms.push(e); } if (!$('lv-air').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') $('lv-air').replaceChildren(...rooms);
   const n = l.filter(wants).length, fresh_ = l.filter(q => !q.known).length; const sum = $('lv-plants-sum'), when_ = +$('lv-when').value; for (const o of $('lv-plants').querySelectorAll('.lv-mark')) o.classList.toggle('is-back', when_ > 0); sum.textContent = last ? last.text + ' ' : `${n ? `${n} to check today.` : fresh_ === l.length ? 'Tell it when you last watered, and it works out the rest.' : 'Nothing to check today.'}${fresh_ && fresh_ < l.length ? ` ${fresh_} not watered here yet.` : ''}${out ? '' : ' Turn on Live to count the weather outside too.'}`; if (last) { const u = make('button', 'Undo', { type: 'button' }), l_ = last; u.onclick = async () => { if (await note(l_.ids, 'undo')) { last = null; draw(); } }; sum.append(u); }
   for (const b of $('lv-plant-filter').children) b.setAttribute('aria-pressed', b.dataset.k === filter); const show = l.filter(q => filter === 'all' || (filter === 'due' ? wants(q) : q.p.room === filter));

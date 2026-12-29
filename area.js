@@ -1,5 +1,6 @@
 // Your own area, built from open map data and aerial photos. Returns a description for diorama.js.
 import { homeFor, tame } from './homes.js';
+import { ownHomes, raise } from './dwelling.js';
 import { W, D, Solid, clamp, lerp, random, hex, pick, clip, area, rect } from './diorama.js';
 import { N, Z, get, readTile, pmtile, overture, aerial, relief, readPhoto, plantCrowns } from './mapdata.js';
 import { Index, findPlaces, findStreets, hangSigns, showSigns, hangLights, holidays } from './names.js';
@@ -120,6 +121,14 @@ export async function myArea(place, size, quality, tell = () => {}) {
     for (let i = 0; i < 90 && got.length < 40; i++) { const x = lerp(a, b, rnd()), z = lerp(c, d, rnd()); if (!inside([x, z], ring)) continue; const q = spotAt(x, z); if (seen.veg[q] < .08) got.push(q); }
     if (got.length < 8) return null; got.sort((x, y) => seen.lum[x] - seen.lum[y]); const q = got.slice(got.length >> 1, Math.ceil(got.length * .8)), col = [0, 1, 2].map(n => q.reduce((t, i) => t + photo.rgb[i * 4 + n], 0) / q.length / 255); return col.map(v => clamp(v ** 2.2 * .85, .012, .72));
   };
+  // houses built by hand from photos take the place of the map's outline
+  const planted = [], where = (lat, lon) => { const q = Math.sin(lat * Math.PI / 180); return [((lon + 180) / 360 * N - cx) * k, ((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * N - cy) * k]; };
+  if (close) for (const h of await ownHomes()) {
+    const [x, z] = where(...h.at); if (!within(x, z, 20 * m)) continue; const c = Math.cos(h.turn), q = Math.sin(h.turn), gone = h.replaces.map(([u, v]) => [x + (u * c - v * q) * m, z + (u * q + v * c) * m]);
+    for (let i = builds.length; i--;) if (gone.some(p => inside(p, builds[i].ring))) builds.splice(i, 1);
+    const base = ground(...gone[0]), made = raise(solids, h, x, z, base, m, up); planted.push(...made.shrubs); eaves.push(...made.eaves);
+    for (const o of made.rings) blocks.push({ ring: o.ring, h: o.top * up, top: base + o.top * up, eave: base + o.eave * up, name: '', kind: '', shed: !!o.shed, house: !!o.house, tall: o.top, m2: Math.abs(area(o.ring)) / m / m, whole: true });
+  }
   builds.sort((a, b) => Math.abs(area(b.ring)) - Math.abs(area(a.ring)));
   let shrunk = 0, drawn3d = 0;
   for (const b of builds.slice(0, quality.pick(3500, 6000, 9000))) {
@@ -150,7 +159,7 @@ export async function myArea(place, size, quality, tell = () => {}) {
   const taken = sampler((g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); strokeRoads(g, w, h, roads.map(r => ({ ...r, walk: false, stripe: false, curb: false, color: r.c === 'path' ? '#000' : '#00f', w: r.w * .95 }))); water.forEach(r => fill(g, w, h, r, '#0f0')); pools.forEach(r => fill(g, w, h, r, '#0f0')); g.strokeStyle = '#f00'; g.lineWidth = .9 * U * w / W; blocks.forEach(b => { fill(g, w, h, [b.ring], '#f00'); g.stroke(); }); }, 1440, 960), free = (x, z) => { const q = taken(x, z); return q[0] + q[1] + q[2] < 90; };
 
   // porches, steps and foundation shrubs on the side facing the street
-  const trees = [], parked = [];
+  const trees = [...planted], parked = [];
   houses.slice(0, quality.pick(260, 900, 1500)).forEach(({ o, y0, y1, wall, h, made }) => {
     const r = nearest(o.x, o.z, drivable); if (!r) return; const c = Math.cos(o.turn), q = Math.sin(o.turn); let best = null;
     for (const [nx, nz, half, wide_] of [[0, 1, o.d / 2, o.w], [0, -1, o.d / 2, o.w], [1, 0, o.w / 2, o.d], [-1, 0, o.w / 2, o.d]]) { const wx = nx * c - nz * q, wz = nx * q + nz * c, f = wx * (r.x - o.x) + wz * (r.z - o.z) + (nz ? .3 * m : 0); if (!best || f > best.f) best = { f, wx, wz, half, wide: wide_, turn: Math.atan2(wx, -wz) + Math.PI }; }

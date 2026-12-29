@@ -4,7 +4,7 @@ The Weatherglass scene plus a Live button that follows the real weather, time of
 
 With Live on, dragging the sun or the time slider moves through the next 24 hours of real forecast; the forecast radar adds rain or snow where it sees it.
 
-On the web: https://livingglass.vercel.app (example plants, and a watering log kept on each device)
+On the web: https://livingglass.vercel.app (the same scenes, with a read-only live copy of the owner's plants; My area uses each visitor's own location)
 
 **Licence:** `LICENSE` covers only the code written for this project. The original scene (`scene.orig.js`, `scene.js`, `scene.css`), everything in `models/` and `vendor/`, and all data belong to their own makers and keep their own terms, listed below. Some are non-commercial or may not be passed on.
 
@@ -33,9 +33,10 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `aquarium.js`: the Freshwater tank and the Saltwater tank: water, light, plants, reef, bubbles, food, and fish that steer themselves (`FISH` holds each kind, `STOCK` which ones live together). `node --max-old-space-size=6000 bake_fish.mjs`, then `python bake_fish_pics.py`, makes `models/fresh.*`, `models/salt.*`, `models/school.*` (reef fish, used by the Island too) and `models/fish_*` (add `--only=fresh`, `salt` or `school`).
 - `room.js`: the Reading room and its sun room. `desc.over` gives the camera the floor and furniture heights, because the terrain there is the roof (that is what keeps rain and snow outside). Things you can tap have `say` and `tap`. The music is made in the page. `node --max-old-space-size=6000 bake_room.mjs`, then `python bake_room_pics.py`, makes `models/room*`.
 - `garden.js`: the Plant garden, built from the owner's own plant list. `plants.js`: the Plants list, cards and buttons. `water.js`: the watering estimate; no page code, so it can be tested with node. `node bake_plants.mjs`, then `python bake_plants_pics.py`, makes `models/house*`.
-- Plant data lives outside the project and is never published: `plants.json` (the plants), `sensors.json` (how to read each room), `air.jsonl` (readings, every ten minutes) and `log.json` (the watering log), in `../weatherglass-private/plants` or the folder in `WEATHERGLASS_PLANTS`. Without them the garden shows example plants.
+- Plant data lives outside the project and is not in this repository: `plants.json` (the plants), `sensors.json` (how to read each room), `air.jsonl` (readings, every ten minutes) and `log.json` (the watering log), in `../weatherglass-private/plants` or the folder in `WEATHERGLASS_PLANTS`. Without them the garden shows example plants. With a gist named in `share.json` there, `server.py` sends the web version a read-only copy (plants, log and room air only) every ten minutes and after each watering.
 - Room temperatures: a Pi warms its own sensor, so `server.py` takes off `heat` times the gap between processor and sensor (an hour's average). The Correct button sets `heat` from a real thermometer; without a processor reading the fixed `warm` is used.
 - The two `.glb` files are only needed to bake again; the page does not load them. The credits in the Care panel must stay
+- `dwelling.js`: builds a house by hand from a description of its parts. The descriptions are private, because they say where someone lives: `server.py` reads them from `../weatherglass-private/house/homes.json`, and the web version has none.
 - `places.js`: the City, Lighthouse bay, Red canyon and Farm scenes, and shared painting tools
 - My area data: Overture Maps (building shapes and heights, businesses, addresses, power poles, wires, lamps, signals, crosswalks, pools), OpenFreeMap / OpenStreetMap (roads, water), USDA NAIP infrared aerial photos through Microsoft Planetary Computer (tree positions, roof colors, driveways; lower 48 states only), USGS and Terrain Tiles on AWS (hills). Tree types, wall colors, porches and cars are made up; the Scene menu says so.
 - Only whole map squares about 2 km wide are requested. They are kept on the device for 30 days so an area opens faster.

@@ -1,5 +1,5 @@
 """The three look-ups a page cannot make by itself: planes, satellites and news. Only the fixed addresses below are ever contacted.
-server.py uses them on the PC, and Vercel runs this same file for the web version. Plants, the watering log and room sensors are not here."""
+server.py uses them on the PC, and Vercel runs this same file for the web version. The web version also reads a copy of the plants, watering log and room air, which the PC sends every ten minutes (share in server.py)."""
 import csv, gzip, json, os, re, threading, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -103,8 +103,15 @@ def news(q):
     return remembered(('news', words), 900, make)
 
 
+PLANTS = 'https://gist.githubusercontent.com/real-CAK3D/fe0ea7a77846607728cd1d8c62707527/raw/plants.json'
+
+
+def plants_copy(q):
+    return remembered('plants', 60, lambda: json.loads(fetch(PLANTS)))
+
+
 # name: (look-up, seconds Vercel may hand the same answer to everyone)
-WEB = {'planes': (planes, 8), 'satellites': (satellites, 21600), 'news': (news, 900)}
+WEB = {'planes': (planes, 8), 'satellites': (satellites, 21600), 'news': (news, 900), 'plants': (plants_copy, 60)}
 
 
 class handler(BaseHTTPRequestHandler):                          # the name Vercel looks for
