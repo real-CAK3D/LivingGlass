@@ -41,6 +41,7 @@ export class Floor {
 
 export class Desert extends Terrarium {
   get start() { return { heat: 41, humid: 35, bowl: 100 }; }
+  get residents() { return null; }
   get lampAt() { return LAMP; }
   get props() { return PROPS; }
   get care() { return { bowl: true, heat: [28, 48], humid: [20, 60], bask: [[38, 43], [18, 25]], air: [[25, 32], [18, 25]], hum: [25, 45], note: (s, day, late) => !s.uvb && day ? 'The UV light is off. Bearded dragons need strong UV by day for their bones.' : s.heat > 44 ? 'That is hotter than a bearded dragon should bask.' : s.heat < 37 ? 'That is cool for basking. It cannot digest well without a hot spot.' : s.humid > 45 ? 'That is damp for a desert animal.' : late ? 'It needs a dark night to sleep well.' : s.bowl < 25 ? 'The water bowl is getting low.' : '' }; }

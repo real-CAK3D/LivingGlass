@@ -23,7 +23,7 @@ import { townOf, headlines, quakes, stories, story, pinNews } from './news.js';
 import { Terrarium } from './terrarium.js';
 import * as plants from './plants.js';
 import { loadTrees } from './trees.js';
-import { SpiderTank, SnakeTank } from './dens.js';
+import { SpiderTank, SnakeTank, ScorpionTank } from './dens.js';
 import { FrogTank } from './frogs.js';
 import { Desert } from './desert.js';
 import { board } from './times.js';
@@ -545,7 +545,7 @@ const family = new Family(track), sounds = new Sounds(ctx, { place: () => {
   return { name: g, frog: terra?.set?.who, night: ctx.uniforms.uNight.value > .5, warm: w.temp ?? 12, rain: w.rain || 0, ice: fields.lakeFrozen > .5, busy: !!s?.bays?.some(b => b.state === 'work'), barking: me?.group.visible && me.hound?.visible && /arking/.test(me.pet3.say),
     near: k => k === 'shop' ? s ? by({ x: s.w.x, y: s.w.floor, z: s.w.z }, 3.4) : 0 : k === 'truck' ? s?.rig && !['away', 'work'].includes(s.rig.state) ? by(s.rig.cab.getWorldPosition(new ctx.THREE.Vector3()), 3) : 0 : k === 'dog' ? by(me?.pet3?.pos, 3.5) : k === 'guns' ? w.temp < -2 ? named('Snow gun', 2.2) : 0 : k === 'cat' ? named('Groomer', 2) : k === 'lift' ? Math.max(named('Aerial Tram', 3), clamp(1 - r / 5, 0, 1) * .7) : 0 };
 } }); sounds.on = store.get('sounds', true);
-let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { family, sounds, replay: () => replay });
+let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { family, sounds, replay: () => replay, terra: () => terra });
 setInterval(() => { if (!document.hidden) { sounds.update(.15); if (replay && me?.live && !building) stepReplay(.15); } }, 150);
 setInterval(() => { note(track); family.tick().then(() => { if (glass.name === 'area' && me?.live && !building && family.able && !replay) family.draw(glass, glass.desc, me.hooks); }); }, 3000);
 async function playDay(list) {
@@ -562,7 +562,7 @@ function edge(who, soon) { if (visit || town || building || scene !== 'area' || 
 function populate(desc) { family.clear(); me = null; shops = []; if (glass.name !== 'area') track.stop(); if (desc.inside) { streets = null; fields.cleared = null; return; } streets = new Streets(glass, desc, street); streets.on = peopleOn; }
 let before = null, outside = () => {};
 const hideWildlife = () => { const g = ctx.modules.life?.group; if (!g) return () => {}; g.visible = false; return () => { g.visible = true; }; };   // no fireflies, birds or blowing leaves in there
-const HOMES = { terrarium: Terrarium, desert: Desert, spiders: SpiderTank, snakes: SnakeTank, frogs: FrogTank, freshwater: Freshwater, saltwater: Saltwater };
+const HOMES = { terrarium: Terrarium, desert: Desert, spiders: SpiderTank, scorpions: ScorpionTank, snakes: SnakeTank, frogs: FrogTank, freshwater: Freshwater, saltwater: Saltwater };
 const ROWS = ['bask', 'air', 'hum', 'food', 'water'], LABELS = [['lv-l-bask', 'Basking spot', 'Water'], ['lv-l-air', 'Air', 'Cleanliness'], ['lv-l-hum', 'Humidity', 'Salt'], ['lv-l-heat', 'Heat lamp', 'Heater'], ['lv-l-keep', 'Keep humidity at', 'Salt'], ['lv-uvb', 'UV light', 'Moonlight']];   // what the Care panel calls things: in a terrarium, in an aquarium
 function moveIn(name) {
   streets = null; before = Object.fromEntries(['season', 'timeOfDay', 'humidity', 'tempOffset', 'dayCycle'].map(k => [k, world[k]])); clouds.clear(); fog?.clear?.(); fields.clear(); sky3.indoors = true; outside = hideWildlife();

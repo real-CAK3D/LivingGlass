@@ -1,7 +1,7 @@
 // Three ways to set up every tank: as it was made, mirrored, and rearranged. A scene asks for its layout before it is built, and all fixed places go through here.
 //   turned: the back and the front of the tank swap sides separately (used where a pool or a front row is mirrored under branches that stay)
 //   slid:   everything moves along the tank, and what leaves on one side comes back on the other (used on open ground)
-const KEY = 'weatherglass.layouts', HOW = { terrarium: 'front', frogs: 'front', desert: 'slid', spiders: 'slid', snakes: 'slid', freshwater: 'back', saltwater: 'back' }, anchors = [];
+const KEY = 'weatherglass.layouts', HOW = { terrarium: 'front', frogs: 'front', desert: 'slid', spiders: 'slid', scorpions: 'slid', snakes: 'slid', freshwater: 'back', saltwater: 'back' }, anchors = [];
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const NAMES = ['First', 'Mirrored', 'Rearranged'], layouts = scene => !!HOW[scene], layoutOf = scene => read()[scene] || 1;
 export function setLayout(scene, n) { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [scene]: n })); } catch {} }
