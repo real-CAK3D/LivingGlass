@@ -150,7 +150,7 @@ def note_plants(d):
     """Adds to the watering log, or takes the newest note of a plant back."""
     ids, what, at = [str(i) for i in d['ids']], d['what'], float(d.get('at') or time.time() * 1000)
     known = {str(p['id']) for p in private('plants.json', {'plants': []})['plants']}
-    if what not in ('water', 'wet', 'dry', 'undo') or not ids or not set(ids) <= known or not (time.time() - 200 * 86400) * 1000 < at < (time.time() + 60) * 1000:
+    if what not in ('water', 'light', 'wet', 'dry', 'undo') or not ids or not set(ids) <= known or not (time.time() - 200 * 86400) * 1000 < at < (time.time() + 60) * 1000:
         raise ValueError
     with writing:
         log = private('log.json', {})

@@ -46,7 +46,7 @@ export function wander(group, d, kind, list, m, { may = () => true, food = null,
   const near = d.ctx.quality.pick(0, 3.6, 6), eye = d.ctx.camera?.position; let calm = 20 + Math.random() * 30;
   d.tickers.push(dt => { dt = Math.min(dt, .1); calm -= dt;
     if (bolt && C.run && calm < 0) { calm = 40 + Math.random() * 60; if (Math.random() < bolt) { const w = Math.random() * TAU, r = 1.6 + Math.random() * 1.6; all.forEach(q => { const g = [q.x + cos(w) * r, q.z + sin(w) * r]; if (inside(...g) && may(...g)) { q.home = [...g]; q.late = Math.random() * .7; q.flee = g; } }); } }
-    p.begin(); all.forEach((q, i) => {
+    p.begin(); all.forEach((q, i) => { const run = C.run && d.ctx.life?.at(q.x, q.z, 'scare'); if (run && q.ran !== run.id) { q.ran = run.id; const w = Math.atan2(q.z - run.z, q.x - run.x) + (Math.random() - .5) * .7, g = [q.x + cos(w) * 1.8, q.z + sin(w) * 1.8]; if (inside(...g) && may(...g)) { q.late = Math.random() * .5; q.flee = g; } }
       if (q.flee && (q.late -= dt) < 0) { go(q, q.flee, 'run'); q.flee = null; }
       if (q.goal) { const run = q.clip === 'run', dx = q.goal[0] - q.x, dz = q.goal[1] - q.z, far = Math.hypot(dx, dz), e = turnTo(q.h, Math.atan2(dz, dx) + (q.dodge || 0)), bendy = run ? 2.6 : .75; q.h += clamp(e, -dt * bendy, dt * bendy); q.dodge = (q.dodge || 0) * Math.exp(-dt * .8);
         const v = C[q.clip].speed * q.k * q.pace * (Math.abs(e) > 1 && !run ? .55 : 1), X = q.x + cos(q.h) * v * dt, Z = q.z + sin(q.h) * v * dt, tight = herds.some(h => h.some(o => o !== q && Math.hypot(o.x - X, o.z - Z) < o.wide + q.wide && Math.hypot(o.x - X, o.z - Z) < Math.hypot(o.x - q.x, o.z - q.z)));

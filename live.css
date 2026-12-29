@@ -121,3 +121,15 @@ body:not(.lv-tools) .wg-hud>:not(.wg-toasts){display:none!important}.wg-brand{ma
 
 .lv-facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0 8px;font-size:13px}.lv-facts dt{color:#f4efe69c}.lv-facts dd{margin:0;color:#fff8ec}#lv-card .lv-photo{display:block;width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin:6px 0 8px}#lv-card small{color:#f4efe69c}
 #lv-bar,#lv-menu{transition:opacity .6s}.lv-still-life #lv-bar,.lv-still-life #lv-menu,.lv-still-life #lv-msg{opacity:0}
+#lv-talk{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none;font:500 13px/1.35 "Segoe UI",Roboto,Arial,sans-serif}
+body.no-ui #lv-talk{display:none}
+.lv-say{position:absolute;left:0;top:0;max-width:min(230px,62vw);padding:9px 14px 10px;border:0;border-radius:20px;background:#fffdf6f2;color:#26221b;text-align:left;font:inherit;opacity:0;transition:opacity .3s;box-shadow:0 0 0 2px var(--tone,#fff0),0 6px 18px #0006;pointer-events:auto}
+.lv-say.is-on{opacity:1}
+.lv-say b{display:block;margin-bottom:1px;font-size:11px;font-weight:650;color:#6a6152}
+.lv-say::before,.lv-say::after{content:"";position:absolute;border-radius:50%;background:#fffdf6f2;box-shadow:0 0 0 1.5px var(--tone,#fff0)}
+.lv-say::before{left:calc(var(--tail,24px) - 6px);bottom:-13px;width:11px;height:11px}
+.lv-say::after{left:calc(var(--tail,24px) - 3px);bottom:-22px;width:6px;height:6px}
+button.lv-say{cursor:pointer}
+#lv-plant-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 12px;font-size:13px}
+#lv-plant-key span::before,#live .lv-plant b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.9);background:var(--tone)}
+#lv-plant-key span[hidden]{display:none}

@@ -28,6 +28,9 @@ import { Shop } from './shop.js';
 import { townOf, headlines, quakes, stories, story, pinNews } from './news.js';
 import { Terrarium } from './terrarium.js';
 import * as plants from './plants.js';
+import { Chatter } from './chatter.js';
+import { Talk } from './talk.js';
+import { Life } from './life.js';
 import { loadTrees } from './trees.js';
 import { SpiderTank, SnakeTank, ScorpionTank } from './dens.js';
 import { FrogTank } from './frogs.js';
@@ -459,6 +462,7 @@ rig.update = t => {
   sky3.update(t); planes.update(t); if ((dayClock -= t) < 0) { dayClock = 1; days.read(); } santa.update(t); fire.update(t); if ((party -= t) < 0) { party = 1; celebrate(); tell(); }
   if (following) { const p = following.pos; if (following.gone || following.live === false || following.plane && !following.inside) { follow(null); } else { rig.goalTarget.set(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); rig.target.lerp(rig.goalTarget, 1 - Math.exp(-t * 5)); } }
   finger.update(t); if (terra) terra.update(t);
+  life.pace = mine('app', 'pace', 1); talk.on = mine('app', 'bubbles', true); if (!talk.on && talk.list.length) talk.clear(); life.tick(Math.min(t, .1)); if (!building) chatter.update(Math.min(t, .1)); talk.update(t);
   aim(t); trails.look(t); names.update(t); tags.update(t, tagList());
 };
 const trails = new Trails({ ctx, glass, rig, store, say, unit: () => unit, follow: q => follow(q), drawBar: () => drawBar(), closeOthers: () => { for (const i of ['lv-panel', 'lv-scenes', 'lv-around', 'lv-card', 'lv-settings', 'lv-trails']) if ($(i)) $(i).hidden = true; } });
@@ -506,9 +510,13 @@ let still = null;
 let posed = false;                                                     // the camera was placed for one scene
 // ---------- the plant garden
 const outside_ = () => { if (!on || !wx) return null; const h = wx.hourly, i = h.time.findIndex(t => t > nowS()), l = i < 0 ? [] : h.time.map((_, k) => k).slice(i, i + 48), mean = k => l.reduce((s, j) => s + h[k][j], 0) / l.length; return { now: { t: wx.current.temperature_2m, h: wx.current.relative_humidity_2m }, later: l.length ? { t: mean('temperature_2m'), h: mean('relative_humidity_2m') } : null }; };
+const life = ctx.life = new Life(ctx), talk = new Talk(ctx); let quoted = 0;
+/** a visitor says something about what just happened */
+life.quote = (list, near) => { if (!talk.on || nowS() - quoted < 14) return; const p = near(); if (!p) return; quoted = nowS(); talk.say(() => p.live === false ? null : [p.x ?? p[0], (p.y ?? p[1]) + .07, p.z ?? p[2]], list[Math.floor(Math.random() * list.length)]); };
+const chatter = new Chatter({ talk, due: () => plants.due(), garden: () => inGarden(), pace: () => life.pace, open: id => plantCard(id), env: q => { const o = outside_()?.now, c = on && wx ? wx.current : null; return { air: plants.airOf(q.p.room), deg, out: o ? { t: o.t, rain: (c?.rain || c?.precipitation || 0) > 0 && !(c?.snowfall > 0), snow: c?.snowfall > 0 } : null, hour: new Date().getHours(), light: plants.lightly(plants.logOf(q.id)) }; } });
 const inGarden = () => glass?.name === 'garden' ? glass.group?.userData.garden : null;
 function plantCard(id) { const c = plants.card(id); if (!c) return; if (innerWidth <= 900) { $('lv-plants').hidden = true; drawBar(); } info(c.name, c.lines); $('lv-card-body').append(c.row); }
-plants.setup({ outside: outside_, deg, isF: () => unit === 'F', say, garden: inGarden, card: plantCard, fly: id => { const s = inGarden()?.spots.get(String(id)); if (s) { flyTo({ x: s.x, y: s.y + s.h * 1.2, z: s.z }); rig.goal.radius = Math.max(2.4, s.r * 9) / (rig.fit || 1); rig.goal.phi = 1.22; } } });
+plants.setup({ outside: outside_, deg, isF: () => unit === 'F', say, garden: inGarden, watered: (ids, light) => chatter.watered(ids.map(String), light), card: plantCard, fly: id => { const s = inGarden()?.spots.get(String(id)); if (s) { flyTo({ x: s.x, y: s.y + s.h * 1.2, z: s.z }); rig.goal.radius = Math.max(2.4, s.r * 9) / (rig.fit || 1); rig.goal.phi = 1.22; } } });
 $('lv-plants-open').onclick = () => { const h = $('lv-plants').hidden = !$('lv-plants').hidden; if (!h) { $('lv-scenes').hidden = $('lv-panel').hidden = $('lv-around').hidden = true; if (innerWidth <= 900) { closeRadar(); card(null, null); } } drawBar(); drawScenes(); plants.draw(); };
 $('lv-bar').addEventListener('click', e => { if (e.target.closest('button')?.id !== 'lv-plants-open' && !$('lv-plants').hidden) { $('lv-plants').hidden = true; drawBar(); } }, true); $('lv-plants-close').onclick = () => { $('lv-plants').hidden = true; drawBar(); };
 let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden() && (!plants.mine() || ++gardenTick % 10 === 0)) { const was = plants.mine(); await plants.loadPlants(true); if (plants.mine() && !was && inGarden() && !building) showScene('garden'); else plants.draw(); } }, 3e4);
@@ -533,7 +541,7 @@ async function showScene(name, how = size) {
   if (name in REAL) return realView(name); if (name !== 'area' && visit?.of) { visit = null; at = null; if (on) refresh(true); }
   if (name === 'area' && visit) { styleFor(visit); if (visit.of) { const c = STYLES[visit.of]?.at?.[how], p = PLACES[visit.of]; Object.assign(visit, { lat: c?.[0] ?? p.lat, lon: c?.[1] ?? p.lon, name: c?.[2] || p.name }); } }
   if (name === 'jay' && seasonBefore === null && !live()) { seasonBefore = world.seasonTarget ?? world.season; world.seasonTarget = 3; } else if (name !== 'jay' && seasonBefore !== null) { if (!live()) world.seasonTarget = seasonBefore; seasonBefore = null; }
-  finger.drop();
+  finger.drop(); talk.clear(); life.hush();
   const id = ++sceneRun; building = true; scene = name; if (on && away() !== (place?.local ? place : null)) { at = null; refresh(true); } size = how; sceneNote = ''; stage = name === 'area' ? (visit ? `Going to ${visit.name}…` : 'Finding your area…') : 'Changing the scene…'; closeUp(name); drawScenes();
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }

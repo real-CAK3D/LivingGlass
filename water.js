@@ -1,5 +1,7 @@
 // When does each houseplant need water? An estimate from pot size, plant, and the temperature and dampness of its room. No page code in here, so it can be tested with node.
 // How it works: a pot holds so much water a plant can use. Every day some leaves through the soil and the leaves, faster in warm, dry air. When the share that this plant likes to use up is gone, it is time to feel the soil.
+/** how much of what a plant has used a light watering gives back */
+export const LIGHT = .55;
 const DAY = 864e5, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** use = share of the water it likes to use before the next watering, leaf = leaf area for every pot area, drink = litres a square metre of leaf a day at 1 kPa, least/most = days that are ever sensible */
 export const KINDS = {
@@ -37,18 +39,19 @@ export const supply = p => pot(p).litres * .3 * KINDS[kindOf(p)].use * (/reservo
 export function daily(p, air, at = Date.now()) { const k = KINDS[kindOf(p)], q = pot(p), dry = 1 - k.use * .35; return thirst(air.t, air.h) * season(at) * (q.area * .6 * dry * (/\bclay\b/i.test(p.pot || '') ? 1.6 : 1) + (q.area * k.leaf + (p.vineFt ? Math.max(...[].concat(p.vineFt)) : 0) * .003) * k.drink); }
 /** days from full to "feel the soil" if the air stayed like this */
 export function span(p, air, at = Date.now()) { if (inWater(p)) return clamp(9 - (air.t - 21) * .4, 5, 12); const k = KINDS[kindOf(p)]; return clamp(supply(p) / daily(p, air, at), k.least, k.most); }
-/** Where a plant stands now. log = [{at, what: 'water' | 'wet' | 'dry'}], airAt(time) = the air of its room then. 'wet' and 'dry' are what a finger in the soil said, and they correct the pace for good. */
+/** Where a plant stands now. log = [{at, what: 'water' | 'light' | 'wet' | 'dry'}], airAt(time) = the air of its room then. 'wet' and 'dry' are what a finger in the soil said, and they correct the pace for good. */
 export function status(p, log, airAt, now = Date.now()) {
   let pace = 1, last = null, used = 0, wait = 0, from = 0; const add = (a, z) => { for (let t = a; t < z; t += DAY / 4) { const f = Math.min(DAY / 4, z - t); used += f / DAY / span(p, airAt(t + f / 2), t) * pace; } };
   for (const e of [...log].filter(e => e.at <= now + 6e4).sort((a, b) => a.at - b.at)) {
     if (last !== null) add(from, e.at); from = e.at;
     if (e.what === 'water') { last = e.at; used = 0; wait = 0; }
+    else if (e.what === 'light') { if (inWater(p)) { if (last === null) continue; } else { used = Math.max(0, (last === null ? 1 : used) - LIGHT); last = e.at; } }   // a light watering: only part of the way back to full. With no earlier note, the plant is taken to have been ready for water
     else if (last === null) { if (e.what === 'wet') { last = e.at; used = .7; } else { last = e.at; used = 1; } }   // never watered here yet: start from what the soil said
     else if (e.what === 'wet') { if (used > .5) pace = clamp(pace * .87, .4, 2.5); used = Math.min(used, .85); }
     else if (e.what === 'dry') { if (used < .9) pace = clamp(pace * 1.15, .4, 2.5); used = Math.max(used, 1); }
   }
   if (last === null) return { known: false, pace, used: null, left: null, every: span(p, airAt(now), now) };
-  add(from, now); const every = span(p, airAt(now), now) / pace; return { known: true, pace, last: [...log].filter(e => e.what === 'water').reduce((m, e) => Math.max(m, e.at), 0) || null, used, left: (1 - used) * every, every };
+  add(from, now); const every = span(p, airAt(now), now) / pace; return { known: true, pace, last: [...log].filter(e => e.what === 'water' || e.what === 'light').reduce((m, e) => Math.max(m, e.at), 0) || null, used, left: (1 - used) * every, every };
 }
 /** a pot that may have no hole: what is poured in stays in */
 export const noHole = p => /no drainage|unknown/i.test(p.pot || '');
