@@ -1,6 +1,7 @@
 // Your own area, built from open map data and aerial photos. Returns a description for diorama.js.
 import { homeFor, tame } from './homes.js';
 import { ownHomes, raise } from './dwelling.js';
+import { raiseShop, Shop } from './shop.js';
 import { W, D, Solid, clamp, lerp, random, hex, pick, clip, area, rect } from './diorama.js';
 import { N, Z, get, readTile, pmtile, overture, aerial, relief, readPhoto, plantCrowns } from './mapdata.js';
 import { Index, findPlaces, findStreets, hangSigns, showSigns, hangLights, holidays } from './names.js';
@@ -122,12 +123,14 @@ export async function myArea(place, size, quality, tell = () => {}) {
     if (got.length < 8) return null; got.sort((x, y) => seen.lum[x] - seen.lum[y]); const q = got.slice(got.length >> 1, Math.ceil(got.length * .8)), col = [0, 1, 2].map(n => q.reduce((t, i) => t + photo.rgb[i * 4 + n], 0) / q.length / 255); return col.map(v => clamp(v ** 2.2 * .85, .012, .72));
   };
   // houses built by hand from photos take the place of the map's outline
-  const planted = [], where = (lat, lon) => { const q = Math.sin(lat * Math.PI / 180); return [((lon + 180) / 360 * N - cx) * k, ((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * N - cy) * k]; };
+  const planted = [], own = [], garages = [], where = (lat, lon) => { const q = Math.sin(lat * Math.PI / 180); return [((lon + 180) / 360 * N - cx) * k, ((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * N - cy) * k]; };
   if (close) for (const h of await ownHomes()) {
     const [x, z] = where(...h.at); if (!within(x, z, 20 * m)) continue; const c = Math.cos(h.turn), q = Math.sin(h.turn), gone = h.replaces.map(([u, v]) => [x + (u * c - v * q) * m, z + (u * q + v * c) * m]);
     for (let i = builds.length; i--;) if (gone.some(p => inside(p, builds[i].ring))) builds.splice(i, 1);
-    const base = ground(...gone[0]), made = raise(solids, h, x, z, base, m, up); planted.push(...made.shrubs); eaves.push(...made.eaves);
+    if (h.bays) { const base = Math.max(...[[0, 0], [h.long, 0], [0, h.deep], [h.long, h.deep]].map(([u, v]) => ground(x + (u * c - v * q) * m, z + (u * q + v * c) * m))), made = raiseShop(solids, h, x, z, base, m, up); garages.push({ h, x, z, base, m, up, at: made.at, floor: made.floor }); for (const o of made.rings) blocks.push({ ring: o.ring, h: o.top * up, top: base + o.top * up, eave: base + o.top * up, name: '', kind: '', tall: o.top, m2: Math.abs(area(o.ring)) / m / m, whole: true }); continue; }
+    const base = ground(...gone[0]), made = raise(solids, h, x, z, base, m, up), first = blocks.length; planted.push(...made.shrubs); eaves.push(...made.eaves);
     for (const o of made.rings) blocks.push({ ring: o.ring, h: o.top * up, top: base + o.top * up, eave: base + o.eave * up, name: '', kind: '', shed: !!o.shed, house: !!o.house, tall: o.top, m2: Math.abs(area(o.ring)) / m / m, whole: true });
+    own.push({ lat: h.at[0], lon: h.at[1], base, up, turn: h.turn, at: (u, v) => [x + (u * c - v * q) * m, z + (u * q + v * c) * m], door: h.parts.find(p => p.is === 'door' && p.side === 'front'), blocks: blocks.slice(first) });
   }
   builds.sort((a, b) => Math.abs(area(b.ring)) - Math.abs(area(a.ring)));
   let shrunk = 0, drawn3d = 0;
@@ -190,9 +193,11 @@ export async function myArea(place, size, quality, tell = () => {}) {
     for (const l of lots) { const o = rect(l), c = Math.cos(o.turn), q = Math.sin(o.turn); for (let b = -o.d / 2 + 3 * m, n = 0; b < o.d / 2 - 2 * m; b += (n++ % 2 ? 5.2 : 11.5) * m) for (let a = -o.w / 2 + 2 * m; a < o.w / 2; a += 2.75 * m) { if (rnd() > .55 || parked.length > most * 1.5) continue; const x = o.x + a * c - b * q, z = o.z + a * q + b * c; if (inside([x, z], l) && fits(x, z, o.turn + Math.PI / 2)) parked.push([x, z, o.turn + (rnd() < .5 ? 1 : -1) * Math.PI / 2]); } }
   }
 
+  if (garages.length) for (let i = parked.length; i--;) if (garages.some(w => Shop.clears(w, parked[i][0], parked[i][1]))) parked.splice(i, 1);
+
   // ---------- names: businesses, landmarks, streets ----------
   const index = new Index(blocks), points = (set, name) => fn => { for (const t of set || []) reader(t)(name, (f, r) => { if (f.type === 1 && r[0]?.[0]) fn(f, r[0][0]); }); };
-  const places = findPlaces({ shops: points(shops, 'place'), osm: points(tiles, 'poi'), blocks, index, ground, m }), called = [];
+  const stale = new Set(garages.flatMap(g => g.h.hides || [])), places = findPlaces({ shops: points(shops, 'place'), osm: points(tiles, 'poi'), blocks, index, ground, m }).filter(p => !stale.has(p.name) && !/^area codes?\b/i.test(p.name)), called = [];
   for (const t of tiles) reader(t)('transportation_name', (f, r) => { if (f.type === 2) r.filter(near).forEach(pts => called.push({ name: f.props['name:en'] || f.props.name || (f.props.ref && f.props.class === 'motorway' ? f.props.ref : ''), c: f.props.class, pts })); });
   const named = findStreets(called, ground, m), signs = close && places.length ? hangSigns({ places, nearest: (x, z) => nearest(x, z, drivable), solids, ground, m, big: size === 'block' }) : null;
   let mail; const addresses = () => mail ||= theme('addresses').then(set => { const out = []; points(set, 'address')((f, [x, z]) => { const q = f.props; if (within(x, z) && q.number && q.street) out.push([x, z, `${q.number} ${q.street.toLowerCase().replace(/(^|[\s-])\p{L}/gu, c => c.toUpperCase()).replace(/\b(Ne|Nw|Se|Sw)\b/g, c => c.toUpperCase())}`]); }); return out; }).catch(e => { mail = null; throw e; });
@@ -226,8 +231,8 @@ export async function myArea(place, size, quality, tell = () => {}) {
     const v = [], y = (x, z) => d.height(x, z) + 9.45 * up * .95; for (const w of wires) for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * m, nz = (b[0] - a[0]) / l * m, ya = y(...a), yb = y(...b), n = 10, sag = Math.min(l * .025, 1.3 * m); for (const e of [-1, 0, 1]) for (let q = 0; q < n; q++) { const P = f => [lerp(a[0], b[0], f) + nx * e, lerp(ya, yb, f) - sag * 4 * f * (1 - f), lerp(a[1], b[1], f) + nz * e], u = P(q / n), z = P((q + 1) / n); if (within(u[0], u[2], .02) && within(z[0], z[2], .02)) v.push(...u, ...z); } }
     if (!v.length) return; const g = new d.T.BufferGeometry(); g.setAttribute('position', new d.T.Float32BufferAttribute(v, 3)); const o = new d.T.LineSegments(g, new d.T.LineBasicMaterial({ color: 0x15171a, transparent: true, opacity: size === 'block' ? .6 : .25, depthWrite: false })); o.frustumCulled = false; group.add(o);
   };
-  const y = ground(0, 0) + blocks.reduce((a, b) => inside([0, 0], b.ring) ? Math.max(a, b.h) : a, 0) + { block: .42, area: .4, town: .4 }[size], pin = new Solid(), red = hex(0xff5a45); pin.tube(0, -.16, 0, .001, .05, .16, red, 10, -3); pin.tube(0, 0, 0, .05, .001, .05, red, 10, -3); props.push({ solid: pin, at: [[0, y, 0, size === 'block' ? .9 : 1.2]] });
+  if (place.name !== 'Your location') { const y = ground(0, 0) + blocks.reduce((a, b) => inside([0, 0], b.ring) ? Math.max(a, b.h) : a, 0) + { block: .42, area: .4, town: .4 }[size], pin = new Solid(), red = hex(0xff5a45); pin.tube(0, -.16, 0, .001, .05, .16, red, 10, -3); pin.tube(0, 0, 0, .05, .001, .05, red, 10, -3); props.push({ solid: pin, at: [[0, y, 0, size === 'block' ? .9 : 1.2]] }); }
 
   const count = v => v.toLocaleString(), note = [`${count(mapped)} mapped buildings`, drawn3d && `${count(drawn3d)} drawn in their real shape`, shrunk && `${count(shrunk)} shortened to fit under the glass`, seen && `${count(real)} trees placed where the ${photo.year} aerial photo shows them`, seen && 'roof colors and driveways from the same photo', !seen && (us ? 'aerial photo unavailable, so trees are made up' : 'no aerial photos outside the lower 48 states, so trees are made up'), poles.length && `${count(poles.length)} mapped power poles`, made && `${count(made)} houses filled in along streets, because the map has few or none here`, !hillsAt && 'hills unavailable, shown flat', places.length && `${count(places.length)} businesses and landmarks`].filter(Boolean).join('; ') + '. Tree types, wall colors, windows, people, vehicles and holiday lights are made up.';
-  return { name: 'area', homes: dwell, size, places, streets: named, index, addresses, yards, toGlass, across, top: (x, z) => index.at(x, z)?.top ?? ground(x, z), signs: signs?.list || [], unit: U, tall: T, plow: true, blade: { block: .28, area: .22, town: .14 }[size], flowers: size === 'block' ? .25 : 0, reeds: false, shoreW: size === 'block' ? .4 : .15, ground, paint, solids, blocks, trees, roads, note, props, extras, parked, lampsAt: lamps.length > 5 ? lamps.map(edgeOf) : null };
+  return { name: 'area', homes: dwell, own, shops: garages, size, places, streets: named, index, addresses, yards, toGlass, across, top: (x, z) => index.at(x, z)?.top ?? ground(x, z), signs: signs?.list || [], unit: U, tall: T, plow: true, blade: { block: .28, area: .22, town: .14 }[size], flowers: size === 'block' ? .25 : 0, reeds: false, shoreW: size === 'block' ? .4 : .15, ground, paint, solids, blocks, trees, roads, note, props, extras, parked, lampsAt: lamps.length > 5 ? lamps.map(edgeOf) : null };
 }

@@ -6,17 +6,19 @@ import { Floor } from './desert.js';
 import { Den, leafLitter } from './dens.js';
 import { dragonParts } from './dragon.js';
 import { loadModels } from './wild.js';
+import { anchor, arrange, now } from './layout.js';
 
-const SEA = .1, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], R = Math.random, HOTSPOT = [-3.7, 6.75, -.6];
-const pool = (x, z) => Math.hypot((x - 2.5) / 2.75, (z - 1.75) / 1.6) + wave(x * 1.2, z * 1.2) * .07;
-const ground = (x, z) => lerp(-.62, .46 + wave(x, z) * .1 + smooth(.8, -3.6, z) * .4 + smooth(-2, -5.5, x) * .3, smooth(.35, 1.12, pool(x, z)));
+const SEA = .1, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], R = Math.random, HOTSPOT = [-3.7, 6.75, -.6]; anchor([HOTSPOT]);
+const pool = (x, z) => Math.hypot((x * now.front - 2.5) / 2.75, (z - 1.75) / 1.6) + wave(x * 1.2, z * 1.2) * .07;
+const ground = (x, z) => lerp(-.62, .46 + wave(x, z) * .1 + smooth(.8, -3.6, z) * .4 + smooth(-2, -5.5, x * now.back) * .3, smooth(.35, 1.12, pool(x, z)));
 const BOUGHS = [                                                       // points along each branch, then its thickness at both ends
   [[[-5.3, .3, -1.5], [-3.4, 1.75, -.9], [-.8, 2.75, -.7], [2, 3.05, -1.2], [5.3, 4.3, -1.9]], .36, .22], [[[-2.4, .3, -3], [-2.9, 2.6, -2.7], [-1.7, 4.6, -2.4], [.9, 5.6, -2.6]], .36, .14],
   [[[4.6, .3, -2.7], [4.2, 2.2, -2.4], [2.9, 4.4, -2.6], [1.9, 6, -2.8]], .32, .12], [[[-5, .55, 1.5], [-3.3, 1.2, 1.35], [-1.5, 1.25, 1.9], [-.2, .35, 2.5]], .27, .17], [[[.9, 2.98, -1], [1.7, 2.3, -.1], [3.1, 2.1, .5], [4.6, 2.55, .7]], .17, .1],
 ];
+anchor(...BOUGHS.map((b, i) => b[0]));   // each keeps to the side its first point is on
 export function frogTank() {
   const r = random(23), rocks = [], lilies = []; for (let i = 0; i < 700 && rocks.length < 70; i++) { const x = r() * 11.4 - 5.7, z = r() * 7.4 - 3.7, u = pool(x, z); if (u > .6 && u < 1.12) rocks.push([x, z, .05 + r() ** 2 * .22, .4]); }
-  for (let i = 0; i < 400 && lilies.length < 9; i++) { const x = 2.5 + (r() - .5) * 4.4, z = 1.75 + (r() - .5) * 2.6, s = .2 + r() * .2; if (pool(x, z) < .62 && z < 3.6 && !lilies.some(p => Math.hypot(p.x - x, p.z - z) < p.r + s)) lilies.push({ x, z, r: s, flower: r() < .3 }); }
+  for (let i = 0; i < 400 && lilies.length < 9; i++) { const x = 2.5 * now.front + (r() - .5) * 4.4, z = 1.75 + (r() - .5) * 2.6, s = .2 + r() * .2; if (pool(x, z) < .62 && z < 3.6 && !lilies.some(p => Math.hypot(p.x - x, p.z - z) < p.r + s)) lilies.push({ x, z, r: s, flower: r() < .3 }); }
   return { ...terrarium(), name: 'frogs', turbid: .3, ground, rocks, lilies, grass: (x, z) => smooth(.05, .5, wave(x * 1.3 + 5, z * 1.3)) * smooth(.95, 1.2, pool(x, z)) };
 }
 
@@ -29,24 +31,26 @@ const KINDS = {
   gold: { name: 'Golden poison frog', size: .84, jump: 1.5, mouth: [.46, .72], likes: { floor: 3, rock: 1.6 }, busy: true, wet: .5, tone: 1.1, fact: 'In the wild it is one of the most poisonous animals there is. The poison comes from its food, so frogs raised in tanks have none.' },
 };
 export class FrogTank extends Den {
-  get start() { return { heat: 27, humid: 80, who: 'all' }; }
+  get start() { return { heat: 27, humid: 80, who: 'redeye' }; }
+  get usual() { return { redeye: 4, gold: 5 }[this.set.who] || 3; }
+  get limit() { return this.set.who === 'common' ? 5 : 8; }
   get lampAt() { return HOTSPOT; }
-  get residents() { return { all: { name: 'Everyone', who: ['redeye', 'schlegel', 'common', 'gold', 'japan', 'gold'] }, tree: { name: 'Tree frogs', who: ['redeye', 'schlegel', 'japan', 'redeye'] }, poison: { name: 'Poison frogs', who: ['gold', 'gold', 'gold'] }, pond: { name: 'Common frog', who: ['common'] } }; }
-  resident(who) { return new Troop(this, this.residents[who].who); }
+  get residents() { return KINDS; }
+  resident(who) { return new Troop(this, Array(this.many).fill(who)); }
   get things() { return this.pet.frogs; }
-  get care() { return { noHopper: true, night: true, heat: [20, 36], humid: [40, 95], bask: [[23, 29], [18, 23]], air: [[20, 27], [17, 24]], hum: [65, 95], note: (s, day) => s.heat > 31 ? 'That is too hot. Frogs get ill above about 30 °C.' : s.humid < 60 ? 'That is dry. A frog breathes and drinks through its skin, so it must stay damp.' : s.who === 'all' ? 'Only in here: real keepers never mix these kinds in one tank.' : s.who === 'poison' ? 'Harmless when raised in a tank. Awake by day.' : s.who === 'tree' && day ? 'Night animals. Switch the lamp off to see them get going.' : 'Never handle a frog with dry or soapy hands.' }; }
+  get care() { return { noHopper: true, night: true, heat: [20, 36], humid: [40, 95], bask: [[23, 29], [18, 23]], air: [[20, 27], [17, 24]], hum: [65, 95], note: (s, day) => s.heat > 31 ? 'That is too hot. Frogs get ill above about 30 °C.' : s.humid < 60 ? 'That is dry. A frog breathes and drinks through its skin, so it must stay damp.' : s.who === 'gold' ? 'Harmless when raised in a tank. Awake by day.' : KINDS[s.who]?.night && day ? 'Night animals. Switch the lamp off to see them get going.' : 'Never handle a frog with dry or soapy hands.' }; }
   get layout() { return [['slab3', -1.35, .55, [1.9, 1.1, 1.6], .4, .12, 0], ['slab', 4.75, .1, [1.8, 1.5, 1.7], 1.9, .14, 0], ['slab2', 2.1, 1.5, [1.5, 1.7, 1.2], .8, -.42, 0], ['stone6', .7, -2.9, [2, 1.9, 1.6], .3, .2, .95], ['stone7', 5.2, -3.2, [1.7, 2, 1.5], 1.1, .2, .9], ['stone1', -5.2, -3.1, [1.8, 2, 1.8], .8, .15, .9], ['stone3', -.1, 3.45, [.7, .7, .7], .2, .1, .35], ['stone0', 5.4, 3.3, [.9, .8, .9], .4, .15, .45]]; }
   get decor() { return [['monstera1', -4.4, -3, 3, .3], ['monstera2', 3.6, -3.15, 2.7, 2], ['banana', -1.1, -3.3, 3.2, 1], ['fern1', 1.9, -3, 2.1, 0], ['fern2', -5.2, -.3, 1.6, 1], ['fern1', -5, 3.1, 1.6, 2], ['fern2', -2.7, 3.4, 1.1, .5], ['fern2', 5.35, -1.2, 1.5, 4], ['fern1', -3.1, -1.9, 1.5, 3], ['monstera1', 5.2, -2.4, 1.7, 4], ['fern2', .1, -1.6, 1.1, 2], ['stick03', -3.2, 2.7, 1.7, .5], ['stick07', .5, .1, 1.6, 2.6], ['pothos', -5.1, -3.3, 1.6, 0, 0, 0, 0, 2.1], ['pothos', 5.2, -3.4, 1.5, 2, 0, 0, 0, 2.3]]; }
   build() {
     const { T, group, k } = this, [bc, bb] = barkSheets(), tube = tubeOf(T); this.bark = new T.MeshStandardMaterial({ map: k.tex(bc), bumpMap: k.tex(bb, false), bumpScale: 2.2, roughness: .88 }); this.green = new T.MeshPhysicalMaterial(); this.dummy = new T.Object3D(); this.land = new Floor((x, z) => this.glass.height(x, z));
     this.boughs = BOUGHS.map(([p, a, b]) => ({ line: sampled(p), a, b })); this.boughs.forEach(({ line, a, b }, i) => { const o = new T.Mesh(tube(line, a, b, 22, i * 2.1), this.bark); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; group.add(o); });
     this.beads = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshPhysicalMaterial({ color: 0x9fb8b4, roughness: .03, transparent: true, opacity: .32, clearcoat: 1 }), 420); this.beads.frustumCulled = false; this.beads.count = 0; this.tips = []; group.add(this.beads);
-    const [x, z] = [-2.3, 1.05 + 1.9], y = this.land.at(x, z), dish = new T.Mesh(k.dish, new T.MeshPhysicalMaterial({ color: 0x6f6a55, roughness: .5, clearcoat: .4, side: T.DoubleSide })); dish.scale.set(.95, .75, .95); dish.position.set(x, y - .03, z); dish.castShadow = dish.receiveShadow = true; group.add(dish); this.cup = [x, y, z]; this.land.blocks.push([x, z, .5]);
+    const [x, z] = [-2.3 * now.front, 1.05 + 1.9], y = this.land.at(x, z), dish = new T.Mesh(k.dish, new T.MeshPhysicalMaterial({ color: 0x6f6a55, roughness: .5, clearcoat: .4, side: T.DoubleSide })); dish.scale.set(.95, .75, .95); dish.position.set(x, y - .03, z); dish.castShadow = dish.receiveShadow = true; group.add(dish); this.cup = [x, y, z]; this.land.blocks.push([x, z, .5]);
     this.ready = dragonParts(T).then(p => { this.parts = p; this.furnish(p); this.seats(); return p; }).catch(e => { console.warn('Using bare ground:', e); this.land.settle(); this.seats(); });
   }
   dress(p) {
     super.dress(p); const { T } = this, bark = p.tex('bark').clone(), rough = p.tex('barkn').clone(); for (const t of [bark, rough]) { t.repeat.set(1, 1); t.needsUpdate = true; } Object.assign(this.bark, { map: bark, bumpMap: null, normalMap: rough }); this.bark.normalScale.set(1.5, 1.5); this.bark.color.set(0xb9b19a); this.bark.needsUpdate = true; if (!p.wild) return;
-    const r = random(6), d = new T.Object3D(), v = new T.Vector3(); for (const [n, x, z, s, t, sink = .04, , , up = 0] of this.decor) { if (/stick/.test(n)) continue; d.position.set(x, this.floor(x, z) - sink * s + up, z); d.rotation.set(0, t, 0); d.scale.setScalar(s); d.updateMatrix(); const [g] = p.wild.shapes(n).at(-1), P = g.attributes.position; for (let i = 0; i < 30; i++) { v.fromBufferAttribute(P, Math.floor(r() * P.count)).applyMatrix4(d.matrix); if (v.y > this.floor(v.x, v.z) + .25 && Math.abs(v.x) < 5.8 && Math.abs(v.z) < 3.8) this.tips.push([v.x, v.y - .01, v.z]); } } this.tips.length = Math.min(this.tips.length, 420);
+    const r = random(6), d = new T.Object3D(), v = new T.Vector3(); for (const [n, x, z, s, t, sink = .04, , , up = 0] of arrange(this.decor)) { if (/stick/.test(n)) continue; d.position.set(x, this.floor(x, z) - sink * s + up, z); d.rotation.set(0, t, 0); d.scale.setScalar(s); d.updateMatrix(); const [g] = p.wild.shapes(n).at(-1), P = g.attributes.position; for (let i = 0; i < 30; i++) { v.fromBufferAttribute(P, Math.floor(r() * P.count)).applyMatrix4(d.matrix); if (v.y > this.floor(v.x, v.z) + .25 && Math.abs(v.x) < 5.8 && Math.abs(v.z) < 3.8) this.tips.push([v.x, v.y - .01, v.z]); } } this.tips.length = Math.min(this.tips.length, 420);
   }
   extra() { leafLitter(this); }
   /** every place a frog can sit: up is the way its back points, bend the roundness of a branch under its feet, axis the way the branch runs */
@@ -67,7 +71,7 @@ export class FrogTank extends Den {
 
 /** all the frogs that live here now; the Care panel sees them as one pet */
 class Troop {
-  constructor(home, kinds) { Object.assign(this, { home, pet: true, live: true, person: false, name: 'Frogs' }); this.frogs = kinds.map((k, i) => new Frog(home, k, i, this)); }
+  constructor(home, kinds) { Object.assign(this, { home, pet: true, live: true, person: false, name: KINDS[kinds[0]].name }); this.frogs = kinds.map((k, i) => new Frog(home, k, i, this)); }
   get pos() { return this.frogs[0].pos; } get warm() { return this.frogs[0].warm; } get x() { return this.pos.x; } get z() { return this.pos.z; }
   leave() { for (const f of this.frogs) f.leave(); }
   startle() { for (const f of this.frogs) f.startle(); }
@@ -76,7 +80,7 @@ class Troop {
 }
 class Frog {
   constructor(home, kind, n, troop) {
-    const { T, group } = home, k = KINDS[kind]; Object.assign(this, { home, T, kind, k, n, troop, t: R() * 9, wait: 1 + R() * 6, mood: 'rest', pet: true, live: true, person: false, name: k.name, fact: k.fact, big: k.size, warm: 24, pos: new T.Vector3(0, 1.4, 0), fade: 1, clip: 'sit', clock: R() * 5, eat: 0, size: k.size * (n > 3 ? .9 : 1), redo: 0 });
+    const { T, group } = home, k = KINDS[kind]; Object.assign(this, { home, T, kind, k, n, troop, t: R() * 9, wait: 1 + R() * 6, mood: 'rest', pet: true, live: true, person: false, name: k.name, fact: k.fact, big: k.size, warm: 24, pos: new T.Vector3(0, 1.4, 0), fade: 1, clip: 'sit', clock: R() * 5, eat: 0, size: k.size * [1, .92, 1.05, .87, .97, .9, 1.02, .84][n % 8], redo: 0 });
     this.box = new T.Group(); this.box.scale.setScalar(this.size); group.add(this.box); this.q = new T.Quaternion(); this.qa = new T.Quaternion(); this.qi = new T.Quaternion(); this.qb = new T.Quaternion(); this.qm = new T.Quaternion(); this.m = new T.Matrix4(); this.v = [0, 1, 2].map(() => new T.Vector3());
     const pink = new T.MeshPhysicalMaterial({ color: 0xcf7f86, roughness: .22, clearcoat: .9 }), rod = new T.CylinderGeometry(.04, .062, 1, 12, 14); rod.translate(0, .5, 0); { const P = rod.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), w = 1 - .45 * Math.sin(y * Math.PI); P.setX(i, P.getX(i) * w * .42 + Math.sin(y * Math.PI) * .09); P.setZ(i, P.getZ(i) * w); } rod.computeVertexNormals(); } this.rod = new T.Mesh(rod, pink); this.pad = new T.Mesh(new T.SphereGeometry(.062, 16, 12), pink); for (const o of [this.rod, this.pad]) { o.visible = false; o.castShadow = true; o.frustumCulled = false; group.add(o); }
     loadModels(T, 'frogs').then(m => { if (!m) { this.failed = true; return; } if (this.gone) return; const skin = q => { const c = q.clone(); c.side = T.FrontSide; c.roughness = lerp(.6, .34, k.wet); c.clearcoat = k.wet; c.clearcoatRoughness = .28; c.color.setScalar(k.tone); return c; }; this.body = m.moving('f_' + kind, skin); this.cur = this.body.parts.map(([g]) => new Float32Array(g.attributes.position.array.length)); this.body.play('sit', 0); this.rest = this.body.parts.map(([g]) => g.attributes.position.array.slice()); this.o = this.body.copy(); this.o.visible = false; this.box.add(this.o); });

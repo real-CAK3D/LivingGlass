@@ -1,4 +1,4 @@
-# Weatherglass Live
+# LivingGlass
 
 The Weatherglass scene plus a Live button that follows the real weather, time of day and season, and a radar.
 
@@ -37,6 +37,10 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - Room temperatures: a Pi warms its own sensor, so `server.py` takes off `heat` times the gap between processor and sensor (an hour's average). The Correct button sets `heat` from a real thermometer; without a processor reading the fixed `warm` is used.
 - The two `.glb` files are only needed to bake again; the page does not load them. The credits in the Care panel must stay
 - `dwelling.js`: builds a house by hand from a description of its parts. The descriptions are private, because they say where someone lives: `server.py` reads them from `../weatherglass-private/house/homes.json`, and the web version has none.
+- `jay.js`: Jay Peak in Vermont: the real mountain, all 89 named downhill trails, lifts and buildings. `python bake_jay.py osm.json models/jay.json` makes its file from Terrain Tiles heights and OpenStreetMap (ODbL). Skiers, chairs, towers and trees are larger than life. An unnamed backcountry area is left out. The trail map in Settings colors the runs
+- `me.js`: the small person who follows the visitor's own location in My area: walks, goes indoors and out, drives when the phone moves fast, and does something fitting where they stop. `track.js`: reads the location and keeps home, work and looks on the device only. `jobs.js`: the activities and their tools. `rig.js`: bends the bodies. `node bake_me.mjs` makes `models/me.*` from the crowd, Labrador and car models listed below
+- `shop.js`: a tire shop with working bays and a drive-through truck bay. Where one stands is private, like the houses: `server.py` reads it, and `me.json` beside it, from `../weatherglass-private`
+- `menu.js`: the menu button and Settings (this scene, whole app). `layout.js`: three arrangements for each tank. `pack.js`: several animals of one kind that stay solid to each other
 - `places.js`: the City, Lighthouse bay, Red canyon and Farm scenes, and shared painting tools
 - My area data: Overture Maps (building shapes and heights, businesses, addresses, power poles, wires, lamps, signals, crosswalks, pools), OpenFreeMap / OpenStreetMap (roads, water), USDA NAIP infrared aerial photos through Microsoft Planetary Computer (tree positions, roof colors, driveways; lower 48 states only), USGS and Terrain Tiles on AWS (hills). Tree types, wall colors, porches and cars are made up; the Scene menu says so.
 - Only whole map squares about 2 km wide are requested. They are kept on the device for 30 days so an area opens faster.

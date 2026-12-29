@@ -179,7 +179,12 @@ def homes(q):
     return private(os.path.join('..', 'house', 'homes.json'), [])
 
 
-LOOKUPS = {'/api/homes': homes, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
+def me(q):
+    """The owner's figure on the map: where home and work are, and what they drive. Kept outside the project too."""
+    return private(os.path.join('..', 'me.json'), {})
+
+
+LOOKUPS = {'/api/homes': homes, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):

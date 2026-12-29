@@ -1,6 +1,6 @@
 {
-  "name": "Weatherglass Live",
-  "short_name": "Weatherglass",
+  "name": "LivingGlass",
+  "short_name": "LivingGlass",
   "description": "A miniature world in a glass box that can follow your real weather.",
   "id": "./",
   "start_url": "./",

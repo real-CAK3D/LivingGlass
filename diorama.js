@@ -179,6 +179,7 @@ const FACADE = `
       base = mix(base, mix(vec3(.02,.028,.035), vec3(.3,.28,.25), blind * .5), glass); lit *= 1. - blind * .35; hgt = mix(hgt, 0., fr.x * fr.y);
     }
   } else if (k < -.4 && k > -.6) { vec2 b = vec2(aw.x / .36, aw.y / .3); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); base *= mix(1., (.62 + .62 * wgHash(floor(b))) * (1. - .45 * smoothstep(.16, 0., f.y)) * (1. - .3 * smoothstep(.08, 0., f.x)), tiles) * (.72 + .55 * wgFbm(aw * .5)) * (.9 + .2 * wgNoise(vec2(aw.x * 3., aw.y * .35))); hgt = (1. - f.y) * tiles; }
+  else if (k < -.7 && k > -.8) { vec2 b = vec2(aw.x / .3, aw.y / .1); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float m = smoothstep(0., .07, f.x) * smoothstep(0., .16, f.y); base *= mix(1., mix(1.45, .78 + .42 * wgHash(floor(b)), m), close) * (.86 + .28 * wgFbm(aw * .4)); hgt = m * close; }
   else if (k < -.2 && k > -.3) base *= (.68 + .36 * wgNoise(aw * 4.)) * (.75 + .5 * wgFbm(aw * .16));
   else if (k > -.1) base *= .85 + .3 * wgNoise3(vP * 70.);
   if (k > -1.) { base *= 1. - .36 * wet; float ed = wgNoise(vP.xz * 60.); sn = smoothstep(.2, .7, sn + (ed - .5) * .4 * (1. - sn)); base = mix(base, ${SNOW} * (.94 + .08 * ed), sn); }

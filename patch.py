@@ -28,6 +28,7 @@ for old, new in [
     ('p=.022*e', 'p=.008*e'),  # wiped glass stays clear about two minutes
     # A broken or negative brightness in one dot can turn the whole picture black on some phones, through the glow effect. Clean it first.
     ('this.composer.addPass(this.renderPass),this.bloom=', 'this.composer.addPass(this.renderPass),this.composer.addPass(new Gh({uniforms:{tDiffuse:{value:null}},vertexShader:Cd.vertexShader,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;float k(float v){return v>=0.&&v<400.?v:(v>=400.?400.:0.);}void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(k(c.r),k(c.g),k(c.b),1.);}`})),this.bloom='),
+    ('text:"Weatherglass"', 'text:"LivingGlass"'), ('"Weatherglass & Co."', '"LivingGlass & Co."'),
     ('window.__wg=S;', 'window.__wgKit={set shape(v){SH=v},XE,MR,RC,rC,ZE,jE,QE,lC,eR,aR,Ne,Va,Ki,le,TC};window.__wg=S;'),
 ]:
     assert s.count(old) == 1, old
