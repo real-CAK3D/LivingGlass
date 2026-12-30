@@ -21,6 +21,7 @@ import { station } from './station.js';
 import { alley } from './alley.js';
 import { north } from './north.js';
 import { flat } from './flat.js';
+import { bar } from './bar.js';
 import { arena, loadTeam } from './arena.js';
 import { SIZES, myArea } from './area.js';
 import { STYLES, REAL, viewNames } from './styles.js';
@@ -548,8 +549,8 @@ let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden()
 $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []; if (q) say(q.feed(s[0], s[2])); };
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
-Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, PARKS, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT, { spy: ['I spy', spy], wizstation: ['Wizard station', station], wizalley: ['Crooked alley', alley], northpole: ['North Pole', north], flat: ['The rooftop flat', flat], arena: ['Roman arena', arena] });
-const NEEDS = { ...WANTS, ...PARK_NEEDS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, wizstation: ['crowd'], wizalley: ['crowd'], northpole: ['crowd', 'farm'], flat: ['crowd'], truman: ['city', 'crowd'], ants: ['wild'], lake: ['ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, PARKS, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT, { spy: ['I spy', spy], wizstation: ['Wizard station', station], wizalley: ['Crooked alley', alley], northpole: ['North Pole', north], flat: ['The rooftop flat', flat], arena: ['Roman arena', arena], bar: ['The Blue Lantern', bar] });
+const NEEDS = { ...WANTS, ...PARK_NEEDS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, wizstation: ['crowd'], wizalley: ['crowd'], northpole: ['crowd', 'farm'], flat: ['crowd'], bar: ['crowd'], truman: ['city', 'crowd'], ants: ['wild'], lake: ['ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;
@@ -841,7 +842,7 @@ function standAt(k) {
 let standing = '';
 /** the scene list, sorted. A scene that is in none of these shows up under More */
 const KINDS_OF = [
-  ['Stories and games', ['arena', 'flat', 'northpole', 'wizstation', 'wizalley', 'truman', 'waldo', 'spy']],
+  ['Stories and games', ['arena', 'bar', 'flat', 'northpole', 'wizstation', 'wizalley', 'truman', 'waldo', 'spy']],
   ['Cities', ['times', 'tokyo', 'paris', 'venice', 'park', 'city']],
   ['National parks', ['grandcanyon', 'yellowstone', 'sequoia']],
   ['Coast and sea', ['cape', 'bay', 'island', 'hawaii', 'titanic']],
