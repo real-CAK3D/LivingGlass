@@ -115,6 +115,7 @@ Object.assign(STYLES, {
   farm: { wild: true, space: 1.05, sat: .62, forest: .22, tall: 1.6, at: { block: [40.0125, -76.1390] }, across: { block: 1500, area: 3600, town: 9000 }, names: 5 },
   island: { wild: true, woods: true, sea: -3, space: 1.2, tall: 1.4, across: { block: 3000, area: 6500, town: 13500 }, names: 5, at: { block: [-16.5060, -151.7390], town: [-16.5000, -151.7380] } },
   canyon: { base: '#a8694a', bare: true, wild: true, space: .8, sat: .72, gamma: 1, rock: .95, stone: [138, 82, 58], rim: [.3, .15, .09], tall: 1.2, across: { block: 1500, area: 3500, town: 9000 }, names: 5 },
+  grandcanyon: { base: '#a8694a', bare: true, wild: true, space: .8, sat: .72, gamma: 1, rock: .95, stone: [138, 82, 58], rim: [.3, .15, .09], tall: 1, across: { block: 3000, area: 7000, town: 16000 }, names: 6 },
   valley: { wild: true, woods: true, space: 1.15, rock: 1.15, tall: 1, across: { block: 3000, area: 6000, town: 11000 }, names: 6, at: { block: [37.7480, -119.5950, 'Yosemite Falls'], area: [37.7400, -119.5850, 'Yosemite Valley'], town: [37.7360, -119.5800, 'Yosemite Valley'] } },
 });
 /** what the three views of a place are called */

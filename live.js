@@ -16,6 +16,7 @@ import { truman } from './show.js';
 import { spy, STAGES } from './ispy.js';
 import { HUNT, HUNT_NEEDS } from './hunt.js';
 import { WORLD, WANTS } from './world.js';
+import { PARKS, PARK_NEEDS, loadPark } from './parks.js';
 import { SIZES, myArea } from './area.js';
 import { STYLES, REAL, viewNames } from './styles.js';
 import { Labels, holidays } from './names.js';
@@ -457,7 +458,7 @@ const glass = new Diorama(ctx);
 const rig = ctx.cameraRig, far = { ...rig.limits }, zoom = rig.zoom.bind(rig), step = rig.update.bind(rig), eye = new ctx.THREE.Raycaster(), spot = new ctx.THREE.Vector2(), HOME = new ctx.THREE.Vector3(0, 1.7, 0), P = new ctx.THREE.Vector3();
 let near = false;
 const names = new Labels(ctx, $('lv-names')); names.on = store.get('names', true); let lightsOn = store.get('lights', true);
-function closeUp(name) { near = name !== 'valley'; rig.limits.minRadius = near ? (name === 'jay' ? .16 : 1.1) / (rig.fit || 1) : far.minRadius; if (!near && rig.goal.radius < far.minRadius) rig.preset('hero'); }
+function closeUp(name) { near = name !== 'valley'; rig.limits.minRadius = near ? (name === 'jay' ? .16 : name === 'grandcanyon' ? .3 : 1.1) / (rig.fit || 1) : far.minRadius; if (!near && rig.goal.radius < far.minRadius) rig.preset('hero'); }
 const lens = v => { if (ctx.camera.near !== v) { ctx.camera.near = v; ctx.camera.updateProjectionMatrix(); } };
 function groundUnder() {                                              // where the line of sight meets the ground
   const i = ctx.input, box = i.el.getBoundingClientRect(), x = i.pinch ? i.pinch.cx - box.left : i.pointer.x, y = i.pinch ? i.pinch.cy - box.top : i.pointer.y;
@@ -467,7 +468,7 @@ function groundUnder() {                                              // where t
 }
 rig.zoom = t => {
   window.__wgGlow = .22 + .78 * clamp((rig.radius - .4) / 6, 0, 1);
-  if (near && glass.height) { rig.limits.minRadius = (glass.name === 'jay' ? .16 : 1.1) / (rig.fit || 1); if (following) { /* stay with it */ } else if (terra && !terra.tank && t < 1) rig.goalTarget.lerp(terra.pet.pos, Math.min(1, (1 - t) * 1.6)); else if (t < 1 && rig.goal.radius > rig.limits.minRadius * 1.001) { const p = groundUnder(); if (p) { p.y += .06; rig.goalTarget.lerp(p, Math.min(1, (1 - t) * 1.15)); } } else if (t > 1) rig.goalTarget.lerp(HOME, Math.min(1, (t - 1) * .7)); }
+  if (near && glass.height) { rig.limits.minRadius = (glass.name === 'jay' ? .16 : glass.name === 'grandcanyon' ? .3 : 1.1) / (rig.fit || 1); if (following) { /* stay with it */ } else if (terra && !terra.tank && t < 1) rig.goalTarget.lerp(terra.pet.pos, Math.min(1, (1 - t) * 1.6)); else if (t < 1 && rig.goal.radius > rig.limits.minRadius * 1.001) { const p = groundUnder(); if (p) { p.y += .06; rig.goalTarget.lerp(p, Math.min(1, (1 - t) * 1.15)); } } else if (t > 1) rig.goalTarget.lerp(HOME, Math.min(1, (t - 1) * .7)); }
   zoom(t);
 };
 let following = null, streets = null;
@@ -542,8 +543,8 @@ let gardenTick = 0; setInterval(async () => { if (!document.hidden && inGarden()
 $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []; if (q) say(q.feed(s[0], s[2])); };
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
-Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT, { spy: ['I spy', spy] });
-const NEEDS = { ...WANTS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, truman: ['city', 'crowd'], ants: ['wild'], lake: ['ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, PARKS, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT, { spy: ['I spy', spy] });
+const NEEDS = { ...WANTS, ...PARK_NEEDS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, truman: ['city', 'crowd'], ants: ['wild'], lake: ['ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;
@@ -568,7 +569,7 @@ async function showScene(name, how = size) {
       const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await Promise.all([loadModels(ctx.THREE, 'homes'), loadModels(ctx.THREE, 'cars'), visit?.style === 'venice' && loadGondola(ctx.THREE)]), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), name === 'lake' && loadMoose(ctx.THREE), name === 'venice' && loadGondola(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
+    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), loadPark(name), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), name === 'lake' && loadMoose(ctx.THREE), name === 'venice' && loadGondola(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     { const v = mine(key(), 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
@@ -837,6 +838,7 @@ let standing = '';
 const KINDS_OF = [
   ['Stories and games', ['truman', 'waldo', 'spy']],
   ['Cities', ['times', 'tokyo', 'paris', 'venice', 'park', 'city']],
+  ['National parks', ['grandcanyon', 'yellowstone', 'sequoia']],
   ['Coast and sea', ['cape', 'bay', 'island', 'hawaii', 'titanic']],
   ['Mountains and wild places', ['valley', 'jay', 'everest', 'iceland', 'antarctica', 'canyon', 'lake', 'amazon', 'serengeti', 'farm']],
   ['Wonders of the world', ['giza', 'gobekli', 'stonehenge', 'petra', 'colosseum', 'ellora', 'angkor', 'chichen', 'machu', 'moai', 'christ']],
