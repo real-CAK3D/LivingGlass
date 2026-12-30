@@ -35,6 +35,13 @@ for old, new in [
     ('float az = dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5;', 'float az = wSat(dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5);'),
     ('+i.night*.25,this.composer.render(t)', '+i.night*.25,this.bloom.strength*=window.__wgGlow??1,this.composer.render(t)'),
     ('text:"Weatherglass"', 'text:"LivingGlass"'), ('"Weatherglass & Co."', '"LivingGlass & Co."'),
+    ('p.fillText("WEATHERGLASS",', 'p.fillText("LIVINGGLASS",'),
+    # Phones were drawn with no edge smoothing and at as little as 0.6 dots per pixel, so everything looked like blocks. Now: smooth edges, at least 1.25 dots,
+    # and fewer dots only while that really makes it faster (when the processor is what holds it up, they come back).
+    ('s.tier===0?0:4', 's.tier===0&&!s.mobile?0:4'), ('h=r.quality.tier>0,f=fr(', 'h=r.quality.tier>0||r.quality.mobile,f=fr('),
+    ('this.maxDpr=Math.max(.75,Math.min(window.devicePixelRatio||1,i,s)),', 'this.maxDpr=this.mobile?Math.max(1.25,Math.min(window.devicePixelRatio||1,2.2,Math.sqrt(26e5/Math.max(1,e))))*(window.__wgSharp||1):Math.max(.75,Math.min(window.devicePixelRatio||1,i,s)),'),
+    ('this.minDpr=.6,', 'this.minDpr=this.mobile?1.25:.6,this.mobile&&(this.dpr=Math.min(this.maxDpr,1.6)),'),
+    ('sample(t){if(!this.adaptive', 'phone(t){if(!this.adaptive||t>.5||(this._acc+=t,this._frames++,this._cool-=t,this._acc<1.2))return;const e=this._frames/this._acc;this._acc=0;this._frames=0;if(this._cool>0)return;const go=(v,c)=>{this.dpr=v;this._cool=c;this.onChange?.(v)};this._stuck=Math.max(0,(this._stuck||0)-1.2);if(this._was){const[w,f]=this._was;this._was=null;if(e<f*1.1){this._stuck=40;this.postLevel>0&&e<20&&(this.postLevel--,this.onPostLevel?.(this.postLevel));go(w,2);return}}if(e<27&&this.dpr>this.minDpr+.01&&!this._stuck){this._was=[this.dpr,e];go(Math.max(this.minDpr,this.dpr*.82),1.2)}else if(e>45&&this.dpr<this.maxDpr-.01)go(Math.min(this.maxDpr,this.dpr*1.12),2)}sample(t){if(this.mobile)return this.phone(t);if(!this.adaptive'),
     ('window.__wg=S;', 'window.__wgKit={set shape(v){SH=v},XE,MR,RC,rC,ZE,jE,QE,lC,eR,aR,Ne,Va,Ki,le,TC};window.__wg=S;'),
 ]:
     assert s.count(old) == 1, old
