@@ -199,3 +199,4 @@ export function iceland() {
 export const WORLD = { park: ['Central Park', park], hawaii: ['Hawaii', hawaii], amazon: ['Amazon rainforest', amazon], giza: ['Pyramids of Giza', giza], everest: ['Mount Everest', everest], antarctica: ['Antarctica', antarctica], serengeti: ['Serengeti', serengeti], iceland: ['Iceland', iceland], venice: ['Venice', venice], machu: ['Machu Picchu', machu], paris: ['Paris', null], cape: ['Cape Elizabeth', null] };   // the last two are built from the real map, see styles.js
 /** the models each one waits for */
 export const WANTS = { park: ['city', 'crowd', 'ocean'], hawaii: ['sea', 'crowd', 'boats'], amazon: ['sea', 'crowd'], giza: ['sea', 'crowd'], everest: ['crowd'], antarctica: ['crowd'], iceland: ['farm', 'crowd'], venice: ['crowd'], machu: ['crowd'] };
+export { ribbon, FALLS, bake, seg, curve };
