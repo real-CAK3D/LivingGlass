@@ -1,4 +1,5 @@
 // An island in a warm, clear sea: palms, a hut and a jetty on top; a sunken ship, a coral reef, fish and dolphins below. The models are baked by bake_city.mjs --only=sea.
+import { figure } from './throng.js';
 import { thatch } from './thatch.js';
 import { W, D, Solid, clamp, lerp, smooth, random, fbm, noise, hex } from './diorama.js';
 import { models, outdoors } from './wild.js';
@@ -47,8 +48,7 @@ function fisher(oc, group, d, x, y, z) {
 const ANGLER_FACE = -Math.PI / 2;
 /** someone fishing off the end of the jetty, until the real fisherman model arrives: one of the crowd, stopped mid-stride with the feet together */
 function angler(people, group, d, x, y, z) {
-  const T = d.T, H = .118, a = people.moving('p3'), man = new T.Group(); let best = 9, still; for (let f = 0; f < 12; f++) { a.play('walk', f * .1); const g = a.parts[0][0], p = g.attributes.position; let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) if (p.getY(i) < .12) { lo = Math.min(lo, p.getZ(i)); hi = Math.max(hi, p.getZ(i)); } if (hi - lo < best) { best = hi - lo; still = g.clone(); } }
-  const body = new T.Mesh(still, outdoors(d.ctx)(people.mat('p3', 0))); body.scale.setScalar(H); body.castShadow = true; man.add(body); const s = new Solid(); s.tube(0, 0, 0, .0022, .0006, .23, hex(0x2d2218), 5); const rod = new T.Mesh(s.geometry(), d.solid); rod.position.set(-.024, H * .5, .02); rod.rotation.x = .95; rod.castShadow = true; man.add(rod);
+  const T = d.T, H = .118, man = new T.Group(); void people; man.add(figure(d, 3, H, 'photo')); const s = new Solid(); s.tube(0, 0, 0, .0022, .0006, .23, hex(0x2d2218), 5); const rod = new T.Mesh(s.geometry(), d.solid); rod.position.set(-.024, H * .5, .02); rod.rotation.x = .95; rod.castShadow = true; man.add(rod);
   man.position.set(x, y, z); man.rotation.y = -Math.PI / 2; group.add(man); const line = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(36), 3)), new T.LineBasicMaterial({ color: 0xcfd6da, transparent: true, opacity: .55 })), cork = new T.Mesh(new T.SphereGeometry(.007, 10, 8), new T.MeshStandardMaterial({ color: 0xd8321e, roughness: .4 })); line.frustumCulled = false; group.add(line, cork);
   const tip = new T.Vector3(), end = new T.Vector3(); d.tickers.push((dt, t) => { const bite = Math.max(0, Math.sin(t * .37) - .93) * 12; rod.rotation.x = .95 - bite * .12 + Math.sin(t * .8) * .02; man.updateMatrixWorld(true); tip.set(0, .23, 0).applyMatrix4(rod.matrixWorld); group.worldToLocal(tip); end.set(x - .52 + Math.sin(t * .3) * .02, SEA + .002 + Math.sin(t * 1.9) * .003 - bite * .012, z + Math.cos(t * .23) * .03); cork.position.copy(end); const p = line.geometry.attributes.position; for (let i = 0; i < 12; i++) { const k = i / 11; p.setXYZ(i, lerp(tip.x, end.x, k), lerp(tip.y, end.y, k) - Math.sin(k * Math.PI) * .02 * (1 - bite * .8), lerp(tip.z, end.z, k)); } p.needsUpdate = true; });
   d.cars = [...(d.cars || []), { live: true, car: true, pos: new T.Vector3(x, y + H * .6, z), name: 'Fishing off the jetty', fact: 'Been here since dawn. Nothing yet.' }];

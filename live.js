@@ -31,6 +31,7 @@ import { receive } from './kept.js';
 receive();
 import { menu } from './menu.js';
 import { sheets } from './sheets.js';
+import { loadPeople } from './throng.js';
 import { loadJay } from './jay.js';
 import { loadAnts } from './ants.js';
 import { PLACES, MAPS } from './where.js';
@@ -491,7 +492,7 @@ rig.update = t => {
   aim(t); trails.look(t); names.update(t); tags.update(t, tagList());
 };
 const trails = new Trails({ ctx, glass, rig, store, say, unit: () => unit, follow: q => follow(q), drawBar: () => drawBar(), closeOthers: () => { for (const i of ['lv-panel', 'lv-scenes', 'lv-around', 'lv-card', 'lv-settings', 'lv-trails']) if ($(i)) $(i).hidden = true; } });
-function follow(q) { following = q; if (q?.me) rig.goal.phi = Math.min(rig.goal.phi, .72); if (q) rig.goal.radius = Math.max(rig.limits.minRadius, (q.pet ? 6.6 : q.big ? Math.max(2.6, q.big * 3.2) : q.person ? 1.3 : q.plane ? 2.6 : 1.7) / (rig.fit || 1)); const b = $('lv-follow'); if (b) { b.textContent = q ? 'Stop following' : 'Follow'; b.setAttribute('aria-pressed', !!q); } }
+function follow(q) { following = q; if (q?.me) rig.goal.phi = Math.min(rig.goal.phi, .72); if (q) rig.goal.radius = Math.max(rig.limits.minRadius, (q.pet ? 6.6 : q.big ? Math.max(2.6, q.big * 3.2) : q.life ? Math.min(1.7, Math.max(q.tall * 9, .42)) : q.person ? 1.3 : q.plane ? 2.6 : 1.7) / (rig.fit || 1)); const b = $('lv-follow'); if (b) { b.textContent = q ? 'Stop following' : 'Follow'; b.setAttribute('aria-pressed', !!q); } }
 function tagList() {                                                  // names that float beside planes, satellites, planets and stars
   const out = []; if (!live()) return out; const night = sky3.night || 0;
   if (look.planeNames) for (const [k, p] of planes.list) if (p.inside) out.push({ key: 'p' + k, name: p.name, pos: p.pos, color: '#8fd3ff', rank: 3 - planes.far(p) / 20, thing: p });
@@ -535,7 +536,7 @@ let still = null;
 let posed = false;                                                     // the camera was placed for one scene
 // ---------- the plant garden
 const outside_ = () => { if (!on || !wx) return null; const h = wx.hourly, i = h.time.findIndex(t => t > nowS()), l = i < 0 ? [] : h.time.map((_, k) => k).slice(i, i + 48), mean = k => l.reduce((s, j) => s + h[k][j], 0) / l.length; return { now: { t: wx.current.temperature_2m, h: wx.current.relative_humidity_2m }, later: l.length ? { t: mean('temperature_2m'), h: mean('relative_humidity_2m') } : null }; };
-const life = ctx.life = new Life(ctx), talk = ctx.talk = new Talk(ctx); let quoted = 0;
+Object.defineProperty(ctx, 'temp', { get: () => street.weather().temp }); const life = ctx.life = new Life(ctx), talk = ctx.talk = new Talk(ctx); let quoted = 0;
 /** a visitor says something about what just happened */
 life.quote = (list, near) => { if (!talk.on || nowS() - quoted < 14) return; const p = near(); if (!p) return; quoted = nowS(); talk.say(() => p.live === false ? null : [p.x ?? p[0], (p.y ?? p[1]) + .07, p.z ?? p[2]], list[Math.floor(Math.random() * list.length)]); };
 const chatter = new Chatter({ talk, due: () => plants.due(), garden: () => inGarden(), pace: () => life.pace, open: id => plantCard(id), env: q => { const o = outside_()?.now, c = on && wx ? wx.current : null; return { air: plants.airOf(q.p.room), deg, out: o ? { t: o.t, rain: (c?.rain || c?.precipitation || 0) > 0 && !(c?.snowfall > 0), snow: c?.snowfall > 0 } : null, hour: new Date().getHours(), light_: plants.lit(q.p), light: plants.lightly(plants.logOf(q.id)) }; } });
@@ -571,10 +572,10 @@ async function showScene(name, how = size) {
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }
     else if (name === 'area') {
-      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await Promise.all([loadModels(ctx.THREE, 'homes'), loadModels(ctx.THREE, 'cars'), visit?.style === 'venice' && loadGondola(ctx.THREE)]), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
+      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await Promise.all([loadPeople(ctx.THREE), loadModels(ctx.THREE, 'homes'), loadModels(ctx.THREE, 'cars'), visit?.style === 'venice' && loadGondola(ctx.THREE)]), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), loadPark(name), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'arena' && loadTeam(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), name === 'lake' && loadMoose(ctx.THREE), name === 'venice' && loadGondola(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
+    } else { await Promise.all([loadPeople(ctx.THREE), !HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), loadPark(name), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'arena' && loadTeam(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), name === 'lake' && loadMoose(ctx.THREE), name === 'venice' && loadGondola(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     { const v = mine(key(), 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
@@ -657,7 +658,7 @@ $('lv-watch').onclick = () => { follow(following ? null : terra.pet); $('lv-watc
 setInterval(() => { if (terra && !$('lv-terra').hidden && !document.hidden) drawCare(); }, 700); window.addEventListener('pagehide', () => terra?.keep());
 function shelter() { indoor = true; before = Object.fromEntries(['season', 'timeOfDay', 'humidity', 'tempOffset', 'dayCycle'].map(k => [k, world[k]])); clouds.clear(); fog?.clear?.(); fields.clear(); world.dayCycle = false; sky3.indoors = true; outside = hideWildlife(); drawBar(); }
 function comeOut() { indoor = false; sky3.indoors = false; outside(); Object.assign(world, before); drawBar(); if (on && wx) apply(true); }
-function forget() { if (terra) moveOut(); if (indoor) comeOut(); fields.cleared = null; follow(null); names.set([]); $('lv-card').hidden = true; $('lv-find').value = ''; $('lv-hits').replaceChildren(); }
+function forget() { ctx.folks = []; if (terra) moveOut(); if (indoor) comeOut(); fields.cleared = null; follow(null); names.set([]); $('lv-card').hidden = true; $('lv-find').value = ''; $('lv-hits').replaceChildren(); }
 function flyTo(p) {
   const zoomed = { block: 4.5, area: 3, town: 2.4 }[glass.desc.size] || 4.5; rig.goalTarget.set(p.x, p.y, p.z); rig.goal.radius = Math.min(rig.goal.radius, zoomed / (rig.fit || 1));
 }
@@ -713,7 +714,7 @@ $('lv-find').oninput = () => {
 function touch(x, y) {
   const c = ctx.camera, tall = innerHeight / (2 * Math.tan(c.fov * Math.PI / 360)); let best = null; const test = (thing, pos, least, big, make) => { const s = tags.spot(pos); if (!s) return; const d = Math.hypot(s[0] - x, s[1] - y), far = c.position.distanceTo(P.set(...(Array.isArray(pos) ? pos : [pos.x, pos.y, pos.z]))), px = big * tall / far; if (px < 4 || d > Math.max(least, px * .75)) return; if (!best || d < best.d) best = { d, pos, make, thing }; };
   if (terra?.things) { for (const q of terra.things) test(q, q.pos, 14, q.big, () => ({ thing: q })); return best?.make() || null; } if (terra) { test(terra.pet, terra.pet.pos, 60, 2.4, () => ({ thing: terra.pet })); return best?.make() || null; } for (const p of planes.list.values()) if (p.inside && planes.group.visible) test(p, p.pos, 22, .34, () => ({ thing: p })); if (santa.live) test(santa, santa.pos, 30, 1.4, () => ({ thing: santa })); if (best) return best.make();
-  for (const m of family.people) test(m, m.pos, 16, 2.2 * m.s, () => ({ thing: m })); if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const q of glass.cars || []) if (q.live && (!q.part || (q.part === 'works' ? look.works : shown(glass, q.part)))) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
+  for (const m of family.people) test(m, m.pos, 16, 2.2 * m.s, () => ({ thing: m })); if (me) for (const p of me.targets()) test(p, p.pos, 16, 2.2 * me.s, () => ({ thing: p })); if (streets) for (const p of streets.targets()) if (!p.q) test(p, p.pos, 10, p.person ? streets.H : 6 * streets.desc.unit, () => ({ thing: p })); for (const f of ctx.folks || []) if (f.throng.sets[0]?.o.parent?.visible) for (const q of f.list) if (q.seen && q.life && !q.tap) test(q, q.pos, 11, q.tall * 1.1, () => ({ thing: q })); for (const q of glass.cars || []) if (q.live && (!q.part || (q.part === 'works' ? look.works : shown(glass, q.part)))) test(q, q.pos, 10, q.big || Math.max(4.6 * glass.desc.unit, .055), () => ({ thing: q }));
   if (best) { const p = best.pos; if (!glass.desc?.index?.hidden([p.x, p.y + .01, p.z], c.position)) return best.make(); best = null; }
   if (live() && sky3.night > .15) { for (const o of sky3.up) if (o.seen) test(o, o.pos, 13, 1, () => ({ sat: o })); for (const q of sky3.planets) if (q.alt > 0) test(q, q.pos, 14, 1, () => ({ planet: q })); if (best) return best.make(); if (glass.name === 'area' && glass.desc.index.hit(eye.ray.origin, eye.ray.direction)) return null; for (const q of sky3.stars || []) if (q.name && q.alt > 0 && q.mag < Math.min(3.2, sky3.faint)) test(q, q.pos, 11, 1, () => ({ star: q })); }
   return best?.make() || null;
@@ -725,6 +726,13 @@ function info(name, lines, q) {                                       // the sam
   if (q) { const b = document.createElement('button'), row = document.createElement('div'); row.className = 'lv-picks'; b.id = 'lv-follow'; b.type = 'button'; b.onclick = () => follow(following ? null : q); row.append(b); if (q.trail && !q.plane) { const w = document.createElement('button'); w.type = 'button'; w.textContent = 'Plan a way here'; w.onclick = () => trails.planTo(q.trail); row.append(w); } body.append(row); follow(null); }
   return { id, set: list => { if (id === cardRun) box.replaceChildren(...list.filter(Boolean).map(text)); } };
 }
+/** one of the little people: who they are, how they feel, and what you can do with them */
+function lifeCard(q) {
+  const home = q.of, L = q.life; ctx.audio?.play?.('pop', { volume: .05, pitch: 1.6 }); if (!q.busy) home.meet(q, 'hello'); const a = home.about(q), c = info(a.name, a.lines, q), body = $('lv-card-body'), bars = document.createElement('div'), row = document.createElement('div'); bars.className = 'lv-needs'; row.className = 'lv-picks';
+  const cells = a.needs.map(([n]) => { const e = document.createElement('span'), i = document.createElement('i'); e.textContent = n; e.append(i); bars.append(e); return i; }), fill = () => home.about(q).needs.forEach(([, v], i) => { cells[i].style.setProperty('--v', `${Math.round(v * 100)}%`); cells[i].style.setProperty('--c', v > .55 ? '#7fc98a' : v > .28 ? '#ffd07a' : '#ff8a6b'); }); fill();
+  for (const [k, t] of [['joke', 'Tell a joke'], ['snack', 'Hot drink'], ['dance', 'Dance']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { home.meet(q, k); c.set(home.about(q).lines); fill(); }; row.append(b); } body.insertBefore(bars, body.children[1] || null); body.append(row);
+  const beat = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !ctx.folks?.includes(home)) return clearInterval(beat); c.set(home.about(q).lines); fill(); }, 700); void L;
+}
 function meCard() { const say = () => [me?.words, track.error || `GPS is good to about ${unit === 'F' ? `${Math.round(track.acc * 3.281)} ft` : `${Math.round(track.acc)} m`}.`, me?.state === 'busy' ? 'You are really here. What you are doing is made up.' : ''], c = info('You', say(), me), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !me) return clearInterval(tick); c.set(say()); }, 1000); }
 function about(t) {
   tags.picked = t.key || null; tags.sat = t.sat || null; const p = t.thing;
@@ -733,6 +741,7 @@ function about(t) {
   }
   if (p?.friend) { const ago = () => [p.words, `${p.friend} is sharing this place. Heard from ${p.seen < 20 ? 'just now' : `${Math.round(p.seen / 60) || 1} min ago`}.`]; info(p.friend, ago(), p); return; } if (p?.me) return void meCard(); if (p && p === me?.pet3) { const say = () => [p.words], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden) return clearInterval(tick); c.set(say()); }, 1000); return; }
   if (p?.pet) { const say = () => [p.words, `${deg(p.warm || 25)} where it is sitting`, p.fact, terra?.set.eaten ? `${terra.set.eaten} insects eaten so far` : ''], c = info(p.name, say(), p), tick = setInterval(() => { if (c.id !== cardRun || !terra) return clearInterval(tick); c.set(say()); }, 1000); return; }
+  if (p?.life && !p.tap) return void lifeCard(p); if (p?.q?.life) return void lifeCard(p.q);
   if (p?.person) { p.hop = 1.4; ctx.audio?.play?.('pop', { volume: .06, pitch: 2 }); return void info(p.say, ['Made up, like everyone on the street.'], p); }
   if (p?.tap && !p.say) { p.tap(); if (p.quiet) return; ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); }
   if (p?.say && p.still) { p.tap?.(); if (p.tap) ctx.audio?.play?.('pop', { volume: .05, pitch: .8 }); const c = info(p.name, p.say()), b = p.tap && setInterval(() => { if (c.id !== cardRun || $('lv-card').hidden || !glass.cars.includes(p)) return clearInterval(b); c.set(p.say()); }, 1000); return; }

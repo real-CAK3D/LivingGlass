@@ -1,4 +1,6 @@
 // Times Square: 7th Avenue and Broadway crossing in the bow-tie, with lit billboards, signals, traffic and a crowd.
+import { Throng } from './throng.js';
+import { Lives } from './lives.js';
 import { stored } from './stored.js';
 // The buildings, vehicles, people and street things are real models (models/city.*, models/crowd.*). Every brand on the screens (models/ads.jpg) is made up.
 import { models, outdoors } from './wild.js';
@@ -193,23 +195,22 @@ const square = sx => {                                                 // where 
 /** a crowd: town.paths [points, how busy, how wide], town.crossing(x, z) names the traffic at a spot, town.may(it) the light people wait for, town.stand puts the ones who stay */
 export function folk(d, crowd, glow, many, set, rnd, town) {
   const { U, Y, crossing, green } = town;
-  const T = d.T, { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], skin = dressed(d, glow, crowd.mat('p0', 0), 'crowd', { roughness: .9, tone: true, warm: true, shine: 'float cloth = smoothstep(1.05, 1.5, diffuseColor.b / (diffuseColor.r + .004)) * step(.02, vT), cl = dot(diffuseColor.rgb, vec3(.3, .4, .3)); vec3 dye = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + vT * 7.)); dye = mix(vec3(dot(dye, vec3(.333))), dye, .25 + .45 * fract(vT * 5.3)); diffuseColor.rgb = mix(diffuseColor.rgb, dye * (cl * 1.5 + .01), cloth * .85) * (1.05 + .5 * fract(vT * 13.7));' }), H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
+  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
   const paths = town.paths.map(([pts, busy, wide]) => {
     const p = { ...measure(pts), busy, wide, gates: [] }; let open = null; for (let s = 0; s < p.len; s += .02) { spot(p, s, w); const c = crossing(w.x, w.z); if (c && !open) open = [s, s, town.may(c)]; else if (c) open[1] = s; else if (open) { p.gates.push(open); open = null; } } return p; });
   const sum = paths.reduce((n, p) => n + p.busy, 0), stay = Math.round(total * town.stay);
   for (let i = 0; i < total; i++) { const q = { kind: i % kinds, x: 0, z: 0, turn: rnd() * 6.28, tall: H * (.93 + rnd() * .14), rank: rnd(), size: 0, up: 0 }; list.push(q); if (i < stay) { town.stand(q, i, list, rnd); q.stay = true; q.rank *= .8; continue; } let k = rnd() * sum, p = paths[0]; for (const r of paths) if ((k -= r.busy) < 0) { p = r; break; } Object.assign(q, { p, s: rnd() * p.len, dir: rnd() < .5 ? 1 : -1, off: (rnd() - .5) * 2 * p.wide, v: (1.15 + rnd() * .5) * U * 1.15 }); }
-  for (let k = 0; k < kinds; k++) { const a = crowd.moving('p' + k), n = list.filter(q => q.kind === k).length, spread = f => { const p = f.attributes.position; let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) if (p.getY(i) < .12) { lo = Math.min(lo, p.getZ(i)); hi = Math.max(hi, p.getZ(i)); } return hi - lo; }; let best = 9, still; for (let f = 0; f < 12; f++) { a.play('walk', f * .1); const g = a.parts[0][0], s = spread(g); if (s < best) { best = s; still = g.clone(); } } const own = g => g.setAttribute('aTone', new T.InstancedBufferAttribute(new Float32Array(n), 1)) && g.attributes.aTone, wt = own(a.parts[0][0]), st = own(still); bodies.push({ a, t: rnd() * 1.2, wt, st, walk: many(a.parts[0][0], skin, n), stand: many(still, skin, n) }); }
-  const brolly = new Solid(); brolly.tube(0, .72, 0, .008, .008, .5, [.1, .1, .1], 5); brolly.tube(0, 1.1, 0, .34, .02, .15, [1, 1, 1], 10); const tops = new T.InstancedMesh(brolly.geometry(), d.solid, total), c = new T.Color(); tops.frustumCulled = false; tops.castShadow = true; d.group.add(tops); list.forEach((q, i) => tops.setColorAt(i, c.setHex(pick([0x111214, 0x16181c, 0x1c2b44, 0x7a1620, 0x111214, 0xc9b23a, 0x2a2a2e], rnd())))); tops.visible = false; let beat = 0;
+  for (const q of list) { q.y = Y + .003; if (q.p) { spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; q.turn = Math.atan2(w.dx * q.dir, w.dz * q.dir); } } void crowd; void many; void set;
+  const throng = new Throng(d.group, d, list, { wrap: base => dressed(d, glow, base, 'crowd', { roughness: .9, warm: true }) }), lives = new Lives(d, throng, { may: q => !crossing(q.x, q.z) });
   const run = (dt, clock) => {
-    beat++; over.length = 0; const W0 = ctx.world, t = W0.timeOfDay, rain = W0.rainfall || 0, snow = W0.snowfall || 0, late = t > .06 && t < .24, out = (late ? .3 : 1) * (1 - .45 * Math.min(1, rain)) * (1 - .3 * Math.min(1, snow)), wet = rain > .12 || snow > .5; for (const b of bodies) { b.n = b.m = 0; b.t += dt * 1.12; } tops.visible = wet;
-    bodies.forEach((b, i) => { if ((beat + i) % 3 === 0) b.a.play('walk', b.t); });
+    lives.tick(dt); over.length = 0; const W0 = ctx.world, t = W0.timeOfDay, rain = W0.rainfall || 0, snow = W0.snowfall || 0, late = t > .06 && t < .24, out = (late ? .3 : 1) * (1 - .45 * Math.min(1, rain)) * (1 - .3 * Math.min(1, snow));
     list.forEach((q, i) => {
       q.size += clamp((q.rank < out ? 1 : 0) - q.size, -dt, dt); let go = false; if (q.p) {
-        const step = q.v * dt; go = true; for (const [a, b, way] of q.p.gates) { const to = q.dir > 0 ? a - q.s : q.s - b; if (to > -.005 && to < .035 + Math.abs(q.off) * .4 && !green(way, clock, 8)) { go = false; break; } if (q.s > a && q.s < b) { q.s += q.dir * step * .45; if (q.size > .5) over.push(q); break; } }
-        if (go) q.s += q.dir * step; if (q.s < 0 || q.s > q.p.len) { q.dir = q.s < 0 ? 1 : -1; q.s = clamp(q.s, 0, q.p.len); q.off = -q.off; } spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; const to = Math.atan2(w.dx * q.dir, w.dz * q.dir); q.turn += Math.atan2(Math.sin(to - q.turn), Math.cos(to - q.turn)) * (1 - Math.exp(-dt * 6)); }
-      const b = bodies[q.kind], hid = Math.abs(q.x) > 5.92 || Math.abs(q.z) > 3.92, k = hid ? 1e-5 : q.tall * Math.max(q.size, 1e-4), y = Y + .003 + q.up + (q.up ? 0 : Math.min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * d.lift * .4); (go ? b.wt : b.st).array[go ? b.n : b.m] = q.tone ??= (i * .618034) % 1; if (go && !hid && !q.up && q.size > .8) d.prints?.walk(q, q.x, q.z, Math.PI / 2 - q.turn, GAITS.person, q.tall / 1.75); if (go) set(b.walk, b.n++, q.x, y, q.z, q.turn, k); else set(b.stand, b.m++, q.x, y, q.z, q.turn + (q.stay ? Math.sin(clock * .25 + i) * .3 : 0), k); if (wet) set(tops, i, q.x + Math.cos(q.turn) * .008, y, q.z, q.turn, i % 4 ? k : 1e-5);
+        const step = q.v * dt; go = !q.busy; if (go) for (const [a, b, way] of q.p.gates) { const to = q.dir > 0 ? a - q.s : q.s - b; if (to > -.005 && to < .035 + Math.abs(q.off) * .4 && !green(way, clock, 8)) { go = false; break; } if (q.s > a && q.s < b) { q.s += q.dir * step * .45; if (q.size > .5) over.push(q); break; } }
+        if (go) q.s += q.dir * step; if (q.s < 0 || q.s > q.p.len) { q.dir = q.s < 0 ? 1 : -1; q.s = clamp(q.s, 0, q.p.len); q.off = -q.off; } spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; q.turn = Math.atan2(w.dx * q.dir, w.dz * q.dir); }
+      if (q.busy && q.eye) q.turn = Math.atan2(q.eye[0] - q.x, q.eye[1] - q.z); q.gone = Math.abs(q.x) > 5.92 || Math.abs(q.z) > 3.92; q.y = Y + .003 + (q.up ? 0 : Math.min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * d.lift * .4); if (go && !q.gone && !q.up && q.size > .8) d.prints?.walk(q, q.x, q.z, Math.PI / 2 - (q.face ?? q.turn), GAITS.person, q.tall / 1.75);
     });
-    for (const b of bodies) { b.walk.count = b.n; b.stand.count = b.m; b.wt.needsUpdate = b.st.needsUpdate = true; b.walk.instanceMatrix.needsUpdate = b.stand.instanceMatrix.needsUpdate = true; } if (wet) tops.instanceMatrix.needsUpdate = true;
+    throng.tick(dt);
   }; run.over = over; return run;
 }
 
