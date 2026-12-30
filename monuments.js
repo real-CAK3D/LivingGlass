@@ -6,6 +6,7 @@ import { roam } from './beasts.js';
 import { ridged } from './erosion.js';
 import { mine } from './look.js';
 import { moai } from './rapanui.js';
+import { angkor } from './angkor.js';
 import { petra, ellora, christ, colosseum } from './carved.js';
 const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, G = 64;
 const painted = (g, w, h, f) => { const c = document.createElement('canvas'); c.width = 1080; c.height = 720; const q = c.getContext('2d'), m = q.createImageData(1080, 720); for (let j = 0; j < 720; j++) for (let i = 0; i < 1080; i++) { const [r, k, b, a] = f(((i + .5) / 1080 - .5) * 12, ((j + .5) / 720 - .5) * 8); m.data.set([r, k, b, 255 * clamp(a, 0, 1)], (j * 1080 + i) * 4); } q.putImageData(m, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, w, h); };
@@ -29,16 +30,5 @@ export function stonehenge() {
       sight(d, -.9, 1.75, .1, 'Stonehenge', 'This is a photo scan of the real stones. The big ones came from about 15 miles away and weigh around 25 tons each. They went up about 4,500 years ago.', 2); sight(d, .1, 1.1, .9, 'The bluestones', 'The smaller stones were brought from Wales, about 150 miles away.', 1.2); sight(d, -2.2, 1.35, -.6, 'The solstice', 'At the summer solstice the sun rises in line with the way in. At the winter solstice it sets on the opposite side.', 1.4); } });
 }
 
-// ---------- Angkor Wat ----------
-export function angkor() {
-  const k = 7.7, s = site('angkor', { k, y: -.1, sink: .05 }), rnd = random(21), off = x => Math.abs(x) - 3.72, moat = x => smooth(.02, .16, off(x)) * smooth(1.18, 1.02, off(x));
-  return scene('angkor', { unit: .042, ground: (x, z) => { const land = clamp(s.land(x, z), .24, 9), far = .3 + (fbm(x, z, 4) - .5) * .12; return lerp(lerp(land, far, smooth(-.05, .12, off(x))), -.14, moat(x)); }, reeds: true, shoreW: .04, blade: .24, grass: (x, z) => off(x) > -.02 || s.inside(x, z) < .5 ? .7 : 0, bare: () => .3, flowers: .06, view: { theta: .34, phi: 1.02, radius: 12.6, target: [0, 1, 0] }, closeUp: { theta: .3, phi: 1.2, radius: 5.2, target: [0, 1.3, .1] },
-    trees: scatter(rnd, 9000, 260, (x, z) => off(x) > 1.22 ? [x, z, .32 + rnd() * .4, rnd() < .75 ? 1 : 5, rnd()] : null),
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const [r, c, b] = s.colour(x, z), n = .8 + (fbm(x * 4, z * 4, 4) - .5) * .6, f = smooth(-.1, .05, off(x)); return [lerp(r * .8, 86, f) * n, lerp(c * .78, 104, f) * n, lerp(b * .7, 48, f) * n, .9]; }),
-    extras: (group, d) => { s.stand(group, d, { color: [.86, .84, .78] }); people(group, d, { ways: [[[-2.9, 2.9], [2.9, 2.9]], [[.2, 3.6], [.2, 2.2]]], n: 26, tall: .072, wide: .16 }); sight(d, 0, 2.7, 0, 'Angkor Wat', 'This is a photo scan of the middle of the largest religious monument on Earth. It was built in the 1100s, and its five towers stand for the peaks of Mount Meru.', 2.4); sight(d, -4.3, .3, .5, 'The moat', 'The real moat is about 600 ft wide and more than 3 miles around. Here it is drawn much closer in.', 1.4); sight(d, 0, .95, 2.7, 'The galleries', 'Nearly half a mile of carved walls tell the old Hindu stories, among them the Churning of the Sea of Milk.', 1.6); } });
-}
-
-// ---------- the moai quarry on Easter Island ----------
-const HEADS = [[-.6, .5, 2.5, .5, .05], [1.55, -.35, 2.05, .3, -.08], [-2.75, -.5, 2.2, .65, .1], [3.35, .75, 1.75, .1, .06], [-4.2, 1.15, 1.6, .8, -.05], [.45, -1.9, 1.7, .45, .12], [-1.5, -2.15, 1.45, .7, -.1], [2.7, -2.1, 1.4, .2, .04], [4.7, -.95, 1.35, .5, .1], [-3.6, -2.35, 1.25, .35, .08], [2.3, 2.2, 1.3, .55, -.12]];
 export const MONUMENTS = { stonehenge: ['Stonehenge', stonehenge], petra: ['Petra', petra], ellora: ['Kailasa Temple, Ellora', ellora], angkor: ['Angkor Wat', angkor], moai: ['Easter Island', moai], christ: ['Christ the Redeemer', christ], colosseum: ['Colosseum', colosseum] };
-export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['crowd'], ellora: ['crowd'], angkor: ['angkor', 'crowd'], moai: ['crowd'], christ: ['crowd'], colosseum: ['crowd'] };
+export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['crowd'], ellora: ['crowd'], angkor: ['crowd'], moai: ['crowd'], christ: ['crowd'], colosseum: ['crowd'] };
