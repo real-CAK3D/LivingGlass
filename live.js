@@ -30,6 +30,7 @@ import { Track } from './track.js';
 import { receive } from './kept.js';
 receive();
 import { menu } from './menu.js';
+import { sheets } from './sheets.js';
 import { loadJay } from './jay.js';
 import { loadAnts } from './ants.js';
 import { PLACES, MAPS } from './where.js';
@@ -689,7 +690,7 @@ async function card(p, b = p?.block) {
   window.addEventListener('pointercancel', e => { down.delete(e.pointerId); start = null; });
   window.addEventListener('pointerup', e => {
     if (!down.delete(e.pointerId) || !start) return; const s = start; start = null;
-    if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 450 || building || ctx.input.tool !== 'hand') return;
+    if (sheet.spent() || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 450 || building || ctx.input.tool !== 'hand') return;
     const r = el.getBoundingClientRect(); eye.setFromCamera(spot.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), ctx.camera);
     if (picking && glass.name === 'area') { const q = groundAt(eye.ray); if (!q) return void say('That is outside the map. Tap a spot inside the glass.'); const f = picking; picking = null; return void f(q); }
     const tag = tags.under(e.clientX, e.clientY, tagList()); if (tag) return void about(tag); const area = glass.name === 'area', label = area && names.under(e.clientX, e.clientY); if (label) return void card(label);
@@ -854,7 +855,7 @@ const opened = new Set(), closed = new Set();
 function drawScenes() {
   $('lv-area-name').textContent = visit && !visit.of ? visit.name : 'My area'; const real = scene === 'area' ? visit?.of : STYLES[scene] ? scene : null;
   $('lv-names-tools').hidden = building || glass.name !== 'area'; $('lv-names-on').setAttribute('aria-pressed', names.on); $('lv-lights-on').setAttribute('aria-pressed', lightsOn); $('lv-lights-on').hidden = !holidays() || glass.desc?.size === 'town';
-  const b = (label, active, go) => { const n = document.createElement('button'); n.type = 'button'; n.textContent = label; n.setAttribute('aria-pressed', active); n.onclick = go; return n; };
+  const b = (label, active, go) => { const n = document.createElement('button'); n.type = 'button'; n.textContent = label; n.setAttribute('aria-pressed', active); n.onclick = () => { $('lv-scenes').hidden = true; go(); }; return n; };
   $('lv-area').replaceChildren(...Object.entries(SIZES).map(([k, v]) => b(v[0], scene === 'area' && !visit?.of && size === k, () => { if (visit?.of) { visit = null; at = null; if (on) refresh(true); } showScene('area', k); })), ...(visit && !visit.of ? [b('Back to my area', false, () => { visit = null; at = null; showScene('area'); if (on) refresh(true); })] : []));
   const named = { valley: ['Original valley'], ...SCENES }, left = new Set(Object.keys(named)), here = k => scene === k || real === k, heap = document.createDocumentFragment();
   for (const [title, keys] of [...KINDS_OF, ['More', null]]) { const l = (keys || [...left]).filter(k => named[k] && left.delete(k)); if (!l.length) continue; const box = document.createElement('details'), head = document.createElement('summary'), row = document.createElement('div'), n = document.createElement('span'); box.open = opened.has(title) || l.some(here) && !closed.has(title); head.textContent = title; n.textContent = l.length; head.append(n); row.className = 'lv-picks'; row.append(...l.map(k => b(named[k][0], here(k), () => showScene(k)))); head.onclick = () => { if (box.open) { opened.delete(title); closed.add(title); } else { opened.add(title); closed.delete(title); } }; box.append(head, row); heap.append(box); }
@@ -908,4 +909,5 @@ menu({ stages: STAGES, look, setLook, mine: (k, u) => mine(key(), k, u), setMine
   toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
   coastal: () => coastal(spotKey()), shake: () => motion.shake(1), movable: movable(), askMotion: Motion.ask,
   sounds: () => sounds.on, setSounds: v => { sounds.on = v; store.set('sounds', v); if (!v) for (const b of Object.values(sounds.beds)) b.g.gain.value = 0; }, family, days: dayList, playDay, forgetDays, replaying: () => !!replay, stopDay: endDay, seeFamily: m => { follow(m); },
-  closeAll: () => { const was = SHEETS.some(i => !$(i)?.hidden); for (const i of SHEETS) if (i === 'lv-map-panel') closeRadar(); else if (i === 'lv-card') card(null, null); else if ($(i)) $(i).hidden = true; drawBar(); return was; } });
+  closeAll: () => sheet.closeAll() });
+const sheet = sheets({ ids: SHEETS, shut: { 'lv-map-panel': closeRadar, 'lv-card': () => card(null, null) }, pane: ctx.renderer.domElement, changed: () => drawBar(), menu: v => document.body.classList.toggle('lv-open', v) });

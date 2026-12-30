@@ -99,7 +99,7 @@ export class Trails {
     const go = el('button', { type: 'button', className: 'lv-main', textContent: 'Find the way', onclick: () => { this.found = plan({ ...a, want: a.want.startsWith('trail:') ? { trail: a.want.slice(6) } : { way: a.want } }); this.draw(); if (this.found.routes[0]) this.mark(this.found.routes[0]); this.box.querySelector('.lv-routes')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
     const total = this.trip.map(t => this.again(t)).filter(Boolean), at = this.box.scrollTop;
     this.box.replaceChildren(
-      el('div', { className: 'lv-row' }, el('strong', { textContent: 'Jay Peak trails' }), el('button', { type: 'button', textContent: 'Close', onclick: () => { this.box.hidden = true; h.drawBar(); } })),
+      el('div', { className: 'lv-row' }, el('strong', { textContent: 'Jay Peak trails' }), el('button', { type: 'button', className: 'lv-shut', textContent: 'Close', onclick: () => { this.box.hidden = true; h.drawBar(); } })),
       el('div', { className: 'lv-picks' }, pick('Trail map', trailMap(), () => { setTrailMap(!trailMap()); this.legend(); }), pick('Trail names', this.names, () => { this.names = !this.names; this.labels = null; })),
       el('div', { className: 'lv-key' }, ...[0, 1, 2, 3, 4].map(i => { const b = chip(i); b.append(el('em', { textContent: i < 4 ? LEVELS[i][2] : 'Ungroomed, in the trees' })); return b; })),
       el('strong', { textContent: 'Plan a run' }),

@@ -83,9 +83,9 @@ export function menu(h) {
   const pit = () => set.build ? set.build === 'pit' : track.own?.dog?.build === 'pit';
   function draw() { if (box.hidden) return; const y = box.scrollTop; tabs.replaceChildren(pick('This scene', tab === 'scene', () => { tab = 'scene'; draw(); }), pick('Whole app', tab === 'app', () => { tab = 'app'; draw(); })); body.replaceChildren(...(tab === 'scene' ? scenePage() : appPage())); box.scrollTop = y; }
   const close = () => { box.hidden = true; };
-  box.append(el('div', { className: 'lv-row' }, el('strong', { textContent: 'Settings' }), el('button', { type: 'button', textContent: 'Close', onclick: close })), tabs, body);
+  box.append(el('div', { className: 'lv-row' }, el('strong', { textContent: 'Settings' }), el('button', { type: 'button', className: 'lv-shut', textContent: 'Close', onclick: close })), tabs, body);
   $('lv-menu').onclick = () => { const v = !document.body.classList.contains('lv-open'); if (v || !h.closeAll()) open(v); if (v) { h.closeAll(); } };
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.id === 'lv-finger' || b.id === 'lv-toggle') return; if (b.id === 'lv-tools') tools(!document.body.classList.contains('lv-tools')); if (b.id === 'lv-set') { h.closeAll(); box.hidden = false; tab = 'scene'; draw(); } else box.hidden = true; open(false); });
   addEventListener('keydown', e => { if (e.key !== 'Escape') return; open(false); h.closeAll(); });
-  h.pane.addEventListener('pointerdown', () => open(false)); tools(h.store.get('tools', false)); open(false); return { draw, close, box };
+  tools(h.store.get('tools', false)); open(false); return { draw, close, box };
 }

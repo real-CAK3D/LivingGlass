@@ -143,3 +143,18 @@ button.lv-say{cursor:pointer}
 #lv-hunt .lv-hunt-note:empty{display:none}#lv-hunt .lv-picks{margin:8px 0 0}
 #lv-hunt.is-shut>:not(.lv-row){display:none}
 .lv-keep .lv-need{display:flex;align-items:center;gap:10px;margin:7px 0}.lv-keep .lv-need span{flex:0 0 108px}.lv-keep meter{flex:1;min-width:0;height:12px}.lv-keep.is-low .lv-row span{color:#ffb37a}
+
+/* every panel: small, one at a time, with a cross; on a phone it comes up from the bottom and can be pulled down */
+.lv-top{position:sticky;top:0;z-index:3;float:right;margin:-8px -10px 0 6px;touch-action:none}.lv-top i{display:none}
+#live .lv-x{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:50%;background:#2a2622f2;font-size:15px;line-height:1}#live .lv-x:hover{background:#48423bf2}
+#lv-plants-close,#lv-card-close,#lv-map-close,.lv-shut{display:none!important}
+#live #lv-panel,#live #lv-scenes,#live #lv-around,#live #lv-plants,#live #lv-settings,#live #lv-trails{width:min(340px,calc(100vw - 24px));max-height:min(560px,calc(100dvh - 110px));padding:12px 14px;font-size:13.5px}
+#live #lv-card{width:min(290px,calc(100vw - 24px));max-height:min(420px,calc(100dvh - 160px))}#live #lv-terra{width:min(290px,calc(100vw - 24px))}
+#live section{transition:translate .18s ease-out}
+@media(max-width:900px) and (min-height:521px){
+#live #lv-panel,#live #lv-scenes,#live #lv-around,#live #lv-plants,#live #lv-settings,#live #lv-trails,#live #lv-card,#live #lv-terra,#live #lv-map-panel{left:0;right:0;margin:0 auto;top:auto;bottom:0!important;transform:none;width:auto;max-width:480px;max-height:44dvh;padding:0 14px calc(12px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0;overflow-y:auto;overscroll-behavior:contain}
+#live #lv-card{max-height:34dvh}#live #lv-terra{max-height:40dvh}#live #lv-map-panel{max-height:62dvh}#live #lv-map{height:32dvh}
+.lv-top{float:none;display:flex;align-items:center;justify-content:flex-end;height:42px;margin:0 -14px 2px;padding:0 6px;background:linear-gradient(#1d1a17 70%,#1d1a1700)}.lv-top i{display:block;position:absolute;left:50%;top:9px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:#fff6}
+#live .lv-x{width:44px;min-height:38px;background:none;border-color:transparent;font-size:17px}
+#live section:not(#lv-around)>.lv-top+.lv-row,.lv-top+strong{margin-top:-34px!important;padding-right:52px;position:relative;z-index:4;pointer-events:none;display:flex;min-height:32px;align-items:center}.lv-top+.lv-row>button{pointer-events:auto}}
+@media(prefers-reduced-motion:reduce){#live section{transition:none}}
