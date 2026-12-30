@@ -60,6 +60,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `deep.js`: the wreck of the Titanic and the hermit crab beach. `node --max-old-space-size=7000 bake_deep.mjs` and `python bake_wonders_pics.py hermit` make their models
 - `show.js`: the show town, where everyone is acting except one man
 - `hunt.js`: Find the travelers. `ispy.js`: the I spy sets and rhymes; `stages.js` builds the nine places, `stagecraft.js` holds the building tools and `pieces.js` the small things to find
+- `venice.js`: Venice, with St Mark's Square, the Doge's Palace and the Rialto Bridge built by hand
 - `amazon.js`: the rainforest seen from its floor. `canopy.js`: rainforest seen from the air, used by the Amazon map views and round Machu Picchu
 - `ashlar.js`, `crust.js`: cut stone, and skins for stone, bark and wax that need no pictures
 - `kept.js`: lets a person copy their own home from their own computer to their own device. It stays on that device
