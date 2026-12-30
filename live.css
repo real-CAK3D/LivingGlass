@@ -142,3 +142,4 @@ button.lv-say{cursor:pointer}
 #lv-hunt li.is-found{color:#a9a294;text-decoration:line-through}#lv-hunt li.is-found::before{background:#ffd98a}
 #lv-hunt .lv-hunt-note:empty{display:none}#lv-hunt .lv-picks{margin:8px 0 0}
 #lv-hunt.is-shut>:not(.lv-row){display:none}
+.lv-keep .lv-need{display:flex;align-items:center;gap:10px;margin:7px 0}.lv-keep .lv-need span{flex:0 0 108px}.lv-keep meter{flex:1;min-width:0;height:12px}.lv-keep.is-low .lv-row span{color:#ffb37a}
