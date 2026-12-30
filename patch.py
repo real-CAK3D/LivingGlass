@@ -57,5 +57,24 @@ for old, new in [
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
+# The random pattern under the ground, snow, frost and leaves multiplied rounding errors. Phone chips round differently, so squares showed on lawns and glass there.
+# Whole numbers come out the same on every chip.
+MIX = 'n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }'
+for old, new in [
+    ('float wgHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+     'float wgHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; ' + MIX),
+    ('float wgHash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+     'float wgHash3(vec3 p) { uvec3 q = uvec3(ivec3(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u; ' + MIX),
+    # Winter lawns: olive and straw, still standing, with only a touch of rime. They were gray mud with half the blades gone.
+    ('col = mix(col, vec3(0.33, 0.28, 0.18) * (0.6 + 0.5 * tuft), winter * 0.6);',
+     'col = mix(col, mix(vec3(0.17, 0.2, 0.07), vec3(0.36, 0.3, 0.14), smoothstep(0.3, 0.72, nB * 0.5 + nC * 0.3 + nD * 0.2)) * (0.55 + 0.6 * tuft), winter * 0.85);'),
+    ('vec3(1.02, 1.06, 1.12), frost * 0.22);', 'vec3(1.02, 1.06, 1.12), frost * 0.08);'),
+    ('float rime = frost * (0.06 + 0.16 *', 'float rime = frost * (0.02 + 0.13 *'),
+    ('alive = step(rnd, 1.0 - winter * 0.5);', 'alive = step(rnd, 1.0 - winter * 0.12);'),
+    ('base = mix(base, vec3(0.5, 0.43, 0.29) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.8);',
+     'base = mix(base, mix(vec3(0.24, 0.3, 0.1), vec3(0.5, 0.42, 0.21), smoothstep(0.25, 0.8, nB * 0.5 + fract(rnd * 9.7) * 0.5)) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.88);'),
+]:
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
 s = 'var SH=null;' + s
 open('scene.js', 'w', encoding='utf8').write(s)

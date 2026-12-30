@@ -4550,8 +4550,8 @@ uniform mat4 uCameraWorld;
 
 vec2 fieldUV(vec2 xz) { return clamp((xz - uFieldMin) / uFieldSize, 0.0, 1.0); }
 
-float wgHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float wgHash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float wgHash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }
+float wgHash3(vec3 p) { uvec3 q = uvec3(ivec3(floor(p * 64.0 + 0.5))); uint n = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u; n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }
 float wgNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(wgHash(i), wgHash(i + vec2(1, 0)), u.x), mix(wgHash(i + vec2(0, 1)), wgHash(i + vec2(1, 1)), u.x), u.y);
@@ -4791,7 +4791,7 @@ TSurf terrainSurface(vec3 p, vec3 nG, float lift) {
   float damp = clamp(D.r * 0.9 + D.a * 0.7 + D.g * 0.3, 0.0, 1.0);
   col = mix(col, vec3(0.28, 0.14, 0.05) * (0.6 + 0.6 * tuft), autumn * smoothstep(0.4, 0.85, nB * 0.5 + nA * 0.3 + nD * 0.2) * 0.6);
   col = mix(col, vec3(0.12, 0.17, 0.05) * (0.6 + 0.6 * tuft), autumn * smoothstep(0.3, 0.7, damp + (nB - 0.5) * 0.5) * 0.65);
-  col = mix(col, vec3(0.33, 0.28, 0.18) * (0.6 + 0.5 * tuft), winter * 0.6);
+  col = mix(col, mix(vec3(0.17, 0.2, 0.07), vec3(0.36, 0.3, 0.14), smoothstep(0.3, 0.72, nB * 0.5 + nC * 0.3 + nD * 0.2)) * (0.55 + 0.6 * tuft), winter * 0.85);
   col = mix(col, mix(col, vec3(0.22, 0.2, 0.14), 0.55) * (0.8 + 0.4 * nD), alpine * 0.65);
   float rough = 0.92;
   float H = (tuft - 0.5) * 0.008 * fine;
@@ -4898,8 +4898,8 @@ TSurf terrainSurface(vec3 p, vec3 nG, float lift) {
   float frost = G.w * (1.0 - snow) * (1.0 - sub);
   frost *= 1.0 - 0.7 * smoothstep(0.1, 0.6, dot(nG, uSunDir)) * (1.0 - uNight);   // sunny slopes thaw first
   frost *= 0.75 + 0.25 * smoothstep(0.3, 0.7, nA);
-  float rime = frost * (0.06 + 0.16 * smoothstep(0.5, 0.85, nD * 0.6 + nC * 0.4)) * (1.0 - wet * 0.6);
-  col = mix(col, vec3(tLum(col)) * vec3(1.02, 1.06, 1.12), frost * 0.22);   // dulled, bluish
+  float rime = frost * (0.02 + 0.13 * smoothstep(0.5, 0.85, nD * 0.6 + nC * 0.4)) * (1.0 - wet * 0.6);
+  col = mix(col, vec3(tLum(col)) * vec3(1.02, 1.06, 1.12), frost * 0.08);   // dulled, bluish
   col = mix(col, vec3(0.6, 0.65, 0.7), rime);
 
   // ---- normal: micro relief, flat puddle mirrors dimpled by rain rings
@@ -6792,7 +6792,7 @@ vec2 vegBladeBend(out float H, out float gust, out float alive) {
 #else
   float stiff = 1.0;
   // winter: half the blades gone, the rest short dry straw; spring: fresh growth
-  alive = step(rnd, 1.0 - winter * 0.5);
+  alive = step(rnd, 1.0 - winter * 0.12);
   H *= mix(1.0, 0.62, winter) * mix(1.0, 0.9, autumn) * mix(1.0, 0.88, vegSpring() * (1.0 - rnd));
   H *= 1.0 - 0.55 * snowFlat;
   // drowned when the lake rises over the root
@@ -6836,7 +6836,7 @@ vec3 vegGrassAlbedo(vec4 G) {
   float straw = step(0.94 - 0.3 * autumn - 0.08 * smoothstep(0.7, 1.5, uSeason), fract(rnd * 17.9));
   base = mix(base, vec3(0.5, 0.42, 0.24) * (0.8 + 0.4 * fract(rnd * 5.3)), straw * 0.8);
   base = mix(base, vec3(0.42, 0.26, 0.1) * (0.8 + 0.4 * rnd), autumn * smoothstep(0.45, 0.85, nB * 0.6 + fract(rnd * 3.7) * 0.4) * 0.6);
-  base = mix(base, vec3(0.5, 0.43, 0.29) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.8);
+  base = mix(base, mix(vec3(0.24, 0.3, 0.1), vec3(0.5, 0.42, 0.21), smoothstep(0.25, 0.8, nB * 0.5 + fract(rnd * 9.7) * 0.5)) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.88);
   return base * 0.64;
 }
 #endif

@@ -1,6 +1,7 @@
 // Builds a landscape for the glass from a plain description, and swaps it with the original valley.
 // The ground, soil, grass, flowers, trees, rocks and water are the original's own code, stood on a different shape.
 // The original weather keeps working because rain, snow, fog and lightning all read ctx.terrain, which is updated here.
+import { lawn } from './lawn.js';
 import { raiseHomes } from './homes.js';
 import { EARTH_HEAD, earthOf, earthy } from './earth.js';
 import { realForest, treesReady } from './trees.js';
@@ -258,14 +259,14 @@ export class Diorama {
       height, ell: (x, z) => wetAt(x, z) ? .7 : 1 + far(x, z) / shoreW * .5, dry: far, plants: () => heroes, shore: r => desc.reeds === false || !edge.length ? null : edge[Math.floor(r() * edge.length)],
       rocks: () => (desc.rocks?.length ? desc.rocks : [[0, 0, .001]]).map(([x, z, r, moss = .3]) => ({ x, z, r, kind: 'rock', squash: .9, align: .4, waterY: wetAt(x, z) ? .1 : -10, moss })),
       blades: s => { const k = desc.blade ?? 1; if (k !== 1) for (let i = 0; i < s.length; i += 4) { s[i] *= k; s[i + 1] *= Math.sqrt(k) * .9; } },
-      suit: (x, z, kind) => { if (kind !== 'grass' && kind !== 'flower' || Math.abs(x) > 5.95 || Math.abs(z) > 3.95 || far(x, z) < .03) return 0; const g = (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1) * smooth(.4, .14, slope(x, z)); return kind === 'grass' ? g : g * (desc.flowers ?? .5) * smooth(.2, .05, slope(x, z)); },
+      suit: (x, z, kind) => { if (kind !== 'grass' && kind !== 'flower' || Math.abs(x) > 5.95 || Math.abs(z) > 3.95 || far(x, z) < .03 || desc.turf !== undefined) return 0; const g = (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1) * smooth(.4, .14, slope(x, z)); return kind === 'grass' ? g : g * (desc.flowers ?? .5) * smooth(.2, .05, slope(x, z)); },
     };
     this.bake(desc, H, false);
     // ground, soil and stones
     const land = new K.XE(ctx); ctx.modules.terrain = land; if (desc.finer) this.refine(land.mesh.geometry, desc); group.add(land.mesh, land.skirt, land.rockMesh); this.trash.push(land.masks.texture);
     if (desc.bare) { const m = land.masks; for (let j = 0; j < m.resZ; j++) for (let i = 0; i < m.resX; i++) { const q = j * m.resX + i; m.staticBare[q] = Math.max(m.staticBare[q], desc.bare(m._x(i), m._z(j))); } m.bare.set(m.staticBare); m._pack(); }
     this.lamps = this.lampSpots(desc); const light = this.lightSheet(desc);
-    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
+    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light); if (desc.turf) lawn(this, group, desc, sheet.texture, land.masks.texture);
     const earth = earthOf(desc.name); if (earth) Object.assign(U, { earthTex: { value: earth.texture }, earthTile: { value: earth.tile } });
     // boulders seen close: hairline cracks that wander and fade in place of drawn lines, a rougher grain, and speckled lichen in place of patches
     const boulder = f => { for (const [a, b] of [['float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * step(0.35, fract(seed * 11.3));', 'float crack = (1.0 - smoothstep(0.0, 0.012, cr + abs(n2 - 0.5) * 0.05)) * step(0.55, fract(seed * 11.3)) * 0.5 * fine;'], ['vec3 col = base * (0.76 + 0.34 * n1 + 0.14 * (n2 - 0.5));', 'vec3 col = base * (0.62 + 0.44 * n1 + 0.34 * (n2 - 0.5) + 0.3 * (n3 - 0.5) * fine);'], ['smoothstep(0.66, 0.7, wgNoise3(sp * 16.0))', 'smoothstep(0.55, 0.78, wgNoise3(sp * 16.0) * 0.6 + n3 * 0.45) * 0.8'], ['(n2 - 0.5) * 0.004 + (n3 - 0.5) * 0.0015 * fine', '(n2 - 0.5) * 0.009 + (n3 - 0.5) * 0.0036 * fine']]) { if (!f.includes(a)) console.warn('boulder: not found', a.slice(0, 40)); f = f.replace(a, b); } return f; };
@@ -435,15 +436,19 @@ export class Diorama {
     for (const x of [-.31, .31]) for (const z of [-.17, .17]) car.box(x, 0, z, .17, .15, .07, hex(0x0c0c0d));
     for (const z of [-.13, .13]) { car.box(.495, .15, z, .02, .05, .08, hex(0xfff2d0), 0, -2); car.box(-.495, .16, z, .02, .045, .08, hex(0xc01810), 0, -2); }
     const COLORS = [0xb8bcc0, 0xe8e8e4, 0x26292d, 0x8c1f1a, 0x24466e, 0x4e5a50, 0xc9b48a, 0x6b7075, 0xf0f0ee, 0x15171a];
-    if (desc.parked?.length) { const p = add(new T.InstancedMesh(car.geometry(), this.solid, desc.parked.length)), o = new T.Object3D(), c = new T.Color(); desc.parked.forEach(([x, z, t], i) => { o.position.set(x, this.height(x, z) + .003, z); o.rotation.set(0, -t, 0); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
+    // real cars where the scene brings them: the parked ones nearest the middle, and all that drive
+    const kit = desc.realCars?.(this), names = kit ? Object.keys(kit.long) : [], fleet = list => { const by = new Map(), one = new T.Object3D(), put = new Map(); list.forEach((q, i) => { const n = names[Math.floor(rnd() * names.length)]; by.set(n, [...(by.get(n) || []), i]); }); for (const [n, l] of by) { const k = add(new T.InstancedMesh(kit.shape(n), kit.skin, l.length)); k.frustumCulled = false; k.castShadow = k.receiveShadow = true; l.forEach((i, j) => put.set(i, [k, j, kit.long[n] * m])); } return (i, x, y, z, t, on = true) => { const [k, j, long] = put.get(i); one.position.set(x, y, z); one.rotation.set(0, t, 0); one.scale.setScalar(on ? long : 1e-5); one.updateMatrix(); k.setMatrixAt(j, one.matrix); k.instanceMatrix.needsUpdate = true; }; };
+    let boxes = desc.parked || []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(20, 40, 70), real = near.slice(0, most), put = fleet(real); boxes = near.slice(most); real.forEach(([x, z, t], i) => put(i, x, this.height(x, z) + .003, z, -t)); }
+    if (boxes.length) { const p = add(new T.InstancedMesh(car.geometry(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { o.position.set(x, this.height(x, z) + .003, z); o.rotation.set(0, -t, 0); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
     if (!count) return;
     const mesh = add(new T.InstancedMesh(car.geometry(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
     for (let i = 0; i < count; i++) { let k = rnd() * total, w = ways[0]; for (const r of ways) { if ((k -= r.len) < 0) { w = r; break; } } cars.push({ car: true, pos: new T.Vector3(), w, s: rnd() * w.len, dir: rnd() < .5 ? 1 : -1, v: Math.max(9 * m, .09) * (.8 + rnd() * .5) }); mesh.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }
+    const steer = kit && fleet(cars); if (steer) mesh.visible = false;
     this.cars = cars; this.tickers.push(dt => { cars.forEach((q, i) => {
       q.s += q.v * q.dir * dt * (look.traffic && q.f != null ? clamp(q.f, .07, 1) : 1); if (q.s > q.w.len || q.s < 0) { const go = joint(ways, q.w, q.s < 0 ? q.w.pts[0] : q.w.pts.at(-1), .12, rnd); if (go) Object.assign(q, go); else { const n = ways[Math.floor(rnd() * ways.length)]; q.w = n; q.dir = rnd() < .5 ? 1 : -1; q.s = q.dir > 0 ? 0 : n.len; } }
       const { pts, s, w } = q.w; let j = 1; while (j < s.length - 1 && s[j] < q.s) j++; q.f = pts.flow?.[j - 1] ?? null; const a = pts[j - 1], b = pts[j], f = clamp((q.s - s[j - 1]) / (s[j] - s[j - 1] || 1), 0, 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l * q.dir, dz = (b[1] - a[1]) / l * q.dir;
       const x = lerp(a[0], b[0], f) - dz * w * .23, z = lerp(a[1], b[1], f) + dx * w * .23, inside = Math.abs(x) < 5.9 && Math.abs(z) < 3.9;
-      o.position.set(x, this.over(x, z) + .004 + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0), z); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.setScalar(inside ? L : 1e-5); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
+      o.position.set(x, this.over(x, z) + .004 + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0), z); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.setScalar(inside ? L : 1e-5); o.updateMatrix(); if (steer) steer(i, o.position.x, o.position.y, z, Math.atan2(-dz, dx), inside); else mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
   }
   update(dt) {
     if (!this.group) return;
