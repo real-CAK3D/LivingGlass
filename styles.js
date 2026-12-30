@@ -5,6 +5,7 @@ import { fleet } from './boats.js';
 import { spray } from './wet.js';
 import { mine } from './look.js';
 import { firs } from './jay.js';
+import { canopy } from './canopy.js';
 import { gondola as realGondola, gondolaReady } from './gondola.js';
 const H = l => l.map(hex), O3 = [0, 0, 0], shade = (c, k) => c.map(v => v * k), SEA = .1;
 const sight = (d, x, y, z, name, fact, big = 1.4) => { d.cars = [...(d.cars || []), { live: true, car: true, big, pos: new d.T.Vector3(x, y, z), name, fact }]; };
@@ -101,7 +102,7 @@ export const STYLES = {
   antarctica: { base: '#eef4f8', bare: true, wild: true, space: 1.05, tall: 1.5, across: { block: 1500, area: 4000, town: 9000 }, names: 5 },
   iceland: { trees: .02, tall: 1.2, across: { block: 420, area: 1100, town: 3200 }, names: 6, at: { block: [64.3127, -20.3009, 'Strokkur, Iceland'] } },
   machu: { woods: true, tall: 1, house: ruin, small: true, floor: r => 2.6 + r() * .9, steps: { block: 3.4, area: 6 }, trees: { block: .1, area: .3 }, space: { town: 1 }, across: { block: 360, area: 900, town: 4500 }, names: 6, at: { block: [-13.16325, -72.5449], area: [-13.1636, -72.5451] } },
-  amazon: { woods: true, wild: true, space: 1.35, tall: 2, across: { block: 2500, area: 5000, town: 10000 }, names: 5, at: { block: [-3.3560, -60.2100, 'The Amazon near Manaus'], area: [-3.1390, -59.9000, 'Meeting of the Waters, Amazon'], town: [-2.6300, -60.9500, 'Anavilhanas islands, Rio Negro'] } },
+  amazon: { woods: true, wild: true, canopy: true, noCars: true, river: { sigma: 'vec3(.6, .95, 1.9)', hue: 'vec3(.1, .07, .03)', veil: 1.3 }, rim: [.2, .12, .06], extras(group, d, q) { canopy(group, d, q.crowns, q.ground); }, space: .9, sat: .5, tall: 2, across: { block: 2500, area: 5000, town: 10000 }, names: 5, at: { block: [-3.3560, -60.2100, 'The Amazon near Manaus'], area: [-3.1390, -59.9000, 'Meeting of the Waters, Amazon'], town: [-2.5000, -60.8200, 'Anavilhanas islands, Rio Negro'] } },
   serengeti: { base: '#a58f55', bare: true, wild: true, space: .95, sat: .55, sparse: .05, forest: .22, tall: 2, across: { block: 2500, area: 5000, town: 10000 }, names: 5 },
 };
 Object.assign(STYLES, {

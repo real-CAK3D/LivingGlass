@@ -5,6 +5,7 @@ import { people, sight, scatter, plume } from './world.js';
 import { roam } from './beasts.js';
 import { ridged } from './erosion.js';
 import { mine } from './look.js';
+import { moai } from './rapanui.js';
 import { petra, ellora, christ, colosseum } from './carved.js';
 const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, G = 64;
 const painted = (g, w, h, f) => { const c = document.createElement('canvas'); c.width = 1080; c.height = 720; const q = c.getContext('2d'), m = q.createImageData(1080, 720); for (let j = 0; j < 720; j++) for (let i = 0; i < 1080; i++) { const [r, k, b, a] = f(((i + .5) / 1080 - .5) * 12, ((j + .5) / 720 - .5) * 8); m.data.set([r, k, b, 255 * clamp(a, 0, 1)], (j * 1080 + i) * 4); } q.putImageData(m, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, w, h); };
@@ -39,13 +40,5 @@ export function angkor() {
 
 // ---------- the moai quarry on Easter Island ----------
 const HEADS = [[-.6, .5, 2.5, .5, .05], [1.55, -.35, 2.05, .3, -.08], [-2.75, -.5, 2.2, .65, .1], [3.35, .75, 1.75, .1, .06], [-4.2, 1.15, 1.6, .8, -.05], [.45, -1.9, 1.7, .45, .12], [-1.5, -2.15, 1.45, .7, -.1], [2.7, -2.1, 1.4, .2, .04], [4.7, -.95, 1.35, .5, .1], [-3.6, -2.35, 1.25, .35, .08], [2.3, 2.2, 1.3, .55, -.12]];
-export function moai() {
-  const rnd = random(8), hill = (x, z) => { const up = smooth(3.2, -4, z), n = (fbm(x * .5 + 2, z * .5, 5) - .5); return Math.max(-.35, .42 + up * 1.75 + n * .55 + smooth(-2.5, -3.7, z + n * .8) * (1.9 + ridged(x * .6, z * .6, 4) * 1) * smooth(5.6, 3, Math.abs(x + .6)) - smooth(3.3, 5.6, x + z * .55) * 1.2); };
-  return scene('moai', { unit: .33, ground: hill, blade: .34, grass: (x, z) => hill(x, z) > .22 ? 1 - smooth(-2.5, -3.2, z) * .8 : 0, bare: (x, z) => smooth(-2.3, -3.1, z) * .8 + (HEADS.some(h => Math.hypot(x - h[0], z - h[1]) < h[2] * .2) ? .6 : 0), flowers: .03, rocks: scatter(rnd, 500, 70, (x, z) => HEADS.every(h => Math.hypot(x - h[0], z - h[1]) > h[2] * .28) ? [x, z, .03 + rnd() ** 3 * .2, 0] : null), view: { theta: .3, phi: 1.24, radius: 11.4, target: [-.1, 1.4, -.2] }, closeUp: { theta: .75, phi: 1.4, radius: 4.6, target: [-.7, 1.7, .4] },
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const n = fbm(x * 3, z * 3, 5), cliff = smooth(-2.4, -3.1, z), v = .75 + n * .5; return [...[118, 116, 58].map((c, i) => lerp(c, [128, 108, 84][i], clamp(cliff + smooth(.55, .7, n) * .6, 0, 1)) * v), .85]; }),
-    extras: (group, d) => { const m = models('moai'), T = d.T; if (m) { const list = HEADS.slice(0, d.ctx.quality.pick(6, 9, 11)), skin = outdoors(d.ctx, { color: new T.Color(1.12, 1.02, .88) }), o = new T.Object3D(); for (const [g, mat] of m.shapes('moai')) { const q = new T.InstancedMesh(g, skin(mat), list.length); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; list.forEach(([x, z, h, turn, lean], i) => { o.position.set(x, d.height(x, z) - h * .13, z); o.rotation.set(lean, turn + 1.3, lean * .7, 'YXZ'); o.scale.setScalar(h); o.updateMatrix(); q.setMatrixAt(i, o.matrix); }); group.add(q); } }
-      people(group, d, { ways: [[[-5.2, 2.6], [-2.4, 2.1], [.4, 2.3], [1.4, 1.1], [3, 2.6]]], n: 6, tall: .5, wide: .1, spots: [[-1.7, 1.7, 2.6], [-1.35, 1.8, 2.9], [2.4, .9, 3.6]] }); sight(d, -.6, 3.1, .5, 'Moai', 'This is a photo scan of a real statue in the quarry at Rano Raraku. These are not only heads: their bodies go down under the soil, up to 20 ft deep.', 1.8); sight(d, -.4, 3.5, -3, 'The quarry', 'Nearly all of the island\'s 900 or so statues were cut from this volcano. Almost 400 never left it. The largest would have stood 69 ft tall.', 2.2); } });
-}
-
 export const MONUMENTS = { stonehenge: ['Stonehenge', stonehenge], petra: ['Petra', petra], ellora: ['Kailasa Temple, Ellora', ellora], angkor: ['Angkor Wat', angkor], moai: ['Easter Island', moai], christ: ['Christ the Redeemer', christ], colosseum: ['Colosseum', colosseum] };
-export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['crowd'], ellora: ['crowd'], angkor: ['angkor', 'crowd'], moai: ['moai', 'crowd'], christ: ['crowd'], colosseum: ['crowd'] };
+export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['crowd'], ellora: ['crowd'], angkor: ['angkor', 'crowd'], moai: ['crowd'], christ: ['crowd'], colosseum: ['crowd'] };

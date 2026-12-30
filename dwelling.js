@@ -1,7 +1,8 @@
 // Houses built by hand from photos. The descriptions (where the house stands and its parts, in metres) are the owner's own data: the PC server hands them out
 // from a folder outside this project, so without that server there are none and the map's own outline is used.
 import { hex } from './diorama.js';
-let asked; export const ownHomes = () => asked ||= fetch('/api/homes', { signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.json() : []).then(l => Array.isArray(l) ? l : []).catch(() => []);
+import { own } from './kept.js';
+let asked; export const ownHomes = () => asked ||= own('/api/homes').then(l => Array.isArray(l) ? l : []).catch(() => []);
 /** Builds one house. u runs along the front, v goes from the street to the back, y is up; [x, z] is the middle of the front, m and up are glass units per metre. */
 export function raise(s, h, x, z, base, m, up) {
   const c = Math.cos(h.turn), q = Math.sin(h.turn), at = (u, v) => [x + (u * c - v * q) * m, z + (u * q + v * c) * m], P = (u, v, y) => { const [a, b] = at(u, v); return [a, base + y * up, b]; }, col = v => hex(parseInt(v, 16)), shrubs = [], eaves = [];

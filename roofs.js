@@ -2,10 +2,11 @@
 // Each building has its own metres: u and v along its walls, turned by t from east, heights above its ground.
 import { N, Z } from './mapdata.js';
 import { hex, lerp } from './diorama.js';
+import { own } from './kept.js';
 const R = 20037508.342789244, S = 2 * R / N, asked = new Map();
 /** The surveyed squares among a list of map squares, or null. */
 export async function survey(list) {
-  const got = await Promise.all(list.map(([x, y]) => { const k = x + '_' + y; if (!asked.has(k)) asked.set(k, fetch(`/api/roofs?x=${x}&y=${y}`, { signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null).then(j => j?.homes ? j : null).catch(() => { asked.delete(k); return null; })); return asked.get(k); }));
+  const got = await Promise.all(list.map(([x, y]) => { const k = x + '_' + y; if (!asked.has(k)) asked.set(k, own(`/api/roofs?x=${x}&y=${y}`, 15000).then(j => j?.homes ? j : null).catch(() => { asked.delete(k); return null; })); return asked.get(k); }));
   if (!got.some(Boolean)) return null;
   const homes = {}, trees = []; got.forEach((q, i) => { if (!q) return; Object.assign(homes, q.homes); trees.push(q.trees); }); return { homes, trees, whole: got.every(Boolean) };
 }

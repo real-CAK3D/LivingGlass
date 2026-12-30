@@ -50,8 +50,8 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `life.js`: cause and effect. Scenes report what happens (`happen('look' or 'scare', …)`), people and animals ask what to make of it. `talk.js`: the speech bubbles. `chatter.js`: what the plants say, and the colors for how each one is doing. `volcano.js` has `Streams`: which lava streams run, and when.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
 - `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. Their animals are made here, except the ants. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
-- `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand, and Chichén Itzá round a photo scan of the real pyramid. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
-- `monuments.js`: Stonehenge, Angkor Wat and the moai, each round a photo scan of the real thing
+- `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand. `chichen.js`: Chichén Itzá built from its measurements, nine terraces and 91 steps a side. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
+- `monuments.js`: Stonehenge and Angkor Wat, each round a photo scan of the real thing. `rapanui.js`: the fifteen statues of Ahu Tongariki, carved here. `machu.js`: Machu Picchu, with its terraces and houses
 - `carved.js`: Petra, the Kailasa temple at Ellora, Christ the Redeemer and the Colosseum, built piece by piece from their real shapes
 - `care.js`: food, water and cleaning for the hamsters, hermit crabs, ants, worms and bees; it runs down in real time and is kept on the device only
 - `nests.js`, `hamsters.js`: the ant farm, worm farm, beehive and hamster house, all drawn by `shapes.js`
@@ -59,7 +59,10 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `stored.js`: where the models are read from. The public site on Vercel leaves out the `models` folder and reads it from this project's GitHub Pages, https://real-cak3d.github.io/LivingGlass/models/ ; on the PC they come from the folder itself
 - `deep.js`: the wreck of the Titanic and the hermit crab beach. `node --max-old-space-size=7000 bake_deep.mjs` and `python bake_wonders_pics.py hermit` make their models
 - `show.js`: the show town, where everyone is acting except one man
-- `hunt.js`: the two searching games, Find the travelers and I spy
+- `hunt.js`: Find the travelers. `ispy.js`: the I spy sets and rhymes; `stages.js` builds the nine places, `stagecraft.js` holds the building tools and `pieces.js` the small things to find
+- `amazon.js`: the rainforest seen from its floor. `canopy.js`: rainforest seen from the air, used by the Amazon map views and round Machu Picchu
+- `ashlar.js`, `crust.js`: cut stone, and skins for stone, bark and wax that need no pictures
+- `kept.js`: lets a person copy their own home from their own computer to their own device. It stays on that device
 - `ice.js`: ice cliffs, icebergs and basalt columns as solid shapes
 - `where.js`: the real spot behind each scene. Local shows the weather, time and sky there; Live shows yours
 - `beasts.js`: camels, elephants, giraffes, zebras, penguins and macaws, built and moved by code. `skiers.js`: the skiers and snowboarders, made the same way

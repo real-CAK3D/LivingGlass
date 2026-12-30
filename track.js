@@ -1,4 +1,5 @@
 // Where you are, for the figure on the map. The phone's GPS is smoothed here and stays here: nothing in this file sends a position anywhere.
+import { own } from './kept.js';
 const KEY = 'weatherglass.me.v1', EARTH = 111320, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const apart = (a, b) => Math.hypot((a.lat - b.lat) * EARTH, (a.lon - b.lon) * EARTH * Math.cos(a.lat * Math.PI / 180));   // metres
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -6,7 +7,7 @@ export class Track {
   constructor() { this.set = { on: true, who: 10, car: 'sedan', paint: '#2f6fb3', dog: true, coat: '#c9a56b', places: [], parked: null, ...read() }; this.at = null; this.mode = 'still'; this.speed = 0; this.acc = 0; this.since = 0; this.slow = 0; this.fast = 0; this.trail = []; this.error = ''; this.own = null; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.set)); } catch {} }
   /** the owner's own settings, if the PC server has some; anything chosen on this device wins */
-  async mine() { if (this.asked) return; this.asked = true; try { const r = await fetch('/api/me', { signal: AbortSignal.timeout(6000) }), o = r.ok ? await r.json() : null; if (!o || !o.places) return; const had = read(); this.own = o; for (const k of ['who', 'car', 'paint']) if (o[k] !== undefined && had[k] === undefined) this.set[k] = o[k]; if (o.dog && had.coat === undefined) this.set.coat = o.dog.coat; } catch {} }
+  async mine() { if (this.asked) return; this.asked = true; try { const o = await own('/api/me'); if (!o || !o.places) return; const had = read(); this.own = o; for (const k of ['who', 'car', 'paint']) if (o[k] !== undefined && had[k] === undefined) this.set[k] = o[k]; if (o.dog && had.coat === undefined) this.set.coat = o.dog.coat; } catch {} }
   get places() { return [...this.set.places, ...(this.own?.places || []).filter(p => !this.set.places.some(q => q.kind === p.kind))].map(p => ({ ...p, lat: p.at[0], lon: p.at[1] })); }
   start() { if (this.id !== undefined || !navigator.geolocation || !isSecureContext) return; this.id = navigator.geolocation.watchPosition(p => this.feed({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, speed: p.coords.speed, heading: p.coords.heading, t: p.timestamp / 1000 }), e => { this.error = e.code === 1 ? 'Location is blocked for this page.' : 'Waiting for a location.'; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }); }
   stop() { if (this.id !== undefined) navigator.geolocation.clearWatch(this.id); this.id = undefined; }
