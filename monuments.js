@@ -5,6 +5,7 @@ import { people, sight, scatter, plume } from './world.js';
 import { roam } from './beasts.js';
 import { ridged } from './erosion.js';
 import { mine } from './look.js';
+import { petra, ellora, christ, colosseum } from './carved.js';
 const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, G = 64;
 const painted = (g, w, h, f) => { const c = document.createElement('canvas'); c.width = 1080; c.height = 720; const q = c.getContext('2d'), m = q.createImageData(1080, 720); for (let j = 0; j < 720; j++) for (let i = 0; i < 1080; i++) { const [r, k, b, a] = f(((i + .5) / 1080 - .5) * 12, ((j + .5) / 720 - .5) * 8); m.data.set([r, k, b, 255 * clamp(a, 0, 1)], (j * 1080 + i) * 4); } q.putImageData(m, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, w, h); };
 /** a scan standing in the glass: k units wide, its middle at (x, z), lifted by y. Gives the land under and round it */
@@ -27,27 +28,6 @@ export function stonehenge() {
       sight(d, -.9, 1.75, .1, 'Stonehenge', 'This is a photo scan of the real stones. The big ones came from about 15 miles away and weigh around 25 tons each. They went up about 4,500 years ago.', 2); sight(d, .1, 1.1, .9, 'The bluestones', 'The smaller stones were brought from Wales, about 150 miles away.', 1.2); sight(d, -2.2, 1.35, -.6, 'The solstice', 'At the summer solstice the sun rises in line with the way in. At the winter solstice it sets on the opposite side.', 1.4); } });
 }
 
-// ---------- Petra ----------
-export function petra() {
-  const k = 7.3, X = .3, Zc = -1.35, wall = (x, z) => { const n = (ridged(x * .5 + 2, z * .5, 4) - .5) * 1.1 + (fbm(x * 1.7, z * 1.7, 4) - .5) * .9, open = Math.abs(x - .25 + sin(z * .9) * .35) - lerp(1.35, 2.75, smooth(-1.7, 1.2, z)) - n * .45, back = -z - 1.95 - n * .3, q = Math.max(open, back); return { q, n }; };
-  const ground = (x, z) => { const { q, n } = wall(x, z), step = noise(x * 1.3, z * 1.3) * .5, top = 4.6 + n * .9 + step - smooth(1.5, 4, z) * 2.1; return .3 + (fbm(x, z, 4) - .5) * .1 + (top + .5) * (smooth(0, .3, q) * .62 + smooth(.32, .85, q) * .38); }, rnd = random(9);
-  return scene('petra', { unit: .15, ground, rim: [.68, .47, .34], view: { theta: .22, phi: 1.3, radius: 12.4, target: [.1, 2.3, -.4] }, closeUp: { theta: .3, phi: 1.42, radius: 5.6, target: [.15, 2, -1] }, rocks: scatter(rnd, 700, 60, (x, z) => { const { q } = wall(x, z); return q < -.12 && q > -.7 ? [x, z, .04 + rnd() ** 3 * .16, 0] : null; }),
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const { q } = wall(x, z), y = ground(x, z), n = fbm(x * 5, z * 5, 5), band = sin(y * 13 + fbm(x * 1.6, z * 1.6 + y, 4) * 9) * .5 + .5, cliff = smooth(-.05, .12, q), v = .72 + n * .5; const rock = [lerp(150, 196, band) * v, lerp(98, 146, band * .85) * v, lerp(68, 106, band) * v], sand = [206 * v, 164 * v, 124 * v]; return [...sand.map((c, i) => lerp(c, rock[i], cliff)), 1]; }),
-    extras: (group, d) => { const m = models('petra'); if (m) { const o = m.still('petra', outdoors(d.ctx, { color: new d.T.Color(1.75, 1.4, 1.22) })); o.scale.setScalar(k); o.position.set(X, -.2, Zc); o.rotation.y = 2.487; group.add(o); }
-      people(group, d, { ways: [[[.4, 3.8], [.2, 2.4], [-.3, 1.4], [.3, .7]], [[-1.4, 2.6], [.6, 1.7], [1.9, 2.5]]], n: 22, tall: .27, wide: .3, spots: [[-.7, 1.1, 3.1], [-.5, 1.2, 3.4], [1.2, 1.3, 3], [.5, 1.9, 2.9]] }); roam(group, d, 'saddled', [{ x: 1.5, z: 2.1, r: .1, turn: 2.6 }, { x: 1.9, z: 2.6, r: .1, turn: 2.2 }, { x: -1.3, z: 2.3, r: .1, turn: .6 }], .15, { may: (x, z) => wall(x, z).q < -.4 });
-      sight(d, .1, 5.2, -.6, 'The Treasury', 'This is a photo scan of the real front. The Nabataeans carved it from the top down, straight out of the cliff, about 2,000 years ago. It is about 130 ft tall, and it was a royal tomb.', 2.4); sight(d, .1, 4.4, -.5, 'The urn', 'People thought it was full of gold and shot at it. The bullet marks are still there. It is solid stone.', 1.2); } });
-}
-
-// ---------- Kailasa temple, Ellora ----------
-export function ellora() {
-  const s = site('ellora', { k: 11.9, y: .02 }), rnd = random(11), out = (x, z) => 1 - smooth(0, .5, s.inside(x, z));
-  return scene('ellora', { unit: .05, ground: (x, z) => Math.max(.16, s.land(x, z) + out(x, z) * (fbm(x * .8, z * .8, 4) - .5) * .22), blade: .22, grass: (x, z) => .45 * out(x, z), bare: () => .8, view: { theta: .12, phi: .98, radius: 12.6, target: [-.4, 1.3, .2] }, closeUp: { theta: .02, phi: 1.05, radius: 6, target: [-2.1, 1.1, .3] },
-    trees: scatter(rnd, 2500, 60, (x, z) => out(x, z) > .9 && noise(x, z) > .35 ? [x, z, .22 + rnd() * .22, 1, rnd()] : null),
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const [r, c, b] = s.colour(x, z), n = .8 + (fbm(x * 3, z * 3, 5) - .5) * .7 + noise(x * 18, z * 18) * .12; return [r * n * .86, c * n * .74, b * n * .6, .96]; }),
-    extras: (group, d) => { s.stand(group, d, { color: [.92, .88, .82] }); people(group, d, { ways: [[[-1.2, 3.7], [-1.7, 3.2], [-2.1, 2.7]], [[.6, 3.7], [-.4, 3.4], [-1.6, 3.3]]], n: 30, tall: .085, wide: .1, spots: Array.from({ length: 12 }, () => [-2.4 + rnd() * 1.6, 3.1 + rnd() * .6]) });
-      sight(d, -2.1, 2.5, -.2, 'Kailasa temple', 'It was not built. It was carved from the top down out of one piece of mountain, about 1,250 years ago. By common estimates 200,000 tons of rock or more were cut away.', 2.4); sight(d, -2.1, 1.2, 2, 'The gateway', 'Two storeys high, and part of the same rock as everything behind it. Life-size elephants stand in the courtyard.', 1.3); sight(d, 3.4, 1.9, 0, 'More caves', 'There are 34 main caves here, cut by Buddhists, Hindus and Jains side by side.', 1.6); } });
-}
-
 // ---------- Angkor Wat ----------
 export function angkor() {
   const k = 7.7, s = site('angkor', { k, y: -.1, sink: .05 }), rnd = random(21), off = x => Math.abs(x) - 3.72, moat = x => smooth(.02, .16, off(x)) * smooth(1.18, 1.02, off(x));
@@ -67,25 +47,5 @@ export function moai() {
       people(group, d, { ways: [[[-5.2, 2.6], [-2.4, 2.1], [.4, 2.3], [1.4, 1.1], [3, 2.6]]], n: 6, tall: .5, wide: .1, spots: [[-1.7, 1.7, 2.6], [-1.35, 1.8, 2.9], [2.4, .9, 3.6]] }); sight(d, -.6, 3.1, .5, 'Moai', 'This is a photo scan of a real statue in the quarry at Rano Raraku. These are not only heads: their bodies go down under the soil, up to 20 ft deep.', 1.8); sight(d, -.4, 3.5, -3, 'The quarry', 'Nearly all of the island\'s 900 or so statues were cut from this volcano. Almost 400 never left it. The largest would have stood 69 ft tall.', 2.2); } });
 }
 
-// ---------- Christ the Redeemer ----------
-export function christ() {
-  const k = 6.2, X = -1.2, Z = -.45, Y = -.35, s = site('christ', { k, x: X, y: Y, z: Z, sink: .1 }), rnd = random(31), loaf = (x, z) => { const r = Math.hypot((x - 4.6) / .62, (z - .6) / .78); return 1.75 * Math.max(0, 1 - r ** 2.6) ** .6 + .62 * Math.max(0, 1 - Math.hypot((x - 3.75) / .75, (z - 1.05) / .6) ** 2.2) ** .7; };
-  const land = (x, z) => { const away = 1 - s.inside(x, z), dx = Math.max(0, Math.abs(x - X) - 2.72), dz = Math.max(0, Math.abs(z - Z) - 2.78), q = Math.hypot(dx, dz), shore = 2.5 + (fbm(x * .7, z * .7, 4) - .5) * 1.6; let y = s.land(x, z); if (away) { y = lerp(y, .26 + (fbm(x * 1.3, z * 1.3, 4) - .4) * .5, smooth(0, 1.5, q)); y = lerp(y, -.3, smooth(shore - .8, shore, q - (x > 0 ? 0 : 3))); } return Math.max(y, x > 2.8 ? .06 + loaf(x, z) - .1 : -9, -.3); };
-  const homes = []; for (let i = 0; i < 2600 && homes.length < 230; i++) { const x = (rnd() - .5) * 11.6, z = (rnd() - .5) * 7.6, y = land(x, z), e = .12; if (y < .16 || y > .62 || s.inside(x, z) > .02 || Math.abs(land(x + e, z) - y) > .07 || Math.abs(land(x, z + e) - y) > .07 || homes.some(h => Math.hypot(h[0] - x, h[1] - z) < .16) || loaf(x, z) > .02) continue; homes.push([x, z, y, rnd()]); }
-  const solids = new Solid(); for (const [x, z, y, r] of homes) { const h = .07 + r ** 3 * .32, c = [hex(0xe8e0d0), hex(0xd8c8a8), hex(0xf0ece4), hex(0xc9a080), hex(0xb8c4c8)][Math.floor(r * 97) % 5]; solids.box(x, y - .06, z, .07 + r * .05, h + .06, .07 + (r * 7 % 1) * .05, c, r * .3, 1 + Math.floor(r * 30), .02); }
-  return scene('christ', { unit: .02, solids, ground: land, blade: .16, grass: () => .4, bare: () => .5, view: { theta: .5, phi: 1.18, radius: 13, target: [-.2, 2.5, 0] }, closeUp: { theta: .75, phi: 1.25, radius: 4, target: [-.55, 5.2, -.55] },
-    trees: scatter(rnd, 30000, 2600, (x, z) => { const y = land(x, z); return y > .2 && s.inside(x, z) < .02 && loaf(x, z) < 1.1 && homes.every(h => Math.hypot(h[0] - x, h[1] - z) > .1) ? [x, z, .13 + rnd() * .15, rnd() < .9 ? 1 : 5, rnd()] : null; }),
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const y = land(x, z), n = .75 + fbm(x * 5, z * 5, 4) * .5, q = loaf(x, z), rock = smooth(.3, .7, q) * smooth(.8, 1.6, Math.abs(land(x + .05, z) - y) / .05 + Math.abs(land(x, z + .05) - y) / .05), beach = smooth(.24, .15, y); const c = [44, 58, 30].map((v, i) => lerp(lerp(v, [128, 116, 102][i], rock), [226, 208, 168][i], beach) * n); return [...c, .95]; }),
-    extras: (group, d) => { s.stand(group, d, { color: [1.02, 1.04, .9] }); plume(group, d, { at: [[-1.5, 3.3, -1], [.6, 2.6, .4], [-2.6, 2, 1]], n: 90, up: .15, wide: 1.2, size: .8, speed: .05, alpha: .1, drift: 1.4, on: () => clamp(.2 + (d.ctx.world.humidity || .5) * .9, 0, 1) }); const top = Y + k;
-      sight(d, -.6, top + .1, -.6, 'Christ the Redeemer', 'This is a photo scan of the real statue and its mountain, Corcovado. It is 98 ft tall without its base, and the arms reach 92 ft. It is struck by lightning several times a year.', 1.6); sight(d, 4.6, 1.9, .6, 'Sugarloaf', 'The rock at the mouth of the bay, 1,299 ft high. This one is drawn by hand and stands much closer than in life.', 1.6); sight(d, 2.6, .5, 2.8, 'Rio de Janeiro', 'The city fills every flat piece of ground between the mountains and the sea.', 1.4); } });
-}
-
-// ---------- the Colosseum ----------
-export function colosseum() {
-  const s = site('colosseum', { k: 11.95, y: .02, sink: .03 }), rnd = random(17);
-  return scene('colosseum', { unit: .036, ground: (x, z) => Math.max(.16, s.land(x, z)), view: { theta: .3, phi: 1.02, radius: 12.2, target: [-.1, .9, 0] }, closeUp: { theta: .25, phi: 1.12, radius: 6, target: [-.2, 1.1, 0] }, trees: scatter(rnd, 800, 20, (x, z) => s.inside(x, z) < .02 ? [x, z, .3 + rnd() * .2, 1, rnd()] : null),
-    paint: (g, w, h) => painted(g, w, h, (x, z) => { const [r, c, b] = s.colour(x, z), n = .85 + (fbm(x * 3, z * 3, 4) - .5) * .5; return [r * n * .95, c * n * .9, b * n * .78, 1]; }),
-    extras: (group, d) => { s.stand(group, d, { color: [1.02, .9, .74] }); people(group, d, { ways: [round(-.2, 0, 3.55, 2.75), [[-5.6, 1.6], [-4.2, 1.9], [-3.4, 1.7]]], n: 60, tall: .066, wide: .16 }); sight(d, -.2, 2.9, 0, 'The Colosseum', 'This is a photo scan of the real one and the streets round it. It opened in the year 80 and held at least 50,000 people, who could all leave within minutes through 80 arches.', 2.4); sight(d, -.2, 1, 0, 'Under the floor', 'The arena had a wooden floor covered with sand. Below it were tunnels, cages and lifts that raised animals through trapdoors.', 1.4); } });
-}
 export const MONUMENTS = { stonehenge: ['Stonehenge', stonehenge], petra: ['Petra', petra], ellora: ['Kailasa Temple, Ellora', ellora], angkor: ['Angkor Wat', angkor], moai: ['Easter Island', moai], christ: ['Christ the Redeemer', christ], colosseum: ['Colosseum', colosseum] };
-export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['petra', 'crowd'], ellora: ['ellora', 'crowd'], angkor: ['angkor', 'crowd'], moai: ['moai', 'crowd'], christ: ['christ'], colosseum: ['colosseum', 'crowd'] };
+export const MONUMENT_NEEDS = { stonehenge: ['stonehenge', 'crowd', 'farm'], petra: ['crowd'], ellora: ['crowd'], angkor: ['angkor', 'crowd'], moai: ['moai', 'crowd'], christ: ['crowd'], colosseum: ['crowd'] };

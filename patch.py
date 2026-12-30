@@ -47,5 +47,15 @@ for old, new in [
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
+# Birds keep to the scale of the place: a real bird over a whole city is a speck. window.__wgBird holds how big they are drawn.
+old = '$v.replace("#ifdef BIRD_NORMALS","#if 0")'
+assert s.count(old) == 2
+s = s.replace(old, '(' + old + '+"\\n transformed *= uBird;\\n")')
+for old, new in [
+    ('l.vertexShader=t.GLSL_COMMON+Yv+c', 'l.uniforms.uBird=window.__wgBird||(window.__wgBird={value:1}),l.vertexShader=t.GLSL_COMMON+"uniform float uBird;\\n"+Yv+c'),
+    ('a.onBeforeCompile=l=>{l.vertexShader=Yv+l.vertexShader.replace(', 'a.onBeforeCompile=l=>{l.uniforms.uBird=window.__wgBird||(window.__wgBird={value:1});l.vertexShader="uniform float uBird;\\n"+Yv+l.vertexShader.replace('),
+]:
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
 s = 'var SH=null;' + s
 open('scene.js', 'w', encoding='utf8').write(s)

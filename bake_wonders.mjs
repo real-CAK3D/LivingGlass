@@ -11,10 +11,6 @@ one('menkaure', 'pyramid_of_menkaure_giza_pyramid_complex_egypt', (x, y, z) => y
 /** keeps only the big connected pieces: loose scraps float round the edge of some scans */
 const whole = (m, least = .02) => { const f = new Map(), key = v => Math.round(m.P[v * 3] * 400) + '_' + Math.round(m.P[v * 3 + 1] * 400) + '_' + Math.round(m.P[v * 3 + 2] * 400), id = new Map(), r = []; const at = v => { const k = key(v); let q = id.get(k); if (q === undefined) { id.set(k, q = r.length); r.push(q); } return q; }, root = i => { while (r[i] !== i) i = r[i] = r[r[i]]; return i; }; const V = Array.from(m.I, at); for (let i = 0; i < V.length; i += 3) { r[root(V[i])] = root(V[i + 1]); r[root(V[i + 1])] = root(V[i + 2]); } for (let i = 0; i < V.length; i += 3) f.set(root(V[i]), (f.get(root(V[i])) || 0) + 1); return { ...m, I: Uint32Array.from(m.I).filter((_, i) => f.get(root(V[i - i % 3])) > least * V.length / 3) }; };
 const box = (x0, x1, z0, z1) => (x, y, z) => x > x0 && x < x1 && z > z0 && z < z1;
-one('petra', 'petra_treasure__al-khazneh_photogrammetrie_test', () => true, .004, 0, whole);
-one('ellora', 'ellora_caves__india', box(-1040, 1000, -900, 640), 0);
 one('angkor', 'angkor_wat', box(-32.5, 38, -32, 43), .0036);
 one('stonehenge', 'stonehenge_england_-_vr', box(-31, 45, -33, 21), .0016);
 one('moai', 'quarry_moai_-_rapa_nuieaster_island', () => true, .0105);
-one('christ', 'christ_the_redeemer_rio_de_janeiro_brazil', () => true, .0052);
-one('colosseum', 'colosseum_rome_italy', box(-9.5, 7, -5.4, 5.6), .0044);

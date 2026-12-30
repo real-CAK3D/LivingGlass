@@ -12,7 +12,9 @@ const RX = 384, RZ = 256, GX = 481, GZ = 321;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, f) => a + (b - a) * f;
 export const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 export const random = seed => () => { seed = seed + 1831565813 >>> 0; let e = seed; e = Math.imul(e ^ e >>> 15, e | 1); e ^= e + Math.imul(e ^ e >>> 7, e | 61); return ((e ^ e >>> 14) >>> 0) / 4294967296; };
-const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const rawHash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+// noise asks for the same whole-number spots over and over: each is worked out once and kept
+const KEPT = new Float64Array(1 << 20).fill(-1), hash = (x, y) => { if (x < -512 || x > 511 || y < -512 || y > 511) return rawHash(x, y); const k = (y + 512) * 1024 + x + 512, v = KEPT[k]; return v >= 0 ? v : KEPT[k] = rawHash(x, y); };
 export function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
@@ -203,7 +205,7 @@ export class Diorama {
   valley() {
     if (this.name === 'valley') return;
     const { ctx, home } = this, K = kit();
-    this.drop(); this.clean(); this.name = 'valley'; K.shape = null;
+    this.drop(); this.clean(); this.name = 'valley'; if (window.__wgBird) window.__wgBird.value = 1; K.shape = null;
     K.Va.push(...home.paths); K.Ki.push(...home.river); [K.le.x, K.le.z] = home.cabin; Object.assign(K.Ne, home.box);
     ctx.terrain.data.set(home.data); ctx.terrain.shape = home.shape; ctx.fields.height.set(home.height); ctx.fields.water.set(home.water); this.upload();
     for (const n of this.names) { ctx.modules[n] = home.mods[n]; this.see(n, true); }
@@ -238,7 +240,7 @@ export class Diorama {
   show(desc) {
     const { ctx, T } = this, K = kit(), S = ctx.scene;
     if (this.name === 'valley') this.leave(); else this.drop();
-    this.name = desc.name; this.desc = desc; this.cars = []; this.tickers = []; this.trash = []; this.undo = [];
+    this.name = desc.name; this.desc = desc; (window.__wgBird ||= { value: 1 }).value = clamp((desc.unit || .3) / .1, .22, 1); this.cars = []; this.tickers = []; this.trash = []; this.undo = [];
     this.lift = desc.lift ?? clamp(desc.unit * 1.2, .012, .05);       // how deep snow gets, in proportion to the scene
     const group = this.group = new T.Group(); group.name = 'diorama'; S.add(group);
     const had = new Map([...ctx.events.map].map(([k, v]) => [k, new Set(v)])), hands = new Set(ctx.input.handlers);

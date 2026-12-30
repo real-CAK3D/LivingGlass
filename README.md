@@ -51,7 +51,9 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
 - `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. Their animals are made here, except the ants. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
 - `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand, and Chichén Itzá round a photo scan of the real pyramid. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
-- `monuments.js`: Stonehenge, Petra, Ellora, Angkor Wat, the moai, Christ the Redeemer and the Colosseum, each round a photo scan of the real thing
+- `monuments.js`: Stonehenge, Angkor Wat and the moai, each round a photo scan of the real thing
+- `carved.js`: Petra, the Kailasa temple at Ellora, Christ the Redeemer and the Colosseum, built piece by piece from their real shapes
+- `care.js`: food, water and cleaning for the hamsters, hermit crabs, ants, worms and bees; it runs down in real time and is kept on the device only
 - `nests.js`, `hamsters.js`: the ant farm, worm farm, beehive and hamster house, all drawn by `shapes.js`
 - `ants.js`: the worker and queen ants, with real bodies whose every joint moves. `node bake_ants.mjs` makes their models
 - `stored.js`: where the models are read from. The public site on Vercel leaves out the `models` folder and reads it from this project's GitHub Pages, https://real-cak3d.github.io/LivingGlass/models/ ; on the PC they come from the folder itself
@@ -169,10 +171,6 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - Kukulcán Pyramid, SPLEEN VISION, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/kukulcan-pyramid-8b372b7a807843249a69093c1fa72129
   - Pyramid of Menkaure, PolarNick239, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835b1723c4395a50d0a8c54861c6b
   - Stonehenge England, GSXNet, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/stonehenge-england-vr-7e7febabef2045a68755cc39c8c7c91f
-  - Petra Treasure, ThomasNicodeme Studio design 3D, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/petra-treasure-al-khazneh-photogrammetrie-test-3bd9120ff8854d6292a55892a4565269
-  - Colosseum, Brian Trepanier, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/colosseum-rome-italy-535dc96e586f40bd956ea3cbff810055
-  - Christ the Redeemer, Brian Trepanier, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/christ-the-redeemer-rio-de-janeiro-brazil-90d53b3cb4b042ce845a24baa679109e
-  - Ellora Caves, GSXNet, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/ellora-caves-india-1a5ec1e212f9451e80dc051e97164d17
   - Angkor Wat, FUD-UJEP, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/angkor-wat-be70b89f9c264fc19d63dca2ae78b224
   - Quarry Moai, Ryan Shackleton, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/quarry-moai-rapa-nuieaster-island-dd6027d79fe14549ab7b2eae0d94de5d
   - Titanic Wreck, Cade, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/titanic-wreck-a95bc5be1d2f481c8e1d5bdbeaebec80
