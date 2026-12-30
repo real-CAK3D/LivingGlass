@@ -131,10 +131,12 @@ const wrap = (mat, key, fn) => { const o = mat.onBeforeCompile, k = mat.customPr
 const lifted = s => HEAD + s.replace('* 0.05 * (0.3', '* uLift * (0.3');
 const SNOW = 'vec3(.86,.9,.96)';
 // Red rock country: keep the original rock and soil detail, change its colour; leave what is green or snowy.
-const RED = (c, p, sn) => `if (dry > .5) { float L = dot(${c}, vec3(.3,.59,.11)); L *= 1.1 / (1. + L * 1.6); float gr_ = smoothstep(1.03, 1.25, ${c}.g / max(${c}.r, .004)); vec3 hue = mix(vec3(1.75,.62,.3), vec3(1.9,1.02,.6), smoothstep(.3, .7, wgNoise(vec2(${p}.y * 8. + wgNoise(${p}.xz * 1.3) * 1.6, 2.)))); ${c} = mix(mix((L * 1.5 + .035) * hue, ${c}, gr_), ${c}, ${sn}); }`;
+const RED = (c, p, sn) => `if (dry > .5) { float L = dot(${c}, vec3(.3,.59,.11)); L *= 1.1 / (1. + L * 1.6); float gr_ = smoothstep(1.03, 1.25, ${c}.g / max(${c}.r, .004)); vec3 hue = mix(vec3(1.75,.62,.3), vec3(1.9,1.02,.6), smoothstep(.3, .7, wgNoise(vec2(${p}.y * 8. + wgNoise(${p}.xz * 1.3) * 1.6, 2.)))); if (dry > 1.5) { float y_ = ${p}.y + (wgNoise(${p}.xz * 2.2) - .5) * .035, v_ = wgNoise(vec2((${p}.x + ${p}.z * .7) * 26., ${p}.y * 1.6)), b_ = wgNoise(vec2(y_ * 62., 5.)) * .6 + wgNoise(vec2(y_ * 170., 9.)) * .4;
+  hue = mix(vec3(1.7,1.0,.6), vec3(1.6,.56,.29), smoothstep(.17,.23,y_)); hue = mix(hue, vec3(1.62,.8,.46), smoothstep(.4,.45,y_)); hue = mix(hue, vec3(1.85,.6,.29), smoothstep(.55,.6,y_)); hue = mix(hue, vec3(1.75,.76,.4), smoothstep(.9,.97,y_)); hue = mix(hue, vec3(1.86,1.12,.68), smoothstep(1.10,1.14,y_)); hue = mix(hue, vec3(1.7,.62,.32), smoothstep(1.31,1.35,y_)); hue = mix(hue, vec3(1.85,1.14,.68), smoothstep(1.44,1.5,y_)); hue = mix(hue, vec3(1.72,.78,.44), .3 + .25 * wgNoise(${p}.xz * 3.1)); hue *= (.56 + .5 * b_) * (.76 + .34 * v_); if (y_ < 0.) hue *= vec3(.62,.6,.7); } ${c} = mix(mix((L * 1.5 + .035) * hue, ${c}, gr_), ${c}, ${sn}); }`;
 const PAINT = `
   vec2 uvw = vTPos.xz / vec2(${W}., ${D}.) + .5; vec4 pc = texture2D(paintTex, uvw); float pa = pc.a, sn = snowCover(vTPos.xz, normalize(vTNrm));
   ${RED('tS.albedo', 'vTPos', 'sn')}
+  if (dry > .5) { vec3 n0 = normalize(vTNrm); tS.n = normalize(mix(n0, tS.n, smoothstep(.72, .95, dot(n0, tS.n)))); }   // no black seams where rock meets soil
   if (pa > .003) {
     float g1 = wgNoise(vTPos.xz * 95.), g2 = wgFbm(vTPos.xz * 5.), wetp = clamp(groundAt(vTPos.xz).y, 0., 1.), pond = smoothstep(.25, .5, pc.b - max(pc.r, pc.g));
     float pool = step(.75, pc.b) * step(pc.r, .3) * step(.6, pc.g);
@@ -174,7 +176,7 @@ const FACADE = `
       vec2 a = smoothstep(r.xz - e, r.xz + e, f) * (1. - smoothstep(r.yw - e, r.yw + e, f)); float win = a.x * a.y;
       vec2 fr = smoothstep(r.xz - .045 - e, r.xz - .045 + e, f) * (1. - smoothstep(r.yw + .045 - e, r.yw + .045 + e, f)); float frame = fr.x * fr.y * (1. - win) * mid;
       float bars = max(smoothstep(.025 + e.x, .0, abs(f.x - .5 * (r.x + r.y))), smoothstep(.02 + e.y, 0., abs(f.y - .5 * (r.z + r.w)))) * mid * (curtain ? 0. : 1.);
-      float far_ = clamp(mpp * .75 - .3, 0., 1.), on_ = step(wgHash(id + floor(k) * 3.7), office ? .36 : .5);
+      float far_ = clamp(mpp * .75 - .3, 0., 1.), on_ = step(wgHash(id + floor(k) * 3.7), office ? (k > 500. ? .15 : .36) : .5);
       base = mix(base, office ? base * .6 : vec3(.62,.6,.56), frame * .8);
       if (door) base = mix(base, mix(vec3(.16,.05,.03), vec3(.04,.09,.12), step(.5, sd)), win); else { glass = mix(win * (1. - bars), curtain ? .8 : .22, far_); vec2 g3 = floor(aw / vec2(5.4, 3.4)); float some = wgHash(g3 + floor(k) * 1.9); lit = mix(win * (1. - bars) * on_, pow(some, 7.) * (office ? .75 : .5), far_) * uNight; base = mix(base, vec3(.55,.53,.5), win * bars * (office ? .2 : .8) * (1. - far_)); }
       float blind = step(wgHash(id * 1.7 + 4.), .5) * step(mix(r.z, r.w, .3 + .5 * wgHash(id + 2.)), f.y) * mid;
@@ -258,10 +260,10 @@ export class Diorama {
     };
     this.bake(desc, H, false);
     // ground, soil and stones
-    const land = new K.XE(ctx); ctx.modules.terrain = land; group.add(land.mesh, land.skirt, land.rockMesh); this.trash.push(land.masks.texture);
+    const land = new K.XE(ctx); ctx.modules.terrain = land; if (desc.finer) this.refine(land.mesh.geometry, desc); group.add(land.mesh, land.skirt, land.rockMesh); this.trash.push(land.masks.texture);
     if (desc.bare) { const m = land.masks; for (let j = 0; j < m.resZ; j++) for (let i = 0; i < m.resX; i++) { const q = j * m.resX + i; m.staticBare[q] = Math.max(m.staticBare[q], desc.bare(m._x(i), m._z(j))); } m.bare.set(m.staticBare); m._pack(); }
     this.lamps = this.lampSpots(desc); const light = this.lightSheet(desc);
-    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: desc.strata ? 1 : 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
+    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
     const earth = earthOf(desc.name); if (earth) Object.assign(U, { earthTex: { value: earth.texture }, earthTile: { value: earth.tile } });
     const plain = f => desc.fine ? f.replace('peb = tPebbles(p.xz, 26.0);', 'peb = vec3(0.);') : f;   // large pebbles look like craters when a scene is seen this close
     wrap(land.mesh.material, earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d', s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + plain(lifted(s.fragmentShader)).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); });
@@ -295,6 +297,14 @@ export class Diorama {
     await Promise.all(jobs); shown(); off.dispose(); this.clean();
   }
   clean() { this.old.splice(0).forEach(m => m.dispose()); }           // the last scene's materials, once nothing new can share them
+  /** a closer-knit ground for places with cliffs, so an edge is a clean line and not a row of teeth */
+  refine(g, desc) {
+    const n = this.ctx.quality.pick(...desc.finer), m = Math.round(n * D / W), a = g.boundingBox, X = n + 1, Z = m + 1, P = new Float32Array(X * Z * 3), N = new Float32Array(X * Z * 3), I = new Uint32Array(n * m * 6), dx = (a.max.x - a.min.x) / n, dz = (a.max.z - a.min.z) / m; let o = 0;
+    for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) { const k = (j * X + i) * 3, x = a.min.x + i * dx, z = a.min.z + j * dz; P[k] = x; P[k + 1] = desc.ground(x, z); P[k + 2] = z; }
+    const y = (i, j) => P[(clamp(j, 0, m) * X + clamp(i, 0, n)) * 3 + 1]; for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) { const u = (y(i + 1, j) - y(i - 1, j)) / (2 * dx), v = (y(i, j + 1) - y(i, j - 1)) / (2 * dz), l = 1 / Math.hypot(u, 1, v), k = (j * X + i) * 3; N[k] = -u * l; N[k + 1] = l; N[k + 2] = -v * l; }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const h = j * X + i, f = h + X; I.set(Math.abs(y(i, j) - y(i + 1, j + 1)) < Math.abs(y(i, j + 1) - y(i + 1, j)) ? [h, f, f + 1, h, f + 1, h + 1] : [h, f, h + 1, f, f + 1, h + 1], o); o += 6; }
+    const A = this.T.BufferAttribute; g.setAttribute('position', new A(P, 3)); g.setAttribute('normal', new A(N, 3)); g.setIndex(new A(I, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.boundingSphere.radius += .1;
+  }
   bake(desc, H, roofs) {                                              // what the weather sees: height (then with roofs) and water
     const { ctx, height } = this, data = ctx.terrain.data, t = ctx.terrain; let roof = null;
     if (roofs) { const g = this.sheet(RX, RZ); g.fillStyle = '#000'; g.fillRect(0, 0, RX, RZ); for (const b of desc.blocks || []) { const v = Math.round(clamp(b.h / 5, 0, 1) * 255); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); b.ring.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo']((x / W + .5) * RX, (z / D + .5) * RZ)); g.fill(); } roof = g.getImageData(0, 0, RX, RZ).data; }

@@ -61,7 +61,8 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `beasts.js`: camels, elephants, giraffes, zebras, penguins and macaws, built and moved by code. `skiers.js`: the skiers and snowboarders, made the same way
 - `prints.js`: feet, paws, hooves, claws, tyres, skis and boards leave marks in snow, sand and loose dirt. Marks fade with time, new snow, rain and wind. A scene's `marks` says where its ground is soft
 - `trails.js`: Jay Peak's difficulty legend and trip planner. Trails come from OpenStreetMap, slopes from the terrain heights, times are estimates. It does not know which trails or lifts are open
-- `places.js`: the City, Lighthouse bay, Red canyon and Farm scenes, and shared painting tools
+- `places.js`: the list of scenes, the Lighthouse bay, and shared painting tools
+- `classics.js`: the City, the Farm and the Red canyon
 - My area data: Overture Maps (building shapes and heights, businesses, addresses, power poles, wires, lamps, signals, crosswalks, pools), OpenFreeMap / OpenStreetMap (roads, water), USDA NAIP infrared aerial photos through Microsoft Planetary Computer (tree positions, roof colors, driveways; lower 48 states only), USGS and Terrain Tiles on AWS (hills). Tree types, wall colors, porches and cars are made up; the Scene menu says so.
 - Only whole map squares about 2 km wide are requested. They are kept on the device for 30 days so an area opens faster.
 - Every scene but the original valley zooms to street level, toward the pointer or fingers
