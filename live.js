@@ -5,6 +5,8 @@ import { Freshwater, Saltwater } from './aquarium.js';
 import { loadModels } from './wild.js';
 import { loadBeasts } from './savanna.js';
 import { loadWhale } from './whale.js';
+import { loadMoose } from './moose.js';
+import { loadGondola } from './gondola.js';
 import './scene.js';                                                  // the scene must be up before anything here runs
 import { Diorama } from './diorama.js';
 import { SCENES } from './places.js';
@@ -535,7 +537,7 @@ $('lv-feed').onclick = () => { const q = koi(), s = finger.on ? finger.spot : []
 // Long rain lifts the lake in the original valley. The other scenes have boats, beaches, houses and paths set for one height, so their water stays there.
 { let rise = world.waterRise || 0; Object.defineProperty(world, 'waterRise', { configurable: true, enumerable: true, get: () => scene === 'valley' && (glass.name || 'valley') === 'valley' ? rise : 0, set: v => { rise = v; } }); }
 Object.assign(SCENES, NESTS, { hamsters: ['Hamster house', hamsters] }, WORLD, WONDERS, MONUMENTS, DEEP, { truman: ['The show town', truman] }, HUNT);
-const NEEDS = { ...WANTS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, truman: ['city', 'crowd'], ants: ['wild'], lake: ['farm', 'ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
+const NEEDS = { ...WANTS, ...WONDER_NEEDS, ...MONUMENT_NEEDS, ...DEEP_NEEDS, ...HUNT_NEEDS, truman: ['city', 'crowd'], ants: ['wild'], lake: ['ocean'], room: ['room', 'house', 'wild'], garden: ['house', 'pond', 'wild', 'koi'], pond: ['pond', 'wild', 'koi'], farm: ['farm', 'homes'], city: ['city', 'crowd'], canyon: ['crowd'], times: ['city', 'crowd'], tokyo: ['tokyo', 'city', 'crowd', 'koi'], bay: ['boats', 'homes'], island: ['sea', 'boats', 'crowd', 'ocean', 'school'], freshwater: ['fresh', 'pond'], saltwater: ['salt', 'school', 'pond'] };   // the real models each scene waits for
 function hold() {                                                     // keep the last picture up until the new ground can be drawn
   still?.remove(); const c = ctx.renderer.domElement, s = document.createElement('canvas'); s.width = c.width; s.height = c.height; s.className = 'lv-still';
   try { ctx.post.render(0, ctx.time, ctx.world); s.getContext('2d').drawImage(c, 0, 0); } catch { return; } c.after(s); still = s;
@@ -557,10 +559,10 @@ async function showScene(name, how = size) {
   try {
     if (name === 'valley') { forget(); streets = null; glass.valley(); }
     else if (name === 'area') {
-      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await loadModels(ctx.THREE, 'homes'), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
+      const wood = loadTrees(), p = visit || town || (track.at && { ...ahead(), name: 'Your location' }) || (on && !place?.local && place) || await whereAmI(), desc = (builtFor = p, await Promise.all([loadModels(ctx.THREE, 'homes'), visit?.style === 'venice' && loadGondola(ctx.THREE)]), await myArea(p, how, ctx.quality, t => { if (id === sceneRun) { stage = t; drawScenes(); } }));
       await wood; if (id !== sceneRun) return; if (visit) visit.auto = false; how = size = desc.size;
       forget(); hold(); glass.show(desc); lights(); populate(desc); await track.mine(); if (id !== sceneRun) return; people(desc); home = p; sceneNote = `${p.name}: ${desc.note}`; stage = visit ? `Putting ${visit.name} in the glass…` : 'Putting your area in the glass…'; drawScenes();
-    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
+    } else { await Promise.all([!HOMES[name] && loadTrees(), loadEarth(ctx.THREE, name), name === 'garden' && plants.loadPlants(), name === 'jay' && loadJay(ctx.THREE), name === 'ants' && loadAnts(), name === 'serengeti' && loadBeasts(ctx.THREE), name === 'hawaii' && loadWhale(ctx.THREE), name === 'lake' && loadMoose(ctx.THREE), name === 'venice' && loadGondola(ctx.THREE), ...(NEEDS[name] || []).map(f => loadModels(ctx.THREE, f)), new Promise(r => setTimeout(r, 30))]); if (id !== sceneRun) return; forget(); hold(); useLayout(name); glass.show(SCENES[name][1]()); if (HOMES[name]) moveIn(name); else { populate(glass.desc); if (glass.desc.indoor) shelter(); } }
     if (name !== 'valley') { await glass.ready(() => { if (id === sceneRun) requestAnimationFrame(() => requestAnimationFrame(release)); }); if (id !== sceneRun) return; drawBar(); if (streets && !terra) streets.open = true; const v = glass.desc?.view; if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.target); posed = true; } else if (posed && !terra) { posed = false; rig.preset('hero'); } if (terra) { drawBar(); if (!terra.tank) rig.preset('hero'); $('lv-scenes').hidden = true; $('lv-terra').hidden = true; drawCare(); } }
     { const v = mine(key(), 'view'); if (v) { Object.assign(rig.goal, { theta: v.theta, phi: v.phi, radius: v.radius }); rig.goalTarget.set(...v.at); posed = true; } }
     if (name === 'area') { names.set([...glass.desc.places, ...glass.desc.streets], glass.desc.index); tellStories(home, glass.desc); gossip(home); }
