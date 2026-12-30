@@ -29,6 +29,7 @@ export function menu(h) {
     if (s === 'gobekli') out.push(heading('Göbekli Tepe'), own('Cover', 'roof', [[0, 'Open sky'], [1, 'The roof of today']], 0), note('A white roof has protected the main dig since 2018. Without it you can see into the rings from above.'));
     if (s === 'garden') out.push(heading('Plant garden'), toggle('Colored drops over the plants', !h.mine('no dots'), v => h.setMine('no dots', v ? undefined : true)), note('Red is thirsty, yellow is soon, green is fine, blue lives in water.'));
     if (s === 'waldo') out.push(heading('The fair'), own('Crowd', 'crowd', [[.6, 'Easy'], [1, 'Normal'], [1.5, 'Packed']], 1));
+    if (s === 'spy') out.push(heading('I spy'), own('Set', 'set', [['season', 'The season'], ...h.stages], 'season'));
     if (s === 'truman') out.push(heading('The show'), own('How fast he catches on', 'pace', [[0, 'Slowly'], [1, 'Normal'], [2, 'Fast']], 1), note('Tap him, or tap the moon to call for a new mistake.'));
     if (s === 'hermit') out.push(heading('Hermit crabs'), own('How many', 'count', [[1, 'One'], [3, 'Three'], [5, 'Five'], [7, 'Seven']], 5), note('Tap a crab and it ducks into its shell.'));
     if (s === 'hamsters') out.push(heading('Hamsters'), own('How many', 'count', [[1, 'One'], [2, 'Two'], [3, 'Three'], [4, 'Four']], 4), note('Biscuit moves in first, then Mochi, Pepper and Waffles. Tap the bowl to feed them, or the wheel to get one running.'));

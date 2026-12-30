@@ -34,6 +34,7 @@ for old, new in [
     # rounding could put this a hair below 0, and pow() of that is not a number: a glaring line on the water in line with the sun or moon
     ('float az = dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5;', 'float az = wSat(dot(rh, lh) * inversesqrt(max(dot(rh, rh) * dot(lh, lh), 1e-8)) * 0.5 + 0.5);'),
     ('+i.night*.25,this.composer.render(t)', '+i.night*.25,this.bloom.strength*=window.__wgGlow??1,this.composer.render(t)'),
+    ('Xn(.7,.95,p)*Xn(.35,1,v))}}_fitShadow', 'Xn(.7,.95,p)*Xn(.35,1,v)*(window.__wgLens??1))}}_fitShadow'),   # some scenes want everything in focus
     ('text:"Weatherglass"', 'text:"LivingGlass"'), ('"Weatherglass & Co."', '"LivingGlass & Co."'),
     ('p.fillText("WEATHERGLASS",', 'p.fillText("LIVINGGLASS",'),
     # Phones were drawn with no edge smoothing and at as little as 0.6 dots per pixel, so everything looked like blocks. Now: smooth edges, at least 1.25 dots,
