@@ -1,4 +1,5 @@
 // An island in a warm, clear sea: palms, a hut and a jetty on top; a sunken ship, a coral reef, fish and dolphins below. The models are baked by bake_city.mjs --only=sea.
+import { thatch } from './thatch.js';
 import { W, D, Solid, clamp, lerp, smooth, random, fbm, noise, hex } from './diorama.js';
 import { models, outdoors } from './wild.js';
 import { fleet } from './boats.js';
@@ -26,7 +27,7 @@ export function island() {
   const inland = (x, z) => smooth(.36, .62, SHORE - far(x, z));
   return { name: 'island', unit: U, tall: 1, clear: true, sand: [1.45, 1.5, 1.62], ground, solids, blocks, rocks, trees: [], reeds: false, shoreW: .35, blade: .62, flowers: .5, grass: inland, bare: (x, z) => 1 - inland(x, z), view: { theta: .16, phi: 1.36, radius: 13.6, target: [0, .1, .6] },
     paint: (g, w, h) => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const q = c.getContext('2d'), m = q.createImageData(600, 400); for (let j = 0; j < 400; j++) for (let i = 0; i < 600; i++) { const x = ((i + .5) / 600 - .5) * W, z = ((j + .5) / 400 - .5) * D, k = (j * 600 + i) * 4; m.data.set([214, 192, 146, 255 * smooth(.62, .3, inland(x, z) + (noise(x * 9, z * 9) - .5) * .5)], k); } q.putImageData(m, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, w, h); },
-    extras: (group, d) => { const g = models('sea'), people = models('crowd'); if (models('ocean')) fisher(models('ocean'), group, d, x0 + .03, SEA + .087, jz - .03); else if (people) angler(people, group, d, x0 + .03, SEA + .087, jz - .03); fleet(group, d, null, null, BOATS(jz, x0)); if (g) { plant(g, group, d, ground, [hx, hz]); below(g, group, d, ground, rocks); } } };
+    extras: (group, d) => { thatch(d, group, { x: hx, z: hz, low: hy + .165, high: hy + .345, w: .52, deep: .46 }); const g = models('sea'), people = models('crowd'); if (models('ocean')) fisher(models('ocean'), group, d, x0 + .03, SEA + .087, jz - .03); else if (people) angler(people, group, d, x0 + .03, SEA + .087, jz - .03); fleet(group, d, null, null, BOATS(jz, x0)); if (g) { plant(g, group, d, ground, [hx, hz]); below(g, group, d, ground, rocks); } } };
 }
 const BOATS = (jz, x0) => [
   { name: 'fisher', say: 'Fishing boat', L: .82, sink: .11, loop: [.2, -.55, 4.95, 2.8, .15, 2.6] },

@@ -1,4 +1,4 @@
-# Pictures for the monuments of bake_wonders.mjs, shrunk for the page: models/src/*.glb -> models/kukulcan_map.jpg, menkaure_map.jpg, menkaure_normal.jpg. Needs Pillow.
+# Pictures for the monuments of bake_wonders.mjs, shrunk for the page: models/src/*.glb -> models/stonehenge_map.jpg, stonehenge2_map.jpg. Needs Pillow.
 import io, json, struct, os, sys
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
@@ -8,7 +8,11 @@ def one(a):
     file, i, name, size, q = a
     with open(HERE + 'src/' + file + '.glb', 'rb') as f:
         n = struct.unpack('<I', f.read(16)[12:16])[0]; f.read(4); g = json.loads(f.read(n)); v = g['bufferViews'][g['images'][i]['bufferView']]; f.seek(28 + n + v.get('byteOffset', 0)); b = f.read(v['byteLength'])
-    im = Image.open(io.BytesIO(b)).convert('RGB').resize((size, size), Image.LANCZOS); t = HERE + name + '.jpg'; im.save(t, quality=q); return name, os.path.getsize(t) // 1024, 'KB'
+    im = Image.open(io.BytesIO(b)).convert('RGB').resize((size, size), Image.LANCZOS); t = HERE + name + '.jpg'; im = green(im) if name == 'stonehenge_map' else im; im.save(t, quality=q); return name, os.path.getsize(t) // 1024, 'KB'
+def green(im):
+    """The scan's grass is mustard yellow: turns only the strongly coloured parts green, the stones stay as they are."""
+    import numpy as np
+    a = np.asarray(im).astype('float32'); hi, lo = a.max(2), a.min(2); k = (((hi - lo) / np.maximum(hi, 1) - .38) / .24).clip(0, 1); k = k * k * (3 - 2 * k); a[..., 0] *= 1 - .25 * k; a[..., 1] *= 1 - .02 * k; a[..., 2] *= 1 + .35 * k; return Image.fromarray(a.clip(0, 255).astype('uint8'))
 def floor(name):
     """What lies round a scan: the height and colour of its ground on a 64 x 64 grid reaching one unit each way, carried on past its edges. Goes into its .json as floor and tint."""
     import numpy as np
@@ -25,7 +29,7 @@ def floor(name):
         import warnings; warnings.simplefilter('ignore'); m = np.nanmean([L[t] for t in s], 0); h = np.nanmean([K[t] for t in s], 0); e = np.isnan(low) & ~np.isnan(m); low[e], col[e] = m[e], h[e]
     j['floor'] = [int(v) for v in (low * 10000).round().ravel()]; j['tint'] = [int(v) for v in col.round().ravel()]; j['known'] = ''.join('1' if v else '0' for v in known.ravel()); json.dump(j, open(path, 'w'), separators=(',', ':')); return name, n, 'cells of', G * G
 
-M = 'pyramid_of_menkaure_giza_pyramid_complex_egypt'; PICS = [('kukulcan_pyramid', 0, 'kukulcan_map', 3072, 84), (M, 0, 'menkaure_map', 2048, 84), (M, 1, 'menkaure_normal', 2048, 80), ('angkor_wat', 0, 'angkor_map', 3072, 82), ('stonehenge_england_-_vr', 0, 'stonehenge_map', 3072, 82), ('stonehenge_england_-_vr', 1, 'stonehenge2_map', 1024, 80), ('quarry_moai_-_rapa_nuieaster_island', 0, 'moai_map', 2048, 84)]
+PICS = [('stonehenge_england_-_vr', 0, 'stonehenge_map', 3072, 82), ('stonehenge_england_-_vr', 1, 'stonehenge2_map', 1024, 80)]
 def clear_sky(name):
     """Takes away the scraps of blue sky that a scan has caught along its edges."""
     import numpy as np
@@ -44,7 +48,7 @@ def natural(name='hermit'):
     b = open(HERE + 'src/hermit_crab.glb', 'rb').read(); L = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + L]); v = j['bufferViews'][j['images'][0]['bufferView']]; o = 28 + L + v.get('byteOffset', 0); a = np.asarray(Image.open(io.BytesIO(b[o:o + v['byteLength']])).convert('RGB').resize((1024, 1024))).astype(np.float32)
     l = (.3 * a[..., 0] + .5 * a[..., 1] + .2 * a[..., 2])[..., None]; rng = np.random.default_rng(3); n = np.asarray(Image.fromarray((rng.random((128, 128)) * 255).astype(np.uint8)).resize((1024, 1024), 3)).astype(np.float32)[..., None] / 255; f = np.asarray(Image.fromarray((rng.random((512, 512)) * 255).astype(np.uint8)).resize((1024, 1024), 3)).astype(np.float32)[..., None] / 255
     t = np.clip(l / 190, 0, 1); dark, mid, pale = (np.array(c, np.float32) for c in ([46, 27, 20], [142, 92, 60], [226, 204, 172])); c = np.where(t < .5, dark + (mid - dark) * t * 2, mid + (pale - mid) * (t * 2 - 1)); c = c * .8 + a * .2; c *= .72 + n * .34 + f * .22; Image.fromarray(c.clip(0, 255).astype(np.uint8)).save(HERE + 'hermit_map.jpg', quality=86); return name, 'recoloured'
-only = sys.argv[1:]; NEW = [n for n in ('angkor', 'stonehenge') if not only or n in only]
+only = sys.argv[1:]; NEW = [n for n in ('stonehenge',) if not only or n in only]
 with ThreadPoolExecutor(3) as p:
     for r in p.map(one, [q for q in PICS if not only or q[2].rsplit('_', 1)[0].rstrip('2') in only]): print(*r)
 if not only or 'hermit' in only: print(*natural())

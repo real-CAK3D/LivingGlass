@@ -1,5 +1,6 @@
 // A garage with working bay doors. Cars come in from the street, go up on a lift, and leave again; big trucks drive in the front of their own bay and out of the back.
 // The description (where it stands, its bays, its signs) comes with the owner's own houses, in metres: u along the front, v from the street to the back.
+import { home } from './kept.js';
 import { Solid, clamp, lerp, hex, random } from './diorama.js';
 import { Rig, person, loadBodies } from './rig.js';
 import { Things, ACTS } from './jobs.js';
@@ -24,7 +25,7 @@ export function raiseShop(s, h, x, z, base, m, up) {
 }
 
 let hoists; /** the detailed two-post lift, which only the owner's own server has */
-const lifts = () => hoists ||= fetch('/api/lift', { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).then(j => { if (!j?.still) return null; const s = atob(j.bin), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return { still: j.still, bin: b.buffer }; }).catch(() => null);
+const lifts = () => hoists ||= home('/api/lift').then(r => r.ok ? r.json() : null).then(j => { if (!j?.still) return null; const s = atob(j.bin), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return { still: j.still, bin: b.buffer }; }).catch(() => null);
 
 /** a smooth way through some points, by distance */
 class Way {

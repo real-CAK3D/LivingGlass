@@ -1,4 +1,5 @@
 // Wonders built piece by piece from their real shapes and measurements: the Treasury at Petra, the Kailasa temple at Ellora, Christ the Redeemer and the Colosseum. The stone itself is drawn by the shader, so it stays sharp however close you come.
+import { bust } from './bust.js';
 import { Solid, clamp, lerp, smooth, random, fbm, noise, hex } from './diorama.js';
 import { Shape } from './shapes.js';
 import { outdoors } from './wild.js';
@@ -155,7 +156,7 @@ export function christ() {
       // the mantle over the shoulder, the hem, the feet
       for (const e of [-1, 1]) f.ball([e * .055, y0 + .02, .16], [.03, .022, .06], c, { w: 10, h: 7 });
       // the head, bowed a little: long hair, brow, nose, beard
-      const hy = y0 + H * .925; f.limb([[0, y0 + H * .83, 0], [0, y0 + H * .89, .008]], [.045, .038], c, { sides: 10 }); f.ball([0, hy, .018], [.056, .083, .062], c, { w: 20, h: 16 }); f.ball([0, hy + .022, -.012], [.07, .076, .067], shade(c, .9), { w: 18, h: 14 }); for (const e of [-1, 1]) { f.limb([[e * .012, hy + .066, .034], [e * .06, hy + .025, .024], [e * .068, hy - .05, .01], [e * .06, hy - .125, .012], [e * .07, hy - .16, .02]], [.003, .02, .026, .024, .01], shade(c, .88), { sides: 8 }); f.limb([[e * .04, hy + .02, .066], [e * .02, hy + .027, .077], [e * .006, hy + .02, .079]], [.005, .007, .005], c, { sides: 6 }); f.ball([e * .022, hy + .006, .07], [.011, .006, .007], shade(c, .75), { w: 8, h: 6 }); } f.limb([[0, hy + .022, .076], [0, hy - .016, .092], [0, hy - .022, .078]], [.006, .0095, .006], c, { sides: 7 }); f.ball([0, hy - .037, .074], [.016, .005, .008], shade(c, .78), { w: 8, h: 6 }); f.limb([[0, hy - .04, .055], [0, hy - .078, .06], [0, hy - .115, .054]], [.036, .032, .008], shade(c, .9), { sides: 10 }); soft(d, f, pale, b);
+      const hy = y0 + H * .925; f.limb([[0, y0 + H * .83, 0], [0, y0 + H * .89, .008]], [.045, .038], c, { sides: 10 }); { const g = bust(T, c, d.ctx.quality.pick(.05, .036, .028)), o = new T.Mesh(g, pale); d.trash.push(g); o.scale.setScalar(.104); o.position.set(0, hy - .062, .006); o.rotation.x = .16; o.castShadow = o.receiveShadow = true; b.add(o); } soft(d, f, pale, b);
       function Group() { const o = new T.Group(); o.position.set(X, land(X, Z), Z); o.rotation.y = .5; group.add(o); return o; }
       const up = (a, r) => [X + cos(a) * r, Z + sin(a) * r]; people(group, d, { ways: [Array.from({ length: 25 }, (_, i) => up(i / 24 * TAU, .53))], n: 26, tall: .1, wide: .13, ground: () => floor + .035, spots: Array.from({ length: 10 }, (_, i) => [...up(.3 + i * .22, .64), rnd() * TAU]) });
       plume(group, d, { at: [[-2.6, 1.7, .9], [.6, 1.4, .4], [-3.2, 1.6, -1]], n: 60, up: .1, wide: 1, size: .5, speed: .05, alpha: .07, drift: 1, on: () => clamp((d.ctx.world.humidity || .5) - .35, 0, 1) });

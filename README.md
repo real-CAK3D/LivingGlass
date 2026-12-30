@@ -50,7 +50,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `life.js`: cause and effect. Scenes report what happens (`happen('look' or 'scare', …)`), people and animals ask what to make of it. `talk.js`: the speech bubbles. `chatter.js`: what the plants say, and the colors for how each one is doing. `volcano.js` has `Streams`: which lava streams run, and when.
 - `world.js`: Central Park, Hawaii, the Amazon rainforest, Mount Everest, Antarctica, the Serengeti, Iceland, Venice, Machu Picchu and Paris. Hand-made and not to scale: things stand closer together than in life, and people and animals are larger. Tap things for a fact
 - `nests.js`: the Ant farm, Worm farm and Beehive. `hamsters.js`: the Hamster house. Their animals are made here, except the ants. `shapes.js`: many moving copies of one animal, with fur or insect legs. `bank.js`: a slice of soil with real tunnels in it
-- `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand. `chichen.js`: Chichén Itzá built from its measurements, nine terraces and 91 steps a side. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/kukulcan*` and `models/menkaure*`
+- `wonders.js`: Göbekli Tepe, built from the excavation plans with its carvings redrawn by hand. `chichen.js`: Chichén Itzá built from its measurements, nine terraces and 91 steps a side. `node --max-old-space-size=6000 bake_wonders.mjs` and `python bake_wonders_pics.py` make `models/stonehenge*`, the one scan still shown
 - `monuments.js`: Stonehenge, round a photo scan of the real thing. `angkor.js`: Angkor Wat, built by hand with its galleries, towers and causeway. `rapanui.js`: the fifteen statues of Ahu Tongariki, carved here. `machu.js`: Machu Picchu, with its terraces and houses
 - `carved.js`: Petra, the Kailasa temple at Ellora, Christ the Redeemer and the Colosseum, built piece by piece from their real shapes
 - `care.js`: food, water and cleaning for the hamsters, hermit crabs, ants, worms and bees; it runs down in real time and is kept on the device only
@@ -63,7 +63,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `venice.js`: Venice, with St Mark's Square, the Doge's Palace and the Rialto Bridge built by hand
 - `amazon.js`: the rainforest seen from its floor. `canopy.js`: rainforest seen from the air, used by the Amazon map views and round Machu Picchu
 - `ashlar.js`, `crust.js`: cut stone, and skins for stone, bark and wax that need no pictures
-- `kept.js`: lets a person copy their own home from their own computer to their own device. It stays on that device
+- `kept.js`: links a person's own devices to their own computer, once. From then on the public page on those devices asks that computer directly for their home, plants and family, and keeps a copy for when it is off. Everyone else sees only the public app
 - `ice.js`: ice cliffs, icebergs and basalt columns as solid shapes
 - `where.js`: the real spot behind each scene. Local shows the weather, time and sky there; Live shows yours
 - `beasts.js`: camels, elephants, giraffes, zebras, penguins and macaws, built and moved by code. `skiers.js`: the skiers and snowboarders, made the same way
@@ -172,11 +172,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - Chair Lift, Kagelok: https://sketchfab.com/3d-models/chair-lift-afd305cdd4cb450f80b59f24b4b3e236
   - Ski gongola and lift station detailed drafts, Wilin_Amaurea: https://sketchfab.com/3d-models/ski-gongola-and-lift-station-detailed-drafts-a8fabd3e955643a2a9e9f09bd46635db
   - Scorpion, anthonyvanoo: https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
-  - Kukulcán Pyramid, SPLEEN VISION, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/kukulcan-pyramid-8b372b7a807843249a69093c1fa72129
-  - Pyramid of Menkaure, PolarNick239, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835b1723c4395a50d0a8c54861c6b
   - Stonehenge England, GSXNet, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/stonehenge-england-vr-7e7febabef2045a68755cc39c8c7c91f
-  - Angkor Wat, FUD-UJEP, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/angkor-wat-be70b89f9c264fc19d63dca2ae78b224
-  - Quarry Moai, Ryan Shackleton, CC BY 4.0 (made smaller, cut from its surroundings): https://sketchfab.com/3d-models/quarry-moai-rapa-nuieaster-island-dd6027d79fe14549ab7b2eae0d94de5d
   - Titanic Wreck, Cade, CC BY 4.0 (made smaller, recoloured): https://sketchfab.com/3d-models/titanic-wreck-a95bc5be1d2f481c8e1d5bdbeaebec80
   - Gondola, mrTorch, CC BY 4.0 (made smaller, floorboards added): https://sketchfab.com/3d-models/gondola-9f2a7e32570641269d2550bfc7421181
   - MOOSE - Realistic 3D Model (DEMO FREE), WildMesh 3D, CC BY-NC 4.0 (non-commercial only; made smaller, darker, with a feeding movement added): https://sketchfab.com/3d-models/moose-realistic-3d-model-demo-free-0ee3d3f1e02746c89d6a5754dfd2ee67
@@ -187,6 +183,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02
 - `earth.js`: photographed sand and soil in the tanks, from Poly Haven (CC0): sand_01, brown_mud_leaves_01. Also saved for later scenes in `models/src/ground`: coast_sand_01, red_sand, forrest_ground_01
+- `tug.js`: the harbour tug, `thatch.js`: thatched roofs, `icefall.js`: the ice towers on Everest, `turf.js`: Iceland's turf farms, `bust.js`: the head of Christ the Redeemer. All built by hand
 - `lake.js`: the Maine lake. Loons are modelled here, the moose come from `moose.js`; boats when it is warm, ice fishing once the lake freezes
 - Real roof shapes near home come from USGS 3DEP lidar (public domain). They are worked out and kept on the owner's computer only, never in this project
 - `manifest.json`, `sw.js`, `icons/`: let the page be installed as an app and open without a connection

@@ -1,6 +1,6 @@
 """Weatherglass web server: the page's own files, plus three look-ups that those sites do not let a page make by itself.
 Only the fixed addresses below are ever contacted. Listens on this PC only; Tailscale passes the phone through."""
-import contextlib, gzip, hashlib, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+import contextlib, gzip, hashlib, hmac, json, os, re, shutil, secrets, subprocess, sys, threading, time, urllib.parse, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -244,7 +244,20 @@ def join_family(d):
     return family(mine=i)
 
 
-LOOKUPS = {'/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/satellite': satellite, '/api/traffic': traffic, '/api/news': news, '/api/plants': plants}
+def link(q):
+    """The key that lets the public page, on the owner's own devices only, ask this PC for the owner's things. This PC's own page hands it over, window to window."""
+    path = os.path.join(PRIVATE, '..', 'link.json')
+    with writing:
+        k = private(os.path.join('..', 'link.json'), None)
+        if not k:
+            k = {'key': secrets.token_hex(24)}
+            with open(path, 'w', encoding='utf8') as f:
+                json.dump(k, f)
+    return k
+
+
+PUBLIC = 'https://livingglass.vercel.app'
+LOOKUPS = {'/api/link': link, '/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/satellite': satellite, '/api/traffic': traffic, '/api/news': news, '/api/plants': plants}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -253,11 +266,24 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=HERE, **k)
 
+    def linked(self):
+        """The public page, on a device that holds the key."""
+        return self.headers.get('Origin') == PUBLIC and hmac.compare_digest((self.headers.get('X-Home-Key') or '').encode(), link(None)['key'].encode())
+
+    def do_OPTIONS(self):
+        # a browser asks first whether the public page may call here at all; the key itself is checked on the real request
+        self.send_response(204 if self.headers.get('Origin') == PUBLIC and self.path.startswith('/api/') else 403)
+        if self.headers.get('Origin') == PUBLIC:
+            for k, v in (('Access-Control-Allow-Origin', PUBLIC), ('Access-Control-Allow-Headers', 'X-Home-Key, Content-Type'), ('Access-Control-Allow-Methods', 'GET, POST'), ('Access-Control-Allow-Private-Network', 'true'), ('Access-Control-Max-Age', '600')):
+                self.send_header(k, v)
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
     def do_POST(self):
         # Only this page may write: a page from another site cannot send this kind of request without being let in first.
         size, where = int(self.headers.get('Content-Length') or 0), urllib.parse.urlsplit(self.headers.get('Origin') or '').netloc
         self.close_connection = True
-        if self.path not in ('/api/plants', '/api/family') or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or where not in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')):
+        if self.path not in ('/api/plants', '/api/family') or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or not (where in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')) or self.linked()):
             return self.reply(403, {'error': 'not allowed'})
         try:
             d = json.loads(self.rfile.read(size))
@@ -287,8 +313,10 @@ class Handler(SimpleHTTPRequestHandler):
     def reply(self, code, body):
         data = body if isinstance(body, bytes) else gzip.compress(json.dumps(body, separators=(',', ':')).encode(), 5)
         self.send_response(code)
-        for k, v in (('Content-Type', 'application/json'), ('Content-Encoding', 'gzip'), ('Content-Length', str(len(data)))):
+        for k, v in (('Content-Type', 'application/json'), ('Content-Encoding', 'gzip'), ('Content-Length', str(len(data))), ('Vary', 'Origin')):
             self.send_header(k, v)
+        if self.linked():
+            self.send_header('Access-Control-Allow-Origin', PUBLIC)
         self.end_headers()
         self.wfile.write(data)
 

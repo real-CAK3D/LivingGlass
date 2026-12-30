@@ -1,4 +1,5 @@
 // The owner's plants: loads the list, the room readings and the watering log from this PC's server, works out what needs water, and draws the Plants panel and cards.
+import { home } from './kept.js';
 import { TONES, toneOf } from './chatter.js';
 import { KINDS, kindOf, inWater, noHole, status, cups, amount, retemper, guessRoom, guessBath } from './water.js';
 const DAY = 864e5, $ = id => document.getElementById(id), make = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, more);
@@ -10,7 +11,7 @@ export const list = () => data.plants;
 export const mine = () => data.plants !== EXAMPLE;
 export async function loadPlants(force) {
   if (!force && Date.now() - got < 6e4 && data.plants.length) return data;
-  for (const wait of [9000, 14000]) try { const r = await fetch('./api/plants', { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw 0; const d = await r.json(); if (d.plants?.length) { data = { log: {}, air: {}, past: {}, rooms: {}, ...d }; own = !d.shared; got = Date.now(); try { localStorage.setItem(LAST, JSON.stringify(data)); } catch { /* no room to remember it */ } return data; } break; } catch { if (own) return data; }
+  for (const wait of [9000, 14000]) try { const r = await home('/api/plants', { wait }); if (!r.ok) throw 0; const d = await r.json(); if (d.plants?.length) { data = { log: {}, air: {}, past: {}, rooms: {}, ...d }; own = !d.shared; got = Date.now(); try { localStorage.setItem(LAST, JSON.stringify(data)); } catch { /* no room to remember it */ } return data; } break; } catch { if (own) return data; }
   try { const d = JSON.parse(localStorage.getItem(LAST) || 'null'); if (d?.plants?.length) { data = d; got = Date.now(); return data; } } catch { /* never loaded here */ }   // the PC does not answer: the last list this device saw
   let log = {}; try { log = JSON.parse(localStorage.getItem('wg.live.plants') || '{}'); } catch { /* start empty */ } data = { plants: EXAMPLE, log, air: {}, past: {}, rooms: {} }; got = Date.now(); return data;
 }
@@ -50,7 +51,7 @@ async function water(ids, name) {
   last = { ids, text: `${name}: noted as watered ${since(Date.now() - back * DAY)}.${ids.length === 1 && q ? ` Next: ${next(q)}.` : ''}` }; clearTimeout(lastOff); lastOff = setTimeout(() => { last = null; draw(); }, 2e4); draw();
 }
 // ---------- the log
-async function send(body) { const r = await fetch('./api/plants', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(r.status === 400 ? 'That could not be used.' : 'It was not saved. Is the PC on?'); return r.json(); }
+async function send(body) { const r = await home('/api/plants', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status === 400 ? 'That could not be used.' : 'It was not saved. Is the PC on?'); return r.json(); }
 export async function note(ids, what, at = Date.now()) {
   if (data.shared) { if (what === 'water') ids.forEach((i, n) => setTimeout(() => hooks.garden()?.pour(String(i)), n * 60)); hooks.say('Poured here only. The real log is kept at home, so nothing was saved.'); return false; }
   if (busy) return false; busy = true; ids = ids.map(String);

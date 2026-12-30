@@ -596,7 +596,7 @@ let picking = null, parkedFor = 0;
 // ---------- family, sounds and the day played back ----------
 const family = new Family(track), sounds = new Sounds(ctx, { place: () => {
   const c = rig.target, r = rig.radius, by = (p, reach) => p ? clamp(1 - (Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + r * .55) / reach, 0, 1) : 0, g = glass.name, w = street.weather(), named = (n, reach) => Math.max(0, ...(glass.cars || []).filter(q => q.name === n && q.live).map(q => by(q.pos, reach))), s = shops[0];
-  return { name: g, frog: terra?.set?.who, night: ctx.uniforms.uNight.value > .5, warm: w.temp ?? 12, rain: w.rain || 0, ice: fields.lakeFrozen > .5, busy: !!s?.bays?.some(b => b.state === 'work'), barking: me?.group.visible && me.hound?.visible && /arking/.test(me.pet3.say),
+  return { name: g, frog: terra?.set?.who, night: ctx.uniforms.uNight.value > .5, warm: w.temp ?? 12, rain: w.rain || 0, ice: fields.lakeFrozen > .5, winter: (m => m > 9 || m < 3)(window.__wgMonth ?? new Date().getMonth()), busy: !!s?.bays?.some(b => b.state === 'work'), barking: me?.group.visible && me.hound?.visible && /arking/.test(me.pet3.say),
     near: k => k === 'shop' ? s ? by({ x: s.w.x, y: s.w.floor, z: s.w.z }, 3.4) : 0 : k === 'truck' ? s?.rig && !['away', 'work'].includes(s.rig.state) ? by(s.rig.cab.getWorldPosition(new ctx.THREE.Vector3()), 3) : 0 : k === 'dog' ? by(me?.pet3?.pos, 3.5) : k === 'guns' ? w.temp < -2 ? named('Snow gun', 2.2) : 0 : k === 'cat' ? named('Groomer', 2) : k === 'lift' ? Math.max(named('Aerial Tram', 3), clamp(1 - r / 5, 0, 1) * .7) : 0 };
 } }); sounds.on = store.get('sounds', true);
 let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { family, sounds, replay: () => replay, terra: () => terra });

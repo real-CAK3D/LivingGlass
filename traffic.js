@@ -1,11 +1,12 @@
 // Real traffic in My area. TomTom says how fast each road moves compared with an empty road; the cars are made up, but drive at that speed. Crashes and roadwork stand where they are reported.
+import { home } from './kept.js';
 import { Solid, hex, clamp } from './diorama.js';
 import { look } from './look.js';
 const Z = 13, N = 2 ** Z, EVERY = 240, merc = lat => { const q = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI); };
 const COLOR = v => v < 0 ? [.32, .02, .05] : v < .35 ? [.85, .04, .03] : v < .6 ? [.95, .33, .02] : v < .82 ? [.95, .72, .06] : [.1, .62, .2];
 export const WORDS = v => v < 0 ? 'Closed' : v < .35 ? 'Jammed' : v < .6 ? 'Slow' : v < .82 ? 'A little slow' : 'Moving freely';
 const KIND = { 1: 'Crash', 3: 'Danger on the road', 5: 'Ice on the road', 7: 'Lane closed', 8: 'Road closed', 9: 'Roadwork', 11: 'Flooded road', 14: 'Broken-down vehicle' };
-const get = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error(u.split('?')[0] + ' ' + r.status); return r.json(); };
+const get = async u => { const r = await home(u, { wait: 25000 }); if (!r.ok) throw new Error(u.split('?')[0] + ' ' + r.status); return r.json(); };
 export class Traffic {
   /** hooks: snow(x, z), night() */
   constructor(ctx, glass, hooks) { Object.assign(this, { ctx, glass, hooks, able: null, at: 0, note: '', run: 0, busy: false }); }
