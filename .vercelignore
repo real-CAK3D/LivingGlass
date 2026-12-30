@@ -6,3 +6,5 @@ scene.orig.js
 Start Weatherglass.cmd
 README.md
 models/
+lights.py
+Connect Home Assistant.cmd

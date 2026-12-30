@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'api'))
+import lights
 from lookups import fetch, news, planes, remembered, satellite, satellites, traffic
 # The owner's plants, watering log and room sensors. They live outside the project, so they are never published with it.
 PRIVATE = os.environ.get('WEATHERGLASS_PLANTS', os.path.join(os.path.dirname(HERE), 'weatherglass-private', 'plants'))
@@ -257,7 +258,7 @@ def link(q):
 
 
 PUBLIC = 'https://livingglass.vercel.app'
-LOOKUPS = {'/api/link': link, '/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/satellite': satellite, '/api/traffic': traffic, '/api/news': news, '/api/plants': plants}
+LOOKUPS = {'/api/link': link, '/api/family': family, '/api/homes': homes, '/api/lift': lift, '/api/roofs': roofs, '/api/me': me, '/api/planes': planes, '/api/satellites': satellites, '/api/satellite': satellite, '/api/traffic': traffic, '/api/news': news, '/api/plants': plants, '/api/lights': lights.lamps}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -283,12 +284,14 @@ class Handler(SimpleHTTPRequestHandler):
         # Only this page may write: a page from another site cannot send this kind of request without being let in first.
         size, where = int(self.headers.get('Content-Length') or 0), urllib.parse.urlsplit(self.headers.get('Origin') or '').netloc
         self.close_connection = True
-        if self.path not in ('/api/plants', '/api/family') or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or not (where in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')) or self.linked()):
+        if self.path not in ('/api/plants', '/api/family', '/api/lights') or not 0 < size < 20_000 or (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json' or not (where in (self.headers.get('Host'), self.headers.get('X-Forwarded-Host')) or self.linked()):
             return self.reply(403, {'error': 'not allowed'})
         try:
             d = json.loads(self.rfile.read(size))
             if self.path == '/api/family':
                 return self.reply(200, join_family(d))
+            if self.path == '/api/lights':
+                return self.reply(200, lights.choose(d))
             self.reply(200, set_warm(d) if 'warm' in d else note_plants(d))
             threading.Thread(target=share, daemon=True).start()
         except (KeyError, ValueError, TypeError):
@@ -338,4 +341,5 @@ if __name__ == '__main__':
         raise SystemExit('Weatherglass is already running at http://localhost:4815')
     print('Weatherglass is at http://localhost:4815', flush=True)
     threading.Thread(target=watch_rooms, daemon=True).start()
+    threading.Thread(target=lights.follow, daemon=True).start()
     server.serve_forever()
