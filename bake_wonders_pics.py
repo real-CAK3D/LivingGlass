@@ -25,7 +25,7 @@ def floor(name):
         import warnings; warnings.simplefilter('ignore'); m = np.nanmean([L[t] for t in s], 0); h = np.nanmean([K[t] for t in s], 0); e = np.isnan(low) & ~np.isnan(m); low[e], col[e] = m[e], h[e]
     j['floor'] = [int(v) for v in (low * 10000).round().ravel()]; j['tint'] = [int(v) for v in col.round().ravel()]; j['known'] = ''.join('1' if v else '0' for v in known.ravel()); json.dump(j, open(path, 'w'), separators=(',', ':')); return name, n, 'cells of', G * G
 
-M = 'pyramid_of_menkaure_giza_pyramid_complex_egypt'; PICS = [('kukulcan_pyramid', 0, 'kukulcan_map', 3072, 84), (M, 0, 'menkaure_map', 2048, 84), (M, 1, 'menkaure_normal', 2048, 80), ('ellora_caves__india', 0, 'ellora_map', 3072, 84), ('angkor_wat', 0, 'angkor_map', 3072, 82), ('stonehenge_england_-_vr', 0, 'stonehenge_map', 3072, 82), ('stonehenge_england_-_vr', 1, 'stonehenge2_map', 1024, 80), ('quarry_moai_-_rapa_nuieaster_island', 0, 'moai_map', 2048, 84), ('christ_the_redeemer_rio_de_janeiro_brazil', 0, 'christ_map', 3072, 80), ('colosseum_rome_italy', 0, 'colosseum_map', 4096, 80)]
+M = 'pyramid_of_menkaure_giza_pyramid_complex_egypt'; PICS = [('kukulcan_pyramid', 0, 'kukulcan_map', 3072, 84), (M, 0, 'menkaure_map', 2048, 84), (M, 1, 'menkaure_normal', 2048, 80), ('angkor_wat', 0, 'angkor_map', 3072, 82), ('stonehenge_england_-_vr', 0, 'stonehenge_map', 3072, 82), ('stonehenge_england_-_vr', 1, 'stonehenge2_map', 1024, 80), ('quarry_moai_-_rapa_nuieaster_island', 0, 'moai_map', 2048, 84)]
 def clear_sky(name):
     """Takes away the scraps of blue sky that a scan has caught along its edges."""
     import numpy as np
