@@ -86,6 +86,7 @@ export const STYLES = {
     names: 7, only: /^(Portland Head Light|Goddard Mansion|Battery |Fort Williams|Ship Cove|Annie C|Cushing Island|Robinson Woods|Delano Park|Ram Island)/, tall: 1.25, coast: true,
     at: { block: [43.62345, -70.2087, 'Portland Head Light, Cape Elizabeth'], area: [43.6241, -70.2076, 'Portland Head Light, Cape Elizabeth'], town: [43.6262, -70.2046, 'Cape Elizabeth, Maine'] },
     prepare(q) { q.head = q.where(...HEAD); for (const b of q.builds) { const m2 = Math.abs(area(b.ring)) / q.m / q.m; if (near(b, q.head, 45 * q.m)) { if (m2 < 130 && (/light/i.test(b.name) || b.h > 14)) { b.gone = true; q.spot = b.ring.reduce((t, p) => [t[0] + p[0] / b.ring.length, t[1] + p[1] / b.ring.length], [0, 0]); } else { b.look = { ...b.look, wall: hex(0xf3f1ea), roof: hex(0x572620), shape: '' }; b.h = Math.min(b.h || 6.8, 7.2); b.kind = ''; } } else if (/goddard/i.test(b.name)) { b.look = { ...b.look, wall: hex(0x8d877b), roof: hex(0x57604c), shape: '' }; b.kind = 'ruin'; } } drop(q.builds, q.pieces, q.head, 45 * q.m, b => b.gone); drop([], q.pieces, q.head, 45 * q.m); q.head = q.spot || q.head; },
+    look(q) { const [x, z] = q.head, k = q.m / .03; if (!q.within(x, z)) return null; const y = q.ground(x, z) + 9 * q.up; return { view: { theta: .5, phi: 1.2, radius: 8.4, target: [x * .72, y * .8, z * .72] }, closeUp: { theta: .72, phi: 1.3, radius: Math.min(5, Math.max(1.5, 3 * k)), target: [x, y, z] } }; },   // it opens on the lighthouse, not on open water
     level: q => [[...q.head, 24 * q.m], [...q.where(43.62318, -70.20815), 20 * q.m]].map(l => [...l, 0]),
     build(q) { const [x, z] = q.head; q.glow = []; ledges(q); if (q.within(x, z)) q.glow.push([x, light(q.solids, x, q.ground(x, z), z, q.m * q.big, q.up * q.big, 24.4), z]); const [a, b] = q.where(...LEDGE); if (q.within(a, b)) { q.ledge = [a, b]; const k = q.m * q.big; for (let i = 0; i < 26; i++) { const t = i * 2.4, r = Math.sqrt(i / 26) * 17 * k; q.solids.box(a + Math.cos(t) * r, SEA - .12, b + Math.sin(t) * r * .6, (5 + i % 4 * 2) * k, .12 + (2.6 - r / k * .12) * q.up, (4 + i % 3 * 2) * k, shade(hex(0x6f6a60), .8 + (i % 5) * .08), t); } q.solids.tube(a, SEA, b, 6 * k, 5 * k, 5 * q.up, hex(0x8b867b), 16); q.glow.push([a, light(q.solids, a, SEA + 5 * q.up, b, k, q.up * q.big, 22, { wall: hex(0xb3ada1), r: 3.6 }), b]); } },
     extras(group, d, q) {
@@ -118,7 +119,7 @@ Object.assign(STYLES, {
 /** what the three views of a place are called */
 export const viewNames = k => STYLES[k]?.wild ? WILD : { block: 'Block', area: 'Neighborhood', town: 'Town' };
 /** the places that are always built from the real map, and the view they open with */
-export const REAL = { paris: 'area', cape: 'area' };
+export const REAL = { paris: 'area', cape: 'block' };
 export const styled = (k, size) => { const s = STYLES[k]; return s && { ...s, tall: typeof s.tall === 'object' ? s.tall[size] : s.tall, across: s.across?.[size], space: typeof s.space === 'object' ? s.space[size] : s.space, trees: typeof s.trees === 'object' ? s.trees[size] : s.trees }; };
 
 // ---------- on the water ----------
