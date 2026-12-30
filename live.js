@@ -33,6 +33,9 @@ import { hamsters } from './hamsters.js';
 import { WONDERS, WONDER_NEEDS } from './wonders.js';
 import { Trails } from './trails.js';
 import { Sounds } from './sounds.js';
+import { Motion, able as movable } from './motion.js';
+import { Tides, coastal } from './tide.js';
+import { Ambient } from './ambient.js';
 import { note, days as dayList, reach, forget as forgetDays, Replay } from './day.js';
 import { Family } from './family.js';
 import { use as useLayout, layouts, layoutOf, setLayout, NAMES as LAYOUTS } from './layout.js';
@@ -302,7 +305,7 @@ function drawPanel() {
   $('lv-unit').textContent = unit === 'F' ? 'Show °C' : 'Show °F';
   $('lv-place').textContent = place?.name || town?.name || 'No location yet';
   if (!wx || !target) { $('lv-now').textContent = 'Allow location, or type a town below.'; return; }
-  $('lv-now').textContent = `${at === null ? 'Now' : clock(at, { weekday: 'short' })}: ${deg(target.temp)}, ${target.words.toLowerCase()}, ${Math.round(target.cover)}% cloud, wind ${speed(target.wind)}${target.depth > .003 ? `, ${unit === 'F' ? `${(target.depth * 39.37).toFixed(1)} in` : `${Math.round(target.depth * 100)} cm`} of snow on the ground` : ''}`;
+  $('lv-now').textContent = `${at === null ? 'Now' : clock(at, { weekday: 'short' })}: ${deg(target.temp)}, ${target.words.toLowerCase()}, ${Math.round(target.cover)}% cloud, wind ${speed(target.wind)}${target.depth > .003 ? `, ${unit === 'F' ? `${(target.depth * 39.37).toFixed(1)} in` : `${Math.round(target.depth * 100)} cm`} of snow on the ground` : ''}`; if (tides.now) $('lv-now').textContent += `. ${tides.words({ clock, unit })}`;
   const h = wx.hourly, from = h.time.findIndex(t => t > nowS()), box = $('lv-hours'), left = box.scrollLeft;
   box.replaceChildren(...[null, ...h.time.slice(from, from + 24)].map((t, k) => {
     const i = from + k - 1, b = document.createElement('button'), pop = t === null ? 0 : h.precipitation_probability[i];
@@ -477,7 +480,7 @@ const tags = new Tags(ctx, $('lv-sky')), fire = new Fireworks(ctx, (x, z) => ctx
 rig.update = t => {
   sky3.update(t); planes.update(t); if ((dayClock -= t) < 0) { dayClock = 1; days.read(); } santa.update(t); fire.update(t); if ((party -= t) < 0) { party = 1; celebrate(); tell(); }
   if (following) { const p = following.pos; if (following.gone || following.live === false || following.plane && !following.inside) { follow(null); } else { rig.goalTarget.set(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); rig.target.lerp(rig.goalTarget, 1 - Math.exp(-t * 5)); } }
-  finger.update(t); if (terra) terra.update(t);
+  if (!building) tides.update(t, spotKey(), live() ? target.t : null, mine(spotKey(), 'tide', null)); motion.update(t); finger.update(t); if (terra) terra.update(t);
   life.pace = mine('app', 'pace', 1); talk.on = mine('app', 'bubbles', true); if (!talk.on && talk.list.length) talk.clear(); life.tick(Math.min(t, .1)); if (!building) chatter.update(Math.min(t, .1)); talk.update(t);
   aim(t); trails.look(t); names.update(t); tags.update(t, tagList());
 };
@@ -599,8 +602,10 @@ const family = new Family(track), sounds = new Sounds(ctx, { place: () => {
   return { name: g, frog: terra?.set?.who, night: ctx.uniforms.uNight.value > .5, warm: w.temp ?? 12, rain: w.rain || 0, ice: fields.lakeFrozen > .5, winter: (m => m > 9 || m < 3)(window.__wgMonth ?? new Date().getMonth()), busy: !!s?.bays?.some(b => b.state === 'work'), barking: me?.group.visible && me.hound?.visible && /arking/.test(me.pet3.say),
     near: k => k === 'shop' ? s ? by({ x: s.w.x, y: s.w.floor, z: s.w.z }, 3.4) : 0 : k === 'truck' ? s?.rig && !['away', 'work'].includes(s.rig.state) ? by(s.rig.cab.getWorldPosition(new ctx.THREE.Vector3()), 3) : 0 : k === 'dog' ? by(me?.pet3?.pos, 3.5) : k === 'guns' ? w.temp < -2 ? named('Snow gun', 2.2) : 0 : k === 'cat' ? named('Groomer', 2) : k === 'lift' ? Math.max(named('Aerial Tram', 3), clamp(1 - r / 5, 0, 1) * .7) : 0 };
 } }); sounds.on = store.get('sounds', true);
-let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { family, sounds, replay: () => replay, terra: () => terra });
-setInterval(() => { if (!document.hidden) { sounds.update(.15); if (replay && me?.live && !building) stepReplay(.15); } }, 150);
+const motion = new Motion(ctx, ctx.THREE, { opt: (k, usual) => mine('app', k, usual), height: (x, z) => scene !== 'valley' && glass.over ? glass.over(x, z) : ctx.terrain.height(x, z), water: (x, z) => scene !== 'valley' && glass.wetAt ? glass.wetAt(x, z) : ctx.terrain.height(x, z) < .1, tank: () => !!terra, busy: () => !!building || !!glass.desc?.inside && scene !== 'valley', cold: () => (street.weather().temp ?? 12) < 1.5, heard: (k, v) => sounds.moved(k, v) });
+const tides = new Tides(), ambient = new Ambient(sounds), spotKey = () => scene === 'area' ? visit?.of || 'area' : scene;
+let replay = null, trail = null, kept = null; if (wg) Object.assign(wg, { tides, ambient, motion, family, sounds, replay: () => replay, terra: () => terra });
+setInterval(() => { if (!document.hidden) { sounds.update(.15); if (!building) ambient.update(.15, { ...sounds.h.place(), name: spotKey(), wave: tides.now?.wave, wind: live() ? target.wind : 12, mist: live() ? target.hum > 95 : false, close: clamp(1.25 - rig.radius / 26, 0, 1) }); if (replay && me?.live && !building) stepReplay(.15); } }, 150);
 setInterval(() => { note(track); family.tick().then(() => { if (glass.name === 'area' && me?.live && !building && family.able && !replay) family.draw(glass, glass.desc, me.hooks); }); }, 3000);
 async function playDay(list) {
   const q = reach(list), wide = Math.max(q.wide / 12, q.tall / 8); kept = { on, tod: world.timeOfDay, size, visit }; replay = new Replay(list, track); on = false; $('lv-panel').hidden = true; visit = { lat: q.lat, lon: q.lon, name: 'Your day', auto: false }; ownSize = null; await showScene('area', wide < 17 ? 'block' : wide < 45 ? 'area' : 'town');
@@ -895,5 +900,6 @@ const SHEETS = ['lv-trails', 'lv-panel', 'lv-scenes', 'lv-around', 'lv-plants', 
 menu({ stages: STAGES, look, setLook, mine: (k, u) => mine(key(), k, u), setMine: (k, v) => setMine(key(), k, v), appMine: (k, u) => mine('app', k, u), setApp: (k, v) => setMine('app', k, v), parts: inScene, tonight, planes: () => planes.on, flipPlanes: () => $('lv-planes-on').click(), live: () => on, outside: () => !terra && !glass.desc?.inside, resettle: () => { if (live()) { apply(false); settle(1); } }, roads: () => roads, saveView: () => setMine(key(), 'view', { theta: rig.goal.theta, phi: rig.goal.phi, radius: rig.goal.radius, at: rig.goalTarget.toArray() }), track, store, say, pane: ctx.renderer.domElement, scene: () => key(), isArea: () => glass.name === 'area', size: () => size, sizes: Object.entries(SIZES).map(([k, v]) => [k, v[0]]), setSize: k => { ownSize = null; showScene('area', k); }, rebuild: () => showScene(scene), redress: () => me?.redress(), me: () => me, unit: () => unit, flipUnit: () => $('lv-unit').click(), pick: f => { picking = f; },
   follow: () => { if (!me?.live || !me.group.visible) return say('You are not in this view. Open My area without a searched place.'); follow(me); },
   toggles: () => [['Business and street names', names.on, () => $('lv-names-on').click()], ['People and traffic', peopleOn, () => $('lv-people-on').click()], ['Real planes', planes.on, () => $('lv-planes-on').click()], ...(holidays() && size !== 'town' ? [['Holiday lights', lightsOn, () => $('lv-lights-on').click()]] : [])],
+  coastal: () => coastal(spotKey()), shake: () => motion.shake(1), movable: movable(), askMotion: Motion.ask,
   sounds: () => sounds.on, setSounds: v => { sounds.on = v; store.set('sounds', v); if (!v) for (const b of Object.values(sounds.beds)) b.g.gain.value = 0; }, family, days: dayList, playDay, forgetDays, replaying: () => !!replay, stopDay: endDay, seeFamily: m => { follow(m); },
   closeAll: () => { const was = SHEETS.some(i => !$(i)?.hidden); for (const i of SHEETS) if (i === 'lv-map-panel') closeRadar(); else if (i === 'lv-card') card(null, null); else if ($(i)) $(i).hidden = true; drawBar(); return was; } });

@@ -1,10 +1,11 @@
 // Two indoor aquariums: freshwater and saltwater. Water up to near the lid, sand or gravel, real scanned ornaments, plants or a reef, and fish that school, follow a finger, come for food and hide when the glass is banged.
+import { sea as waterSlope } from './motion.js';
 import { stored } from './stored.js';
 // One glass unit is about 10 cm here. The fish and ornaments are baked by bake_fish.mjs; temperatures and salt levels are the usual ones for keeping these fish.
 import { clamp, lerp, random } from './diorama.js';
 import { models } from './wild.js';
 import { facing, place } from './layout.js';
-const LEVEL = 6.35, BASE = -2, X = 5.98, Z = 3.98, smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+let UP_, LEAN; const LEVEL = 6.35, BASE = -2, X = 5.98, Z = 3.98, smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** the empty scene around a tank: the usual ground is hidden, because a tank brings its own */
 export const aquarium = name => ({ name, unit: .02, lift: .02, ground: () => .3, rocks: [], heroes: [[-5.75, -3.8, .02, 4, .5]], trees: [], blade: .5, flowers: 0, reeds: false, shoreW: 0, grass: () => 0, bare: () => 1, paint: (g, w, h) => { g.fillStyle = '#776'; g.fillRect(0, 0, w, h); }, view: { theta: .16, phi: 1.38, radius: 17.5, target: [0, 2.5, 0] } });
 
@@ -136,8 +137,8 @@ class Aquarium {
     const face = new T.Mesh(new T.PlaneGeometry(X * 2, Z * 2, 1, 1).rotateX(-Math.PI / 2), mat(`float aqW(vec2 v, float t) { return aqN(v + vec2(t * .7, t * .3)) + .5 * aqN(v * 2.3 - vec2(t * .8, -t * .5)); }
 void main() { vec2 p = vAq.xz; float e = .05; vec2 q = p * 1.3; float t = aqTime * .8;
       float a = aqW(q, t), b = aqW(q + vec2(e, 0.), t), c = aqW(q + vec2(0., e), t); vec3 n = normalize(vec3((a - b) * 1.3, 1., (a - c) * 1.3)), v = normalize(cameraPosition - vAq); float under = step(cameraPosition.y, vAq.y), f = pow(1. - abs(dot(n, v)), 4.), net = aqNet(p * 1.9 + n.xz * 2.); vec3 up = vec3(.75, .85, .9) * (.1 + .9 * smoothstep(.4, 1., reflect(-v, n).z * .5 + .5)), low = aqTone * 2.2 + vec3(.55, .7, .72) * (smoothstep(.02, .22, n.x + n.z * .6) * .5 + net * .5);
-      gl_FragColor = vec4(mix(up, low, under) * aqDay, mix(.05 + .5 * f, .45 + .4 * f, under));${end}`, { side: T.DoubleSide })); face.position.y = LEVEL; face.renderOrder = 6; face.frustumCulled = false; group.add(face); this.face = face;
-    const line = new T.MeshBasicMaterial({ color: 0xcfe8ee, transparent: true, opacity: .32, depthWrite: false }); this.line = line; for (const [w, d, x, z] of [[X * 2, .02, 0, Z + .01], [X * 2, .02, 0, -Z - .01], [.02, Z * 2, X + .01, 0], [.02, Z * 2, -X - .01, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, .045, d), line); m.position.set(x, LEVEL, z); m.renderOrder = 7; group.add(m); }
+      gl_FragColor = vec4(mix(up, low, under) * aqDay, mix(.05 + .5 * f, .45 + .4 * f, under));${end}`, { side: T.DoubleSide })); face.position.y = LEVEL; face.renderOrder = 6; face.frustumCulled = false; group.add(face); this.face = face; this.line = null; const rims = this.rims = [];
+    const line = new T.MeshBasicMaterial({ color: 0xcfe8ee, transparent: true, opacity: .32, depthWrite: false }); this.line = line; for (const [w, d, x, z] of [[X * 2, .02, 0, Z + .01], [X * 2, .02, 0, -Z - .01], [.02, Z * 2, X + .01, 0], [.02, Z * 2, -X - .01, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, .045, d), line); m.position.set(x, LEVEL, z); m.renderOrder = 7; group.add(m); rims.push(m); }
     // shafts of light: a few upright sheets, each with drifting bright bands
     const sheet = new T.PlaneGeometry(X * 2.1, LEVEL - BASE - .4), rays = this.rays = new T.Group(); for (const [z, k] of [[-2.7, 0], [-1, 3.1], [.8, 6.7], [2.4, 9.3]]) { const m = new T.Mesh(sheet, new T.ShaderMaterial({ uniforms: { ...U, shift: { value: k } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: vert, fragmentShader: NOISE + WATER + `varying vec2 vU; uniform float shift; void main() { float x = vAq.x + (1. - vU.y) * .5, a = aqN(vec2(x * 1.1 + shift + aqTime * .05, aqTime * .11 + shift)) * aqN(vec2(x * 3.1 - aqTime * .09, shift + aqTime * .07)); float s = smoothstep(.28, .75, a) * pow(vU.y, 1.5) * smoothstep(0., .08, vU.x) * smoothstep(1., .92, vU.x) * smoothstep(1., .97, vU.y); gl_FragColor = vec4((aqTone * 2. + .35) * s * aqDay * .16, 1.); }` })); m.position.set(0, (LEVEL + BASE) / 2 + .2, z); m.renderOrder = 4; m.frustumCulled = false; rays.add(m); } group.add(rays);
     // the light bar, the heater and the filter pipe
@@ -176,7 +177,10 @@ void main() { vec2 p = vAq.xz; float e = .05; vec2 q = p * 1.3; float t = aqTime
   gauges(deg) { const s = this.set, [lo, hi] = this.residents[s.who].warm, clean = 100 - s.dirt; return [['bask', 'Water', this.bask, 14, 34, lo, hi, deg(this.bask)], ['air', 'Cleanliness', clean, 0, 100, 40, 100, clean > 75 ? 'Clear' : clean > 40 ? 'Fine' : clean > 20 ? 'Cloudy' : 'Dirty'], ...this.salt(), ['food', 'Food', 100 - s.hunger, 0, 100, 30, 100, s.hunger < 9 ? 'Full' : s.hunger > 70 ? 'Hungry' : 'Fine']]; }
   salt() { return []; }
   advice() { const s = this.set, st = this.residents[s.who], [lo, hi] = st.warm; return this.bask > hi + 1 ? `That is too warm for them. Warm water holds less air, so they gasp at the top.` : this.bask < lo - 1.5 ? 'That is cold for them. They get slow and stop eating.' : s.dirt > 65 ? 'The water is getting cloudy. Change some of it.' : st.note; }
+  /** the surface leans with the glass (motion.js) */
+  lean() { const f = this.face, sx = waterSlope.x * .8, sz = waterSlope.z * .8; f.position.y = LEVEL; f.quaternion.setFromUnitVectors(UP_ ||= new this.T.Vector3(0, 1, 0), (LEAN ||= new this.T.Vector3()).set(-sx, 1, -sz).normalize()); for (const m of this.rims) { m.position.y = LEVEL + m.position.x * sx + m.position.z * sz; m.rotation.set(m.position.x ? -sz : 0, 0, m.position.x ? 0 : sx); } }
   update(dt) {
+    this.lean();
     dt = Math.min(dt, .05); if (!dt) return; const s = this.set, S = this.state, U = this.U, t = this.clock += dt, go = tau => 1 - Math.exp(-dt / tau), [lo, hi] = this.residents[s.who].warm; this.glow += ((this.lit ? 1 : 0) - this.glow) * go(1.3); this.bask += (s.heat - this.bask) * go(14); s.hunger = clamp(s.hunger + dt / 800, 0, 100); s.dirt = clamp(s.dirt + dt / 13000, 0, 100); if ((this.saveIn -= dt) < 0) { this.saveIn = 10; this.keep(); }
     S.scared = Math.max(0, S.scared - dt); S.hot = this.bask > hi + 2; S.pep += (this.sick(clamp(1 - Math.max(0, lo - 1 - this.bask) * .14, .3, 1) * (S.hot ? .7 : 1)) - S.pep) * go(2);
     const w = this.ctx.world; w.season = 1; w.seasonTarget = null; w.dayCycle = false; w.storminess = 0; w.timeOfDay = lerp(.02, .5, this.glow); w.humidity = .3; w.tempOffset = 0;

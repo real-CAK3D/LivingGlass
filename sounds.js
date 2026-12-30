@@ -41,6 +41,8 @@ export class Sounds {
     const pan = R() * 1.4 - .7, f = 560 + R() * 60; if (laugh) return this.whistle([[0, f * 1.25, 0], [.12, f * 1.42, .8], [.75, f * 1.4, .7], [1.05, f * 1.2, 0]], .016 * loud, { pan, shake: .075, rate: 6.2 });
     this.whistle(R() < .5 ? [[0, f, 0], [.35, f, .7], [.8, f * 1.02, .8], [1.15, f * 1.34, 1], [2.1, f * 1.33, .85], [2.75, f * 1.3, 0]] : [[0, f, 0], [.3, f, .7], [.6, f * 1.01, .7], [.95, f * 1.33, 1], [1.7, f * 1.34, .9], [2.05, f * 1.06, .55], [2.8, f * 1.03, 0]], .026 * loud, { pan });
   }
+  /** the glass itself being moved: water running to one side, or everything flying up at once */
+  moved(kind, v) { const pan = R() * 1.2 - .6; if (kind === 'slosh') { this.puff(.9, 420, .1 * v, { q: .7, pan }); this.puff(.5, 1300, .035 * v, { q: .5, wait: .18, pan: -pan }); } else { this.puff(1.6, 700, .11 * v, { q: .4 }); this.puff(.25, 180, .14 * v, { q: .8 }); for (let i = 0; i < 5; i++) this.tone([[0, 2300 + R() * 2600, 1], [.3 + R() * .4, 2300 + R() * 2600, 0]], { gain: .006 * v, wait: R() * .8, pan: R() * 1.6 - .8 }); } }
   wrench(loud) { const n = 2 + Math.floor(R() * 4), pan = R() - .5; for (let i = 0; i < n; i++) { const w = i * (.75 + R() * .3), l = .28 + R() * .3; this.puff(l, 2300, .2 * loud, { chop: 27 + R() * 5, q: 1.2, wait: w, pan, fade: false }); this.tone([[0, 160, 0], [.04, 210, 1], [l, 190, .9], [l + .1, 90, 0]], { type: 'square', gain: .025 * loud, low: 1200, wait: w, pan }); } }
   update(dt) {
     const p = this.h.place(); if (!p || !this.ac) return; const { name, near } = p, area = name === 'area', jay = name === 'jay', lake = name === 'lake';

@@ -1,4 +1,5 @@
 // The real boats in Lighthouse bay (models/boats.*): a fishing boat and a wooden speedboat, and the hand-built tug of tug.js, under way with wakes or tied up at the piers.
+import { waterRise } from './motion.js';
 import { models, outdoors } from './wild.js';
 import { part } from './look.js';
 import { tug } from './tug.js';
@@ -28,5 +29,5 @@ export function fleet(group, d, coast, sea, list = BOATS) {
   d.boats = out; d.cars = [...(d.cars || []), ...out];
   d.tickers.push((dt, t) => { const wind = d.ctx.world.windEnergy || 0; for (const q of out) {
     let vx = 0; if (q.loop) { const [cx, cz, rx, rz, v] = q.loop, len = Math.hypot(rx * Math.sin(q.a), rz * Math.cos(q.a)); q.a += v * dt / Math.max(len, rz * .8); const s = Math.sign(v), dx = -Math.sin(q.a) * rx * s, dz = Math.cos(q.a) * rz * s; q.x = cx + Math.cos(q.a) * rx; q.z = cz + Math.sin(q.a) * rz; const to = Math.atan2(-dz, dx); q.turn ??= to; q.turn += Math.atan2(Math.sin(to - q.turn), Math.cos(to - q.turn)) * (1 - Math.exp(-dt * 2)); vx = Math.abs(v); q.flat.position.set(q.x, SEA, q.z); q.flat.rotation.y = q.turn; q.wake.material.uniforms.t.value = t; }
-    const sway = (.012 + wind * .07) * (q.kindName === 'tug' ? .35 : 1), fast = vx > .1; q.o.position.set(q.x, SEA + Math.sin(t * 1.25 + q.roll) * (.003 + wind * .012), q.z); q.o.rotation.set(Math.sin(t * 1.05 + q.roll * 2) * sway, q.turn, Math.sin(t * .85 + q.roll) * sway * .6 + (fast ? .055 : 0), 'YXZ'); q.pos.set(q.x, SEA + .08, q.z); } });
+    const sway = (.012 + wind * .07) * (q.kindName === 'tug' ? .35 : 1), fast = vx > .1; q.o.position.set(q.x, SEA + waterRise(q.x, q.z) + Math.sin(t * 1.25 + q.roll) * (.003 + wind * .012), q.z); q.o.rotation.set(Math.sin(t * 1.05 + q.roll * 2) * sway, q.turn, Math.sin(t * .85 + q.roll) * sway * .6 + (fast ? .055 : 0), 'YXZ'); q.pos.set(q.x, SEA + .08, q.z); } });
 }

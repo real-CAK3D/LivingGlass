@@ -73,6 +73,13 @@ for old, new in [
     ('alive = step(rnd, 1.0 - winter * 0.5);', 'alive = step(rnd, 1.0 - winter * 0.12);'),
     ('base = mix(base, vec3(0.5, 0.43, 0.29) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.8);',
      'base = mix(base, mix(vec3(0.24, 0.3, 0.1), vec3(0.5, 0.42, 0.21), smoothstep(0.25, 0.8, nB * 0.5 + fract(rnd * 9.7) * 0.5)) * (0.78 + 0.44 * fract(rnd * 5.3)), winter * 0.88);'),
+    # The water leans when the phone is tilted, and the tide takes it down (motion.js, tide.js).
+    ('uWaterLevel:{value:.1}', 'uWaterLevel:{value:.1},uSlosh:{value:new Q(0,0)}'), ('uniform float uWaterLevel;', 'uniform float uWaterLevel; uniform vec2 uSlosh;'),
+    ('ke.uWaterLevel.value=e.lakeLevel,', 'ke.uWaterLevel.value=e.lakeLevel+(window.__wgSea?.tide||0),ke.uSlosh.value.set(window.__wgSea?.x||0,window.__wgSea?.z||0),'),
+    ('p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k;', 'p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k + dot(p.xz, uSlosh) * k;'),
+    ('float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H) * k;', 'float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H + dot(p.xz, uSlosh)) * k;'),
+    ('  grad += wRippleGrad(p);', '  grad += wRippleGrad(p) + uSlosh;'),
+    ('float wH = wRippleH(wBase.xz) * W_RIPPLE_H;', 'float wH = wRippleH(wBase.xz) * W_RIPPLE_H + dot(wBase.xz, uSlosh);'),
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
