@@ -3,6 +3,7 @@
 import { clamp } from './diorama.js';
 import { stored } from './stored.js';
 import { Outfit, KINDS, TONES, LOCKS } from './outfits.js';
+import { around, free, shieldOf, WEAPON } from './contact.js';
 import { v3, add, sub, dot, cross, unit, off, go, axes, copy, rx, ry, rz, between, frame, IDENT, JOINT, END, reach, Puppet, Feet, TAU, RAD, wrap, smooth, lerp } from './joints.js';
 const { sin, cos, max, min, abs, sqrt, hypot, atan2, exp, SQRT1_2: C45 } = Math;
 
@@ -42,7 +43,7 @@ const NAMES = ['px', 'py', 'pz', 'pp', 'pw', 'pr', 'sp', 'sw', 'sr', 'hp', 'hw',
 const pose = (base, o) => { const p = base ? Float64Array.from(base) : new Float64Array(SIZE), set = (at, v) => v.forEach((x, i) => { p[at + i] = x; }); for (const [k, v] of Object.entries(o)) if (k === 'R') set(11, v); else if (k === 'Rd') set(14, v); else if (k === 'L') set(17, v); else if (k === 'Ld') set(20, v); else if (k === 'feet') set(32, v); else if (k === 'lie') { p[25] = 1; set(26, v); } else p[ID[k]] = v; return p; };
 const stand = pose(null, { py: .532, sp: 2, R: [-.165, -.235, .035], Rd: [.05, -.45, 1], L: [.165, -.235, .035], Ld: [0, -.2, 1], feet: [-.062, -.01, .062, .01], sry: -9, sly: 9 });
 const guard = pose(stand, { py: .492, pw: -24, sp: 9, sw: 4, hp: 6, R: [-.175, -.115, .075], Rd: [.16, .22, 1], L: [.075, -.075, .245], Ld: [0, .04, 1], feet: [-.075, -.115, .055, .125], sry: -48, sly: 4, re: .3 });
-const down = pose(stand, { py: .078, pz: -.20, pp: -86, sp: 6, hp: -66, own: 1, R: [-.27, -.06, -.02], Rd: [-.6, .3, .4], L: [.26, -.10, .02], Ld: [.25, -.1, 1], lie: [-.075, .05, .235, .09, .06, .10], toe: -58, feet: [-.07, .2, .08, .1] });
+const down = pose(stand, { py: .078, pz: -.20, pp: -86, sp: 6, hp: -66, own: 1, R: [-.27, -.06, -.02], Rd: [-.6, .3, .4], L: [.33, -.10, .02], Ld: [.25, -.1, 1], lie: [-.075, .05, .235, .09, .06, .10], toe: -58, feet: [-.07, .2, .08, .1] });
 export const MOVES = {
   stand, guard, down,
   low: pose(guard, { py: .468, sp: 14, R: [-.19, -.08, .06], Rd: [.22, .5, 1], L: [.07, .02, .25] }),
@@ -54,7 +55,10 @@ export const MOVES = {
   drive: pose(stand, { py: .50, pz: -.03, sp: 13, pp: 4, R: [-.075, -.075, .235], Rd: [-.25, .75, .35], L: [.055, -.085, .235], Ld: [-.2, .5, .6], feet: [-.055, -.045, .055, .055] }),
   urge: pose(stand, { py: .47, pz: -.02, sp: 24, pp: 8, R: [-.13, .17, .20], Rd: [.0, .55, .9], L: [.05, -.07, .27], Ld: [-.2, .5, .6], feet: [-.055, -.055, .055, .065] }),
   march: pose(stand, { R: [-.165, -.20, .06], Rd: [.04, -.1, 1], L: [.15, -.12, .12], Ld: [.55, 0, 1] }),
-  shoulder: pose(stand, { R: [-.135, -.01, .10], Rd: [-.02, .85, -.62], re: .2, L: [.165, -.225, .04] }),
+  shoulder: pose(stand, { R: [-.135, -.02, .10], Rd: [-.02, .45, -.89], re: .2, L: [.15, -.20, .05] }),
+  port: pose(stand, { R: [-.135, -.16, .07], Rd: [.05, .58, .81], L: [.15, -.12, .12] }),               // a long spear on the way: its point up and ahead, below the arch of a gate
+  lug: pose(stand, { R: [-.20, -.23, .07], Rd: [-.06, -.45, .9], L: [.18, -.225, .04] }),
+  bear: pose(stand, { R: [-.165, -.20, .09], Rd: [.02, .55, .83], L: [.15, -.12, .12], Ld: [.55, 0, 1] }),
   stoop: pose(stand, { py: .43, pz: -.05, pp: 24, sp: 44, hp: -8, R: [-.18, -.24, .13], Rd: [.0, -.12, 1], L: [.16, -.24, .14], feet: [-.075, -.04, .075, .05] }),
   thrust: pose(guard, { py: .46, pz: .085, pp: 6, pw: 14, sp: 14, sw: 20, hp: 2, R: [-.03, .06, .365], Rd: [.02, .0, 1], L: [.13, -.02, .17], Ld: [.35, 0, 1], feet: [-.075, -.16, .05, .235], re: .1 }),
   draw: pose(guard, { py: .485, pz: -.02, pw: -34, sw: -14, R: [-.20, -.06, -.07], Rd: [.12, .06, 1], L: [.06, .0, .25] }),
@@ -74,8 +78,8 @@ export const MOVES = {
   wide: pose(guard, { py: .495, sp: 6, pw: -34, sw: -34, R: [-.29, -.05, -.02], Rd: [-1, .1, -.2], L: [.20, .0, .16], Ld: [-.2, .2, 1], feet: [-.10, -.02, .10, .06], sry: -20, sly: 30 }),
   reel: pose(stand, { py: .485, pz: -.06, pp: -10, sp: -10, sr: 8, hp: -8, R: [-.27, .02, .05], Rd: [-.4, .8, .4], L: [.26, .05, .08], Ld: [.6, .3, 1], feet: [-.09, -.05, .09, .10] }),
   drop: pose(stand, { py: .24, pz: -.13, pp: -34, sp: 8, hp: -6, R: [-.24, -.16, -.10], Rd: [-.5, .3, .7], L: [.24, -.02, .16], Ld: [.3, .3, 1], feet: [-.09, .12, .09, .17] }),
-  sit: pose(down, { py: .088, pz: -.16, pp: -26, sp: 34, hp: 4, own: 0, R: [-.20, -.27, -.06], Rd: [-.3, .1, 1], L: [.17, -.08, .17], Ld: [.2, .2, 1], lie: [-.075, .05, .17, .09, .05, .27], toe: -20 }),
-  kneel: pose(stand, { py: .30, pz: -.02, pp: 6, sp: 14, hp: 4, R: [-.17, -.19, .12], Rd: [.0, -.1, 1], L: [.12, -.06, .21], Ld: [.2, 0, 1], feet: [-.07, -.27, .07, .15] }),
+  sit: pose(down, { py: .088, pz: -.16, pp: -26, sp: 34, hp: 4, own: 0, R: [-.20, -.27, -.06], Rd: [-.3, .1, 1], L: [.33, -.10, .14], Ld: [1, .15, .45], lie: [-.075, .05, .17, .09, .05, .27], toe: -20 }),
+  kneel: pose(stand, { py: .30, pz: -.02, pp: 6, sp: 14, hp: 4, R: [-.17, -.19, .12], Rd: [.0, -.1, 1], L: [.15, -.06, .25], Ld: [.2, 0, 1], feet: [-.07, -.27, .07, .15] }),
   bow: pose(stand, { py: .30, pz: -.02, pp: 8, sp: 26, hp: 26, R: [-.14, -.20, .16], Rd: [.0, -.3, 1], L: [.14, -.18, .16], feet: [-.09, -.27, .09, .15] }),
   salute: pose(stand, { py: .535, hp: -14, sp: -3, R: [-.135, .355, .13], Rd: [.0, 1, .12], L: [.14, -.10, .12], Ld: [.35, 0, 1] }),
   win: pose(stand, { py: .53, hp: -18, sp: -7, R: [-.17, .37, .02], Rd: [.1, 1, .0], L: [.25, .22, .05], Ld: [.6, .3, .8], le: .6, feet: [-.085, -.03, .085, .03] }),
@@ -83,6 +87,7 @@ export const MOVES = {
   hail: pose(stand, { hp: -10, R: [-.14, .36, .08], Rd: [.02, 1, .1], L: [.155, -.22, .03] }),
 };
 
+const UPS = [0, .22, .45, .75, 1.1, -.22], SIDES = [0, .28, -.28, .6, -.6], TRY = new Float64Array(3);
 const LEG1 = .2381, LEG2 = .2376, ARM1 = .1781, ARM2 = .1481, GRIP = .0525, BALL = .072, SOLE = .05, FLAT = /^(down|sit|drop)$/, SCR = frame();
 /** the sculpted arms stand out by 45 degrees; this takes a frame for a hanging arm to one for the sculpted arm (e: 1 left, -1 right) */
 const hung = (o, m, e) => { for (let i = 0; i < 3; i++) { const x = m[i], y = m[3 + i]; o[i] = C45 * x - e * C45 * y; o[3 + i] = e * C45 * x + C45 * y; o[6 + i] = m[6 + i]; } return o; };
@@ -91,7 +96,7 @@ export class Fighter {
   /** kind: one of KINDS; tone, hair: numbers; cloth: a colour; tall: how tall he is in the scene */
   constructor(T, group, material, { kind, tone = 0, hair = 0, cloth = [.5, .1, .08], tall = .34, name = '', fact = '' }) {
     const k = KINDS[kind], o = new Outfit(man); o.body(TONES[tone], k.swell || ((x, y) => tone % 2 && y > .6 ? .0015 : 0)); k.dress(o, cloth, LOCKS[hair]); this.tris = o.i.length / 3;
-    Object.assign(this, { kind, k, tall, name, fact, puppet: new Puppet(T, man.at, o.geometry(T), material), x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, spin: 0, on: false, base: 'stand', now: 'stand', queue: [], left: 0, rate: 7, cur: Float64Array.from(stand), aim: stand, feet: new Feet([0, .5]), clock: Math.random() * 9, sag: 0, look: null, path: null, speed: 0, eyes: [0, 0], pushX: 0, pushZ: 0, riding: false, busy: false, lying: false, homes: [[0, 0, 0], [0, 0, 0]], ank: [new Float64Array(3), new Float64Array(3)], tilt: [0, 0], hand: [frame(), frame()], gripR: new Float64Array(3), dirR: new Float64Array(3), gripL: new Float64Array(3) }); group.add(this.puppet.mesh);
+    Object.assign(this, { kind, k, tall, name, fact, puppet: new Puppet(T, man.at, o.geometry(T), material), x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, spin: 0, on: false, base: 'stand', now: 'stand', queue: [], left: 0, rate: 7, cur: Float64Array.from(stand), aim: stand, feet: new Feet([0, .5]), clock: Math.random() * 9, sag: 0, look: null, path: null, speed: 0, eyes: [0, 0], pushX: 0, pushZ: 0, riding: false, busy: false, lying: false, homes: [[0, 0, 0], [0, 0, 0]], ank: [new Float64Array(3), new Float64Array(3)], tilt: [0, 0], hand: [frame(), frame()], gripR: new Float64Array(3), dirR: new Float64Array(3), gripL: new Float64Array(3), guide: { up: 0, side: 0, toUp: 0, toSide: 0, pull: 0, n: 0 }, others: null }); group.add(this.puppet.mesh);
   }
   /** steps onto the sand at x, z */
   enter(x, z, h, base = 'march') { Object.assign(this, { x, z, h, y: 0, on: true, base, vx: 0, vz: 0, spin: 0, queue: [], left: 0, path: null, look: null, sag: 0, busy: false, lying: false, riding: false }); this.cur.set(MOVES[base]); this.feet.new = true; return this; }
@@ -103,10 +108,26 @@ export class Fighter {
   get there() { return !this.path; }
   tick(dt, floor) {
     if (!this.on || dt <= 0) return; this.clock += dt; const T = this.tall, c = this.cur; let wx = 0, wz = 0, turn = this.h;
-    if (this.path) { const [gx, gz] = this.path[0], dx = gx - this.x, dz = gz - this.z, l = hypot(dx, dz), last = this.path.length === 1; if (l < (last ? T * .06 : T * .55)) { this.path.shift(); if (!this.path.length) this.path = null; } else { const v = this.speed * (last ? min(1, .25 + l / (T * 1.2)) : 1); wx = dx / l * v; wz = dz / l * v; turn = atan2(dx, dz); } }
+    if (this.path) { const [gx, gz, near = .55] = this.path[0], dx = gx - this.x, dz = gz - this.z, l = hypot(dx, dz), last = this.path.length === 1; if (l < (last ? T * .06 : T * near)) { this.path.shift(); if (!this.path.length) this.path = null; } else { const v = this.speed * (last ? min(1, .25 + l / (T * 1.2)) : 1); wx = dx / l * v; wz = dz / l * v; turn = atan2(dx, dz); } }
     if (!this.riding) { const near = 1 - exp(-dt * 6); this.vx += (wx + this.pushX - this.vx) * near; this.vz += (wz + this.pushZ - this.vz) * near; this.x += this.vx * dt; this.z += this.vz * dt; this.pushX = this.pushZ = 0; if (this.look) turn = atan2(this.look[0] - this.x, this.look[1] - this.z); if (!this.lying) { this.spin += (clamp(wrap(turn - this.h) * 7, -5, 5) - this.spin) * (1 - exp(-dt * 14)); this.h += this.spin * dt; } }
     if (this.busy && (this.left -= dt) <= 0) { const q = this.queue.shift(); if (q) { this.aim = MOVES[q[0]]; this.rate = q[1]; this.left = q[2]; this.now = q[0]; this.lying = FLAT.test(q[0]); } else { this.rate = 6; this.busy = this.lying = false; } } if (!this.busy) { this.aim = MOVES[this.base]; this.now = this.base; }
     const k = 1 - exp(-dt * this.rate), slow = 1 - exp(-dt * min(this.rate, 9)); for (let i = 0; i < SIZE; i++) c[i] += (this.aim[i] - c[i]) * (i < 11 || i > 24 ? slow : k); this.pose(dt, floor);
+  }
+  /** keeps what he holds in his right hand above the sand and out of everybody else. A thrust stops where it meets a shield or a body; a pole that would lie across somebody is lifted or turned aside.
+      G: the grip, D: where the weapon points; both are put right in place */
+  wield(dt, G, D, [front, back, thick]) {
+    const w = this.guide, y0 = -this.y / this.tall, yaw = atan2(D[0], D[2]), rise = Math.asin(clamp(D[1], -1, 1));
+    const point = (o, up, side) => { const lie = max(0, G[1] - y0 - thick), y = clamp(sin(clamp(rise + up, -1.5, 1.5)), max(-1, -lie / front), min(1, lie / back)), l = sqrt(max(0, 1 - y * y)); o[0] = sin(yaw + side) * l; o[1] = y; o[2] = cos(yaw + side) * l; return o; };
+    G[1] = max(G[1], y0 + .045); const busy = this.others && !this.riding && around(this, this.others, front + .5); let short = 0, room = 0;
+    /** how much of the weapon is in the way: short in front, room behind */
+    const test = d => { short = front - free(G[0], G[1], G[2], d, front, thick); room = free(G[0], G[1], G[2], v3(-d[0], -d[1], -d[2]), back + .15, thick) - back; };
+    if (!busy) w.toUp = w.toSide = 0;
+    else if (++w.n % 2 === 0) {
+      test(point(TRY, 0, 0)); if (short < .26 && short <= room + .002) w.toUp = w.toSide = 0;
+      else { let best = 99, u = 0, a = 0; for (const up of UPS) for (const side of SIDES) { test(point(TRY, up, side)); const cost = max(0, short - .28) * 9 + max(0, short - room) * 9 + short * .4 + abs(up) * .4 + abs(side) * .5 + .3 * (abs(up - w.toUp) + abs(side - w.toSide)); if (cost < best) { best = cost; u = up; a = side; } } w.toUp = u; w.toSide = a; }
+    }
+    const k = 1 - exp(-dt * 13); w.up += (w.toUp - w.up) * k; w.side += (w.toSide - w.side) * k; point(D, w.up, w.side); let want = 0; if (busy) { test(D); want = short > .001 ? min(short + .004, .36) : room < 0 ? max(room, -.2) : 0; }
+    w.pull = abs(want) > abs(w.pull) || want * w.pull < 0 ? want : w.pull + (want - w.pull) * (1 - exp(-dt * 7)); for (let i = 0; i < 3; i++) G[i] -= D[i] * w.pull; { const q = this.puppet.R[2], m = min(.11, max(0, w.pull) * .7); G[0] -= q[0] * m; G[2] -= q[2] * m; if (busy && m > .004) { test(D); if (short > .001) for (let i = 0; i < 3; i++) G[i] -= D[i] * short; } } if (G[1] < y0 + .045) { G[1] = y0 + .045; point(D, w.up, w.side); }
   }
   /** works out every joint from the pose, the feet and how fast he goes */
   pose(dt, floor) {
@@ -132,17 +153,19 @@ export class Fighter {
     for (let s = 0; s < 2; s++) {
       const e = s ? 1 : -1, clav = 5 + s * 4, o = s ? 17 : 11, h = this.hand[s], arms = .055 * moving * (1 + run) * (s ? -swing : swing); let G, D;
       if (s && this.k.left === 'both') { G = add(this.gripR, this.dirR, .30); D = this.dirR; } else { G = add(mid, go(turnW, v3(c[o] + .003 * sin(t * 1.3 + s), c[o + 1] + bob + .003 * breath, c[o + 2] + arms))); D = unit(go(turnW, v3(c[o + 3], c[o + 4], c[o + 5]))); }
+      if (!s && WEAPON[this.kind]) this.wield(dt, G, D, WEAPON[this.kind]); else { G[1] = max(G[1], .045); if (s && this.k.net) { G = add(G, go(R[2], v3(.035, 0, .01))); G[1] = max(G[1], .15); } }
+      const board = s && shieldOf(this.kind); if (board) { const k = clamp((G[1] - .03) / board.h, .05, 1); if (k < 1) { const y = max(D[1], sqrt(1 - k * k)), l = hypot(D[0], D[2]) || 1, f = sqrt(1 - y * y) / l; D[0] *= f; D[1] = y; D[2] *= f; } }      // a low shield leans back until its edge rests on the sand
       const from = add(mid, go(R[2], sub(man.at[clav + 1], man.at[2]))), way = unit(sub(G, from)); copy(R[clav], R[2]); rz(R[clav], e * (22 * max(0, way[1]) - 3)); ry(R[clav], -e * 12 * max(0, way[2])); p.hang(clav, 2); const A = p.hang(clav + 1, clav), out = c[23 + s], pole = go(R[2], v3(e * (.35 + out * .9), -1 + out * .75, -.55 + out * .1)); let fore = unit(sub(G, A));
       for (let k = 0; k < 2; k++) {
-        if (s && this.k.left === 'shield') { const up = unit(off(v3(0, 1, -.02), D)), sx = cross(up, D); axes(h, up, v3(-D[0], -D[1], -D[2]), v3(-sx[0], -sx[1], -sx[2])); } else { const y = unit(off(v3(-fore[0] - pole[0] * .18, -fore[1] - pole[1] * .18, -fore[2] - pole[2] * .18), D)); axes(h, cross(y, D), y, D); }
-        reach(A, sub(G, go(h, v3(-.012 * e, -GRIP, .002))), ARM1, ARM2, pole); fore = unit(sub(END, JOINT));
+        if (s && this.k.left === 'shield') { const up = unit(off(v3(0, 1, -.02), D)), sx = cross(up, D); axes(h, up, v3(-D[0], -D[1], -D[2]), v3(-sx[0], -sx[1], -sx[2])); } else { const y = unit(off(v3(-fore[0] - pole[0] * .18, -fore[1] - pole[1] * .18, -fore[2] - pole[2] * .18), D)); if (s && this.k.net) { const top = clamp((G[1] - .125) / this.k.net, 0, 1); if (y[1] > top) { const l = hypot(y[0], y[2]) || 1, f = sqrt(1 - top * top) / l; y[0] = l > .02 ? y[0] * f : -f; y[1] = top; y[2] *= f; const z = unit(off(D, y)); for (let i = 0; i < 3; i++) D[i] = z[i]; } } axes(h, cross(y, D), y, D); }
+        reach(A, sub(G, go(h, v3(-.012 * e, -GRIP, .002))), ARM1, ARM2, pole); if (JOINT[1] < .05 && !this.riding) reach(A, sub(G, go(h, v3(-.012 * e, -GRIP, .002))), ARM1, ARM2, v3(pole[0], 1.2, pole[2])); fore = unit(sub(END, JOINT));
       }
       const U = unit(sub(JOINT, A)), X = unit(cross(U, pole)), y1 = v3(-U[0], -U[1], -U[2]), y2 = v3(-fore[0], -fore[1], -fore[2]); hung(R[clav + 1], axes(SCR, X, y1, cross(X, y1)), e);
       const x2 = unit(off(X, y2)), hx = unit(off(v3(h[0], h[1], h[2]), y2)), tw = atan2(dot(cross(x2, hx), y2), dot(x2, hx)) * .5, z2 = cross(x2, y2), xt = v3(x2[0] * cos(tw) - z2[0] * sin(tw), x2[1] * cos(tw) - z2[1] * sin(tw), x2[2] * cos(tw) - z2[2] * sin(tw)); hung(R[clav + 2], axes(SCR, xt, y2, cross(xt, y2)), e); p.put(clav + 2, JOINT); p.put(clav + 3, END); hung(R[clav + 3], h, e);
       const g = add(END, go(h, v3(-.012 * e, -GRIP, .002))), keep = s ? this.gripL : this.gripR; for (let k = 0; k < 3; k++) { keep[k] = g[k]; if (!s) this.dirR[k] = D[k]; }
     }
     // the legs
-    for (let i = 0; i < 2; i++) { const l = 13 + i * 3, e = i ? 1 : -1, hip = p.hang(l, 0), a = feet.f[i].turn, pl2 = lie > .5 ? v3(e * .25, 1, .2) : unit(add(v3(sin(a) + e * .10, .05, cos(a)), go(R[0], v3(e * .1, 0, 1)), .6)); reach(hip, ank[i], LEG1, LEG2, pl2); const U = unit(sub(JOINT, hip)), V = unit(sub(END, JOINT)), n = unit(cross(v3(-U[0], -U[1], -U[2]), pl2)), y1 = v3(-U[0], -U[1], -U[2]), y2 = v3(-V[0], -V[1], -V[2]); axes(R[l], n, y1, cross(n, y1)); axes(R[l + 1], n, y2, cross(n, y2)); p.put(l + 1, JOINT); p.put(l + 2, END); copy(R[l + 2], IDENT); ry(R[l + 2], a / RAD); rx(R[l + 2], tilt[i]); }
+    for (let i = 0; i < 2; i++) { const l = 13 + i * 3, e = i ? 1 : -1, hip = p.hang(l, 0), a = feet.f[i].turn, pl2 = lie > .5 ? v3(e * .25, 1, .2) : unit(add(v3(sin(a) + e * .10, .05, cos(a)), go(R[0], v3(e * .1, 0, 1)), .6)); reach(hip, ank[i], LEG1, LEG2, pl2); if (JOINT[1] < .055 && !this.riding) reach(hip, ank[i], LEG1, LEG2, v3(pl2[0], 1.5, pl2[2])); const U = unit(sub(JOINT, hip)), V = unit(sub(END, JOINT)), n = unit(cross(v3(-U[0], -U[1], -U[2]), pl2)), y1 = v3(-U[0], -U[1], -U[2]), y2 = v3(-V[0], -V[1], -V[2]); axes(R[l], n, y1, cross(n, y1)); axes(R[l + 1], n, y2, cross(n, y2)); p.put(l + 1, JOINT); p.put(l + 2, END); copy(R[l + 2], IDENT); ry(R[l + 2], a / RAD); rx(R[l + 2], tilt[i]); }
     p.place(this.x, floor + this.y, this.z, this.h, T);
   }
   /** where the grip of a hand (0 right, 1 left) or a joint is in the scene */
