@@ -38,6 +38,7 @@ export const POSES = {
   gaze: (p, t, a) => { rest(p, t, a); p[5] = -26 + 3 * sin(t * .5); p[6] = 14 * sin(t * .3 + a); p[3] = -6; if (a % 3 < 1) arm(p, R, 78, 26, 118, 30); },
   eat: (p, t, a) => { rest(p, t, a); const s = smooth(-.1, .5, sin(t * 1.5 + a)); p[5] = 8 - 4 * s; p[6] *= .4; arm(p, R, 26 + 20 * s, 9, 84 + 42 * s, 24); },
   sit: sat, sittalk: (p, t, a) => { sat(p, t, a); const s = sin(t * 2.9 + a), on = smooth(-.3, .4, sin(t * .8 + a)); arm(p, R, 30 + 22 * on + 8 * s * on, 14, 50 + 34 * on, 10); p[5] = 3 * s; },
+  steer: (p, t, a) => { rest(p, t, a); p[2] = 2 * sin(t * 1.1); p[3] = 4; p[4] = 0; p[5] = -3; p[6] = 14 * sin(t * .5); arm(p, R, -6 + 5 * sin(t * 1.3), 30, 22, -6); arm(p, L, 34, 12, 72, 24); legs(p, 9, 18, 9, 9); },
   dance: (p, t, a) => { const f = t * 6.2 + a * .4, s = sin(f), c = cos(f); p.fill(0); p[0] = .025 * abs(s); p[2] = 5 * s; p[3] = 5; p[4] = 14 * s; p[5] = 5 * abs(c); p[6] = 8 * s; arm(p, R, 34 + 26 * s, 22 + 10 * c, 84 + 16 * c, 10); arm(p, L, 34 - 26 * s, 22 - 10 * c, 84 - 16 * c, 10); p[15] = 8 + 14 * max(0, s); p[16] = 14 + 26 * max(0, s); p[19] = 8 + 14 * max(0, -s); p[20] = 14 + 26 * max(0, -s); p[17] = p[16] - p[15]; p[21] = p[20] - p[19]; p[18] = p[22] = 5; },
   cheer: (p, t, a) => { const s = sin(t * 7.5 + a); rest(p, t, a); p[0] = .045 * max(0, s); p[5] = -10; p[6] = 0; arm(p, R, 10, 150 + 10 * s, 22); arm(p, L, 10, 150 - 10 * s, 22); p[15] = p[19] = 8 * max(0, -s); p[16] = p[20] = 16 * max(0, -s); p[17] = p[21] = p[16] - p[15]; },
   stretch: (p, t, a) => { const s = smooth(-.4, .6, sin(t * .9 + a)); rest(p, t, a); p[3] = -7 * s; p[5] = -12 * s; arm(p, R, 4, 9 + 156 * s, 20); arm(p, L, 4, 9 + 156 * s, 20); },
@@ -101,10 +102,10 @@ export class Throng {
     if (!this.ok) return; const { d, data, list } = this, t = this.time += dt, ctx = d.ctx, cam = ctx.camera?.position, snow = ctx.fields?.snowAt, rain = (ctx.world?.rainfall || 0) > .15; this.beat++; const k1 = 1 - exp(-dt * 7), k2 = 1 - exp(-dt * 9), P = this.p ||= new Float64Array(N), G = this.g ||= new Float64Array(N);
     for (let i = 0; i < this.n; i++) {
       const q = list[i], b = q.b, s = this.at[i], out = abs(q.x) > 5.94 || abs(q.z) > 3.94, size = q.gone || out ? 0 : q.size ?? 1, tall = q.tall; let dx = q.x - b.x, dz = q.z - b.z, far = Math.hypot(dx, dz) || 0;
-      const jump = b.new || far > tall * 1.6; if (jump) { b.x = q.x; b.z = q.z; far = 0; b.yaw = q.turn; b.y = undefined; b.new = false; } b.x = q.x; b.z = q.z;
+      const jump = b.new || far > tall * 1.6; if (jump) { b.x = q.x; b.z = q.z; far = 0; b.yaw = q.turn; b.y = undefined; b.new = false; } b.x = q.x; b.z = q.z; if (q.ride) { far = 0; b.v = b.w = 0; }   // carried along by a boat: he does not walk
       if (size < .01) { this.hide(s, i); q.pos.set(q.x, (b.y ?? 0) + tall * .6, q.z); q.seen = false; continue; }
       // the ground under them
-      let y = q.y ?? d.height(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)); y += q.up || 0; if (snow && q.y === undefined && !q.up) y += min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * (d.lift || 0) * .4; b.y = b.y === undefined || abs(y - b.y) > tall ? y : b.y + (y - b.y) * (1 - exp(-dt * 16));
+      let y = q.y ?? d.height(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)); y += q.up || 0; if (snow && q.y === undefined && !q.up) y += min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * (d.lift || 0) * .4; b.y = q.ride || b.y === undefined || abs(y - b.y) > tall ? y : b.y + (y - b.y) * (1 - exp(-dt * 16));
       if (dt > 0) { const v = far / tall / dt; b.v += (v - b.v) * k2; }
       let turn = q.turn - b.yaw; turn = Math.atan2(sin(turn), cos(turn)); b.yaw += clamp(turn * (1 - exp(-dt * 7)), -7 * dt, 7 * dt); q.face = b.yaw; q.pos.set(q.x, b.y + tall * .6, q.z); q.seen = size > .6;
       const mps = b.v * 1.75, away = cam ? Math.hypot(cam.x - q.x, cam.y - b.y, cam.z - q.z) / tall : 0, moving = smooth(.12, .4, mps); b.run += (smooth(2.3, 3.1, mps) - b.run) * k1; b.w += (moving - b.w) * k2;

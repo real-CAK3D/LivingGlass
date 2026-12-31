@@ -68,15 +68,17 @@ export class Junctions {
   ways(c) { return c.way_ ||= c.l.turns[c.hl.toFixed(3)]; }
   /** the corner a car is in, or the next one and how far it still is to the line */
   next(c) { const L = c.l.L; let best = null, far = 1e9; for (const q of this.ways(c)) { const into = (c.s - q.s0 + L) % L; if (into < q.long) return [q, 0, true]; const to = (q.s0 - q.before - c.s + L) % L; if (to < far) { far = to; best = q; } else if (L - to < q.before && (q.s0 - c.s + L) % L < q.before) return [q, 0, false]; } return [best, far, false]; }
+  /** a long bus is in the next corner before it has left this one: then it needs both at once */
+  after(c, q) { if (q.next === undefined) { const L = c.l.L; q.next = null; for (const p of this.ways(c)) { const to = (p.s0 - q.s0 + L) % L; if (p !== q && to > 0 && to < q.long) q.next = p; } } return q.next; }
   /** is there room behind the corner? A car that stands there leaves none */
   room(c, q, cars) { const p = this.p, L = c.l.L; for (const f of [.04, .5]) { c.l.pose((q.s0 + q.long + f * c.hl) % L, p); const b = boxed(p, { hl: c.hl + .03, hw: c.hw }); for (const o of cars) if (o !== c && o.on && o.v < .35 * o.top && Math.abs(o.x - b.x) < 1 && Math.abs(o.z - b.z) < 1 && within(b, boxed(o, o)) > 0) return false; } return q.behind.every(k => { const z = this.zebra.list[k]; return z.state === OPEN && !(z.want && z.t > (z.due ? 19 : 8)); }); }
   tick(cars) {
-    for (const c of cars) { c.hold = 1e9; if (!c.on) { if (c.turn) { this.list[c.turn.i].inside.delete(c); c.turn = null; } continue; } const [q, far, inside] = this.next(c); c.near_ = q; c.far_ = far; if (c.turn && c.turn !== q) { this.list[c.turn.i].inside.delete(c); c.turn = null; } if (inside && !c.turn) { c.turn = q; this.list[q.i].inside.set(c, q); } }
+    for (const c of cars) { c.hold = 1e9; if (!c.on) { if (c.turn) { this.list[c.turn.i].inside.delete(c); c.turn = null; } if (c.then) { this.list[c.then.i].inside.delete(c); c.then = null; } continue; } const [q, far, inside] = this.next(c); c.near_ = q; c.far_ = far; if (c.turn && c.turn !== q) { this.list[c.turn.i].inside.delete(c); c.turn = null; } if (c.then && c.then === q && !c.turn) { c.turn = q; c.then = null; } if (inside && !c.turn) { c.turn = q; this.list[q.i].inside.set(c, q); } }
     // first come, first served; whoever has waited long keeps the later ones out
     for (const J of this.list) J.claim = null;
     for (const c of [...cars].sort((a, b) => (b.queue || 0) - (a.queue || 0))) {
       if (!c.on || c.turn) { c.queue = 0; continue; } const q = c.near_, far = c.far_, need = c.v * c.v / (2 * c.brake) * 1.4 + .09; if (far > need) { c.queue = 0; c.hold = far - .012; continue; } c.queue = (c.queue || 0) + 1;
-      const J = this.list[q.i]; let free = true; for (const w of J.inside.values()) if (this.cross(q, w)) { free = false; break; } if (free && J.claim && this.cross(q, J.claim)) free = false; const long = c.queue > 120; if (long) for (const k of q.behind) this.zebra.list[k].due = true; if (free && this.room(c, q, cars)) { c.turn = q; J.inside.set(c, q); c.queue = 0; } else { c.hold = Math.max(0, far - .012); if (long) J.claim ||= q; }
+      const J = this.list[q.i]; const next = this.after(c, q); let free = true; for (const w of J.inside.values()) if (this.cross(q, w)) { free = false; break; } if (free && next) for (const w of this.list[next.i].inside.values()) if (this.cross(next, w)) { free = false; break; } if (free && J.claim && this.cross(q, J.claim)) free = false; const long = c.queue > 120; if (long) for (const k of q.behind) this.zebra.list[k].due = true; if (free && this.room(c, next || q, cars)) { c.turn = q; J.inside.set(c, q); if (next) { c.then = next; this.list[next.i].inside.set(c, next); } c.queue = 0; } else { c.hold = Math.max(0, far - .012); if (long) J.claim ||= q; }
     }
   }
   cap(c) { return c.hold < 1.2 ? c.hold : 1e9; }
