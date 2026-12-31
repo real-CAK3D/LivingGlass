@@ -99,6 +99,8 @@ for old, new in [
     ('ke.uWaterLevel.value=e.lakeLevel,', 'ke.uWaterLevel.value=e.lakeLevel+(window.__wgSea?.tide||0),ke.uSlosh.value.set(window.__wgSea?.x||0,window.__wgSea?.z||0),'),
     ('p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k;', 'p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k + dot(p.xz, uSlosh) * k;'),
     ('float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H) * k;', 'float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H + dot(p.xz, uSlosh)) * k;'),
+    # Boulders seen close had the outline of a cut gem: three times as many triangles on each.
+    ('=UE(t.pick(1,2,3))', '=UE(t.pick(4,5,6))'),
     # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
     ('this.panes.ring(n.k,n.u,n.v,1)', 'this.panes.ring(n.k,n.u,n.v,window.__wgTap??1)'),
     # Shadows start a little away from what casts them, so that surfaces do not shade themselves; close to small figures that gap shows, and a scene can make it smaller.

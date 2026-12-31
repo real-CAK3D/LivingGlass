@@ -194,6 +194,9 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
 - `road.js`: who is where on the roads, so that vehicles and people keep clear of each other.
 - `hide.js`: what stands in front of what, so that names of stars and planes are not drawn over solid things.
 - `soil.js`: the ground close up, at its real size.
+- `pride.js`: the lions of the Serengeti.
+- `river.js`: the river, falls and canyon of Yellowstone.
+- `bake_wonders_patch.py`: closes holes in the Stonehenge scan; run it once, on the original files.
 - `safari.js`: the open safari truck on the Serengeti.
 - `games.js`: what happens on the sand of the arena: a parade, a duel, a lion hunt, a chariot race and a giant, one after the other. Each event is a short script. It keeps `d.games = { name, heat, at }` for the stands. `fighters.js`: the people on the sand, with one skin over real joints, poses for each kind of fighter, and feet that stay where they are put. `outfits.js`: their clothes, armour, helmets and weapons. `joints.js`: the maths of joints and feet that people and lions share. `horses.js`: the chariots, and the horses, which use the zebra's skeleton with their own coats, manes, tails and harness. `python bake_fighters.py` sculpts the body, `models/fighters.*`, with the tools in `bake_sculpt.py`
 - `lions.js`: a lion and a lioness that any scene can load. Their legs are worked out from where the paws stand, so they never slide. `node bake_lions.mjs models/src` and `python bake_lions_pics.py models/src` make `models/lions*`. Lion, kenchoo, CC BY 4.0: https://sketchfab.com/3d-models/lion-66be3258e2d64f32af2b73b2ecd47637 . LIONESS - Realistic 3D Model (DEMO FREE), WildMesh 3D, CC BY-NC 4.0 (non-commercial only): https://sketchfab.com/3d-models/lioness-realistic-3d-model-demo-free-51e60bf5fe37445e91093b4b00a5b0aa
