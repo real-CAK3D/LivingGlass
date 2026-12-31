@@ -12,7 +12,15 @@ function measure(raw, step) {
   const pts = [raw[0]]; for (let i = 1; i < raw.length; i++) { const a = raw[i - 1], b = raw[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let q = 1; q <= n; q++) pts.push([lerp(a[0], b[0], q / n), lerp(a[1], b[1], q / n)]); }
   return tidy(pts);
 }
+/** a line that turns round and runs back over itself is cut where it turns, and what lies on top of another part is left out */
+function onward(pts, m) {
+  const runs = []; let run = [pts[0]]; for (let i = 1; i < pts.length; i++) { const a = pts[i - 2], b = pts[i - 1], c = pts[i]; if (a) { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], l = Math.hypot(...u) * Math.hypot(...v); if (l && (u[0] * v[0] + u[1] * v[1]) / l < -.94) { runs.push(run); run = [b]; } } run.push(c); } runs.push(run); if (runs.length < 2) return [pts];
+  const kept = []; for (const r of runs.sort((a, b) => measured(b) - measured(a))) { const on = p => kept.some(k => { const n = beside({ pts: k }, p); return n && n.d < m; }), t = r.slice(1).flatMap((p, i) => [.25, .75].map(f => [lerp(r[i][0], p[0], f), lerp(r[i][1], p[1], f)])); if (!kept.length || t.filter(p => !on(p)).length > t.length * .25) kept.push(r); }
+  return kept;
+}
+const measured = pts => pts.reduce((n, p, i) => i ? n + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
 function tidy(pts) {
+  pts = pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-5 || i === 1 && pts.length < 3);   // two points on one spot have no direction
   const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const side = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
   return { pts, s, side, len: s.at(-1) };
@@ -36,7 +44,7 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
   const X_ = 5.985, Z_ = 3.985, out = p => Math.abs(p[0]) > X_ || Math.abs(p[1]) > Z_, studio = carver && new Studio(carver.T, carver.bodies);
   const kinds = new Map(), lines = [], step = clamp(4 * m, .012, .06);
   for (const r of roads) if (r.over) { const id = r.c + r.w.toFixed(3) + (r.layer || 0); kinds.has(id) ? kinds.get(id).l.push(r.pts) : kinds.set(id, { r, l: [r.pts] }); }
-  for (const { r, l } of kinds.values()) for (const raw of join(l, Math.min(.02, 2.5 * m))) { const q = { ...measure(raw, step), r, w: r.w }; if (q.len > 2 * m && q.pts.some(p => within(...p, 0))) lines.push(q); }
+  for (const { r, l } of kinds.values()) for (const raw of join(l, Math.min(.02, 2.5 * m)).flatMap(l => onward(l, m))) { const q = { ...measure(raw, step), r, w: r.w }; if (q.len > 2 * m && q.pts.some(p => within(...p, 0))) lines.push(q); }
   // which lines belong to one bridge
   const team = lines.map((_, i) => i), sum = lines.map(l => l.w), root = i => { while (team[i] !== i) i = team[i]; return i; };
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const a = lines[i], b = lines[j]; if (rail(a.r.c) !== rail(b.r.c) || (a.r.layer || 0) !== (b.r.layer || 0) || root(i) === root(j)) continue; const gap = rail(a.r.c) || /motorway|trunk/.test(a.r.c + b.r.c) ? 2 * m : 7 * m; if (sum[root(i)] + sum[root(j)] > (rail(a.r.c) ? 3.2 * Math.max(a.w, b.w) : 62 * m) || !together(a, b, gap)) continue; const all = sum[root(i)] + sum[root(j)]; team[root(i)] = root(j); sum[root(j)] = all; }   // a railway yard is not one bridge: groups stay as narrow as real decks
@@ -56,7 +64,7 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
     if (wets) {                                               // carry both ends on until they stand on the street above the quay
       const on = [...line.pts]; for (const end of [0, 1]) { if (end) on.reverse(); const a = on[0], b = on[Math.min(3, on.length - 1)], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, dx = (a[0] - b[0]) / l * step, dz = (a[1] - b[1]) / l * step; let p = a; for (let n = 0; n * step < (reach || 15 * m) && (wet(...p) || land(...p) < street); n++) on.unshift(p = [p[0] + dx, p[1] + dz]); if (end) on.reverse(); } line = tidy(on);
     }
-    const { pts, s, side, len } = line, dry = p => Math.max(land(...p), .125), ga = dry(pts[0]), gb = dry(pts.at(-1)), over = rails && decks.find(d => !d.rails && pts.filter(p => Math.abs(beside(d, p).off) < d.w / 2 && !beside(d, p).past).length > pts.length * .5);
+    const { pts, s, side, len } = line, dry = p => Math.max(street || rails || wet(...p) ? land(...p) : clamp(level(...p), land(...p) - 3 * up, land(...p)), .11), ga = dry(pts[0]), gb = dry(pts.at(-1)), over = rails && decks.find(d => !d.rails && pts.filter(p => Math.abs(beside(d, p).off) < d.w / 2 && !beside(d, p).past).length > pts.length * .5);
     // a road climbs 8 in 100 at most, a railway 4: where a bridge is too short for that it stays lower
     const top_ = .1 + (own?.high ?? 7.9) * up, lift = arch ? Math.max(0, top_ - Math.min(ga, gb)) + .4 * up : wets ? Math.max(0, .1 + (len / m < 30 ? 2.4 : 6) * up - Math.min(ga, gb)) + (over ? 6.5 * up : 0) : .8 * up, most = (rails ? over ? .06 : .04 : foot ? .1 : .08) * up / m, ramp = clamp(lift * STEEP / most, Math.min(arch ? 20 * m : .2 * len, len / 2), len / 2), part = Math.min(1, ramp * most / (lift * STEEP || 1e-9));
     const ys = pts.map((_, i) => { const f = s[i] / len, e = climb(Math.min(s[i], len - s[i]) / ramp) * part, base = lerp(ga, gb, f); return base + .004 + (arch ? Math.max(0, top_ - base) + .4 * up * Math.sin(f * Math.PI) : lift) * e; });
@@ -65,7 +73,7 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
     jobs.push({ me: decks.at(-1), pts, s, side, ys, len, W, t, high, kerb, thick, top, road, foot, rails, wets, arch, over, own, wide });
   }
   /** does another carriageway run through this spot at about this height? */
-  const meets = (p, y, me) => decks.some(q => { if (q === me || p[0] < q.box[0] || p[0] > q.box[1] || p[1] < q.box[2] || p[1] > q.box[3]) return false; const n = beside(q, p); if (n.past) return false; const o = n.off, [lo, hi] = q.road || [-q.w / 2, q.w / 2]; if (o < lo - .3 * m || o > hi + .3 * m) return false; let d = 9; q.pts.forEach((v, i) => { const l = Math.hypot(v[0] - p[0], v[1] - p[1]); if (l < d) { d = l; n.y = q.ys[i]; } }); return Math.abs(n.y - y) < 1.8 * up + .002; }) || roadEdge(p[0], p[1], e => !e.r.over) < .25 * m && Math.abs(level(...p) - y) < 1.8 * up + .002;
+  const meets = (p, y, me) => decks.some(q => { if (q === me || p[0] < q.box[0] || p[0] > q.box[1] || p[1] < q.box[2] || p[1] > q.box[3]) return false; const n = beside(q, p); if (n.past) return false; const o = n.off, [lo, hi] = q.road || [-q.w / 2, q.w / 2]; if (o < lo - .3 * m || o > hi + .3 * m || n.d > Math.max(-lo, hi) + .3 * m) return false; let d = 9; q.pts.forEach((v, i) => { const l = Math.hypot(v[0] - p[0], v[1] - p[1]); if (l < d) { d = l; n.y = q.ys[i]; } }); return Math.abs(n.y - y) < 1.8 * up + .002; }) || roadEdge(p[0], p[1], e => !e.r.over) < .25 * m && Math.abs(level(...p) - y) < 1.8 * up + .002;
   /** one low arch of steel, as at Pont Alexandre III: fifteen ribs side by side, thin posts up to the road, and a tall pylon with a gilded group at each corner */
   const steel = ({ s0, s1, spot, P, stand, lay, W, thick, spring, own, me, out, raw, wall }) => {
     const mid = (s0 + s1) / 2, half = Math.min(own.span * m / 2, (s1 - s0) / 2), a0 = mid - half, a1 = mid + half, grey = hex(0x8f9a94), gold = hex(0xe0ad42), crown = spot(mid).y - thick - .25 * up, base = Math.min(spring, crown - own.rise * up), arc = f => base + (crown - base) * (1 - (2 * f - 1) ** 2), n = 40, ribs = 15; me.arches.push({ s: mid, wide: half * 2, clear: crown, ...spot(mid) });
@@ -89,6 +97,8 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
     const lay = (a, b, e, f, ya, yb, col, k = 0) => solids.quad(P(a, f, a.y + ya), P(b, f, b.y + ya), P(b, e, b.y + yb), P(a, e, a.y + yb), col, [0, 0, k], [0, 0, k], [0, 0, k], [0, 0, k]);
     /** an upright strip along the bridge at one offset */
     const stand = (a, b, e, y0, y1, z0, z1, col) => { const q = [P(a, e, y0), P(b, e, z0), P(b, e, z1), P(a, e, y1)]; solids.quad(...(e < 0 ? q : q.reverse()), col, O3, O3, O3, O3); };
+    // where a side has a wall: not across another street, not on the glass, and no short bits left standing in between
+    const bare = [-1, 1].map(e => { const no = pts.map((_, i) => { const p = raw(here(i), e * W); return out(p) || meets(p, ys[i], me) || pts.some(v => Math.hypot(v[0] - p[0], v[1] - p[1]) < W * .82); }), gap = no.map((v, i) => i > 0 && (v || no[i - 1])); for (let i = 1; i < gap.length;) { if (gap[i]) { i++; continue; } let j = i; while (j < gap.length && !gap[j]) j++; if ((i > 1 || j < gap.length) && s[j - 1] - s[i - 1] < 14 * m) gap.fill(true, i, j); i = j; } return gap; });
     let pier = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = here(i - 1), b = here(i); if (out(a.p) && out(b.p)) continue;
@@ -98,13 +108,13 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
       } else lay(a, b, -W + t, W - t, 0, 0, top);
       for (const e of [-1, 1]) {
         const A = raw(a, e * W), B = raw(b, e * W), n = raw(a, e * (W + .5 * m)), low = Math.min(level(...n), a.y - thick);
-        if (!arch && !wet(...n) && a.y - thick - low < 2.6 * up && roadEdge(n[0], n[1], q => !q.r.over) > 0) { const lo2 = Math.min(level(...raw(b, e * (W + .5 * m))), b.y - thick); stand(a, b, e * W, low - .02, a.y - thick, lo2 - .02, b.y - thick, shade(stone, .85)); }   // near its ends it stands on a bank, not in the air
-        if (out(A) && out(B) || meets(A, a.y, me) || meets(B, b.y, me)) { stand(a, b, e * W, a.y - thick, a.y, b.y - thick, b.y, shade(stone, .8)); continue; }   // no wall across another street, and none on the glass
+        if (!arch && !wet(...n) && a.y - thick - low < 2.6 * up && (Math.min(s[i], len - s[i - 1]) < 9 * m || roadEdge(n[0], n[1], q => !q.r.over) > 0)) { const lo2 = Math.min(level(...raw(b, e * (W + .5 * m))), b.y - thick); stand(a, b, e * W, low - .02, a.y - thick, lo2 - .02, b.y - thick, shade(stone, .85)); }   // near its ends it stands on a bank, not in the air
+        if (bare[e < 0 ? 0 : 1][i]) { stand(a, b, e * W, a.y - thick, a.y, b.y - thick, b.y, shade(stone, .8)); continue; }   // no wall across another street, and none on the glass
         stand(a, b, e * W, a.y - thick, a.y + high, b.y - thick, b.y + high, stone); stand(a, b, e * (W - t), a.y + high, a.y, b.y + high, b.y, stone); lay(a, b, Math.min(e * W, e * (W - t)), Math.max(e * W, e * (W - t)), high, high, shade(stone, 1.08));
         if (arch) { const o = e * (W + .3 * m); stand(a, b, o, a.y - .5 * up, a.y - .1 * up, b.y - .5 * up, b.y - .1 * up, shade(stone, 1.1)); lay(a, b, Math.min(o, e * W), Math.max(o, e * W), -.1 * up, -.1 * up, shade(stone, 1.1)); lay(a, b, Math.min(o, e * W), Math.max(o, e * W), -.5 * up, -.5 * up, shade(stone, .7)); }
       }
       lay(a, b, -W, W, -thick, -thick, shade(stone, .6));
-      for (const [o, end, dir] of [[a, i === 1, 1], [b, i === pts.length - 1, -1]]) if (end || out(o.p)) { const y = end && !out(o.p) && !wet(...o.p) ? Math.min(level(...o.p), o.y) - .02 : o.y - thick, q = [P(o, -W, y), P(o, W, y), P(o, W, o.y), P(o, -W, o.y)]; solids.quad(...(dir > 0 ? q : q.reverse()), shade(stone, .8), O3, O3, O3, O3); }   // closed at both ends, and where the glass cuts it
+      for (const [o, end, dir] of [[a, i === 1, 1], [b, i === pts.length - 1, -1]]) if (end || out(o.p)) { const foot_ = e => end && !out(o.p) && !wet(...raw(o, e)) ? Math.min(level(...raw(o, e)), o.y - thick) - .02 : o.y - thick, q = [P(o, -W, foot_(-W)), P(o, W, foot_(W)), P(o, W, o.y), P(o, -W, o.y)]; solids.quad(...(dir > 0 ? q : q.reverse()), shade(stone, .8), O3, O3, O3, O3); }   // closed at both ends, and where the glass cuts it
       if (!arch && wets && len > 34 * m && (pier += s[i] - s[i - 1]) > 28 * m && len - s[i] > 12 * m) { pier = 0; const turn = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]); if (wet(...b.p) && !out(b.p)) { let e0 = W * .96, e1 = W * .96; while (e0 > 0 && out(raw(b, -e0))) e0 -= m; while (e1 > 0 && out(raw(b, e1))) e1 -= m; const c = raw(b, (e1 - e0) / 2); solids.box(c[0], -.25, c[1], 3.2 * m, b.y - thick + .25, e0 + e1, shade(stone, .9), turn); } }
       if (over && i % 3 === 0) for (const e of [-1, 1]) { const q = P(b, e * W * .8, 0), y = b.y - 6.5 * up; if (out(raw(b, e * W * .8))) continue; solids.tube(q[0], y, q[2], .3 * m, .3 * m, 6.5 * up - thick, shade(stone, .7), 6); }
     }

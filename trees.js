@@ -43,8 +43,9 @@ function sparing(o, ctx, { p, count, steps, U, tall, box, leaf, bare, sheds }) {
   const left = ctx.uniforms.uLeafAmount, naked = () => sheds && left.value < .3, branches = f => { U.fat.value = Math.min(.011, .6 / px); const want = bare * f; let k = 0; while (k < steps.length - 1 && steps[k] < want) k++; g.drawRange.start = 0; g.drawRange.count = Math.min(bare, steps[k]); };
   const g = o.geometry, all = p.index[1], set = f => { if (leaf && sheds && left.value < .004) g.drawRange.count = 0; else if (!leaf && naked()) branches(f); else if (leaf) { const want = count * f; let lo = 0, hi = steps.length - 1; while (lo < hi) { const k = lo + hi >> 1; steps[k] < want ? lo = k + 1 : hi = k; } g.drawRange.count = Math.min(count, steps[lo]); U.grow.value = Math.min(5, Math.sqrt(all / g.drawRange.count)); } else { const plain = f < 1; U.fat.value = 0; g.drawRange.start = plain ? bare : 0; g.drawRange.count = plain ? p.plain.ix.length : count; } }; let px = 1e3, plain = false;
   const see = () => { const c = ctx.camera, P = c.position, d = Math.hypot(Math.max(box[0] - P.x, 0, P.x - box[1]), P.y * .8, Math.max(box[2] - P.z, 0, P.z - box[3])); px = tall / Math.max(d, .05) * c.projectionMatrix.elements[5] * .5 * ctx.renderer.domElement.height; plain = px < (plain ? 72 : 60); };
-  o.onBeforeRender = (r, s, camera) => { if (camera === ctx.camera) { see(); set(leaf ? Math.min(1, Math.max(.4, px / 80)) : naked() ? Math.min(1, Math.max(.45, px / 140)) : plain ? .5 : 1); } else set(leaf ? .35 : .5); };
-  o.onBeforeShadow = () => set(leaf ? px > 300 ? .6 : .35 : px > 300 ? 1 : .5);
+  const twigs = () => Math.max(.12, px > 63 ? Math.min(1, Math.max(.45, px / 140)) : Math.min(.45, px / 70));   // how much of its branches a leafless tree shows
+  o.onBeforeRender = (r, s, camera) => { if (camera === ctx.camera) { see(); set(leaf ? Math.min(1, Math.max(.4, px / 80)) : naked() ? twigs() : plain ? .5 : 1); } else set(leaf ? .35 : naked() ? Math.min(.5, twigs()) * .7 : .5); };
+  o.onBeforeShadow = () => set(leaf ? px > 300 ? .6 : .35 : px > 300 ? 1 : naked() ? Math.min(.5, twigs()) * .7 : .5);
 }
 /** share: how much of each tree is drawn, .05 to 1. Shapes keep their look because fewer leaves are drawn larger. */
 export function realForest({ T, ctx, group, trash, ground, wrapWeather }, list, budget) {

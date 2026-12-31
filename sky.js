@@ -182,7 +182,7 @@ export class Planes {
   }
   async routeNext() { const near = [...this.list.values()].filter(p => p.route === undefined && /^[A-Z]{3}\d/.test(p.call)).sort((a, b) => Math.hypot(a.e, a.n) - Math.hypot(b.e, b.n)).slice(0, 5); for (const p of near) await this.route(p); }
   /** how big an aircraft is drawn here. Over a real place it has its true length against the houses, but it is never too small to see nor too big for the glass. Its shape is made for an airliner of .34 */
-  fit(p) { const u = this.hooks.unit?.() || 0, metres = p.craft?.metres || { heavy: 60, prop: 8.5, heli: 12 }[p.kind] || 37.6, small = p.kind === 'prop' || p.kind === 'heli', now = p.shape.long; return p.fit = !u ? 1 : clamp(metres * u, small ? .12 : metres > 50 ? .22 : .19, metres > 50 ? .62 : .34) / now; }
+  fit(p) { const u = this.hooks.unit?.() || 0, metres = p.craft?.metres || { heavy: 60, prop: 8.5, heli: 12 }[p.kind] || 37.6, small = p.kind === 'prop' || p.kind === 'heli', now = p.shape.long; return p.fit = !u ? 1 : clamp(metres * u, small ? .12 : metres > 50 ? .22 : .19, metres > 50 ? .62 : u > .02 ? .34 : .48) / now; }
   far(p) { return Math.hypot(p.e, p.n); }
   /** The aircraft itself: its maker, owner and a photo. */
   async airframe(p) { const k = p.info.hex; if (!/^[0-9a-f]{6}$/i.test(k)) return null; const kept = this.frames ||= new Map(); if (!kept.has(k)) kept.set(k, json('https://api.adsbdb.com/v0/aircraft/' + k).then(r => r.response?.aircraft || null).catch(() => null)); return p.frame = await kept.get(k); }

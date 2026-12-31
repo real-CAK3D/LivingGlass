@@ -25,21 +25,24 @@ export function quays({ rings, wet, roads, land, m, up, close }) {
     banks.push({ pts, side, at, s: length(pts), room, street, low: room.map((r, i) => lerp(street[i], 3, ease((r - .5) / 4))) });
   }
   // a fine chart of the banks: how far from the water a spot lies, and what is built there
-  const GX = 1201, GZ = 801, off = new Float32Array(GX * GZ).fill(-99), ys = new Float32Array(GX * GZ), top = new Float32Array(GX * GZ).fill(-9), gx = x => (x / W + .5) * (GX - 1), gz = z => (z / D + .5) * (GZ - 1);
+  const GX = 1201, GZ = 801, off = new Float32Array(GX * GZ).fill(-99), ys = new Float32Array(GX * GZ), top = new Float32Array(GX * GZ).fill(-9), sea = new Uint8Array(GX * GZ), gx = x => (x / W + .5) * (GX - 1), gz = z => (z / D + .5) * (GZ - 1);
   const put = (a, b, c) => {                                           // a, b, c: [x, z, off, ground, top]
     const [x0, z0, x1, z1, x2, z2] = [gx(a[0]), gz(a[1]), gx(b[0]), gz(b[1]), gx(c[0]), gz(c[1])], k = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0); if (abs(k) < 1e-9) return;
     for (let j = max(0, Math.floor(min(z0, z1, z2))); j <= min(GZ - 1, Math.ceil(max(z0, z1, z2))); j++) for (let i = max(0, Math.floor(min(x0, x1, x2))); i <= min(GX - 1, Math.ceil(max(x0, x1, x2))); i++) { const u = ((i - x0) * (z2 - z0) - (x2 - x0) * (j - z0)) / k, v = ((x1 - x0) * (j - z0) - (i - x0) * (z1 - z0)) / k; if (u < -.02 || v < -.02 || u + v > 1.02) continue; const q = j * GX + i, f = n => a[n] + (b[n] - a[n]) * u + (c[n] - a[n]) * v; off[q] = f(2); ys[q] = f(3); top[q] = f(4); }
   };
+  const flood = (a, b, c) => { const [x0, z0, x1, z1, x2, z2] = [gx(a[0]), gz(a[1]), gx(b[0]), gz(b[1]), gx(c[0]), gz(c[1])], k = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0); if (abs(k) < 1e-9) return; for (let j = max(0, Math.floor(min(z0, z1, z2))); j <= min(GZ - 1, Math.ceil(max(z0, z1, z2))); j++) for (let i = max(0, Math.floor(min(x0, x1, x2))); i <= min(GX - 1, Math.ceil(max(x0, x1, x2))); i++) { const u = ((i - x0) * (z2 - z0) - (x2 - x0) * (j - z0)) / k, v = ((x1 - x0) * (j - z0) - (i - x0) * (z1 - z0)) / k; if (u > -.02 && v > -.02 && u + v < 1.02) sea[j * GX + i] = 1; } };
   const EDGE = 1.2, PAVE = 6.5, extra = close ? 0 : 5;
   for (const b of banks) for (let i = 1; i < b.pts.length; i++) {
+    { const [p, q, r, s] = [b.at(i - 1, -EDGE), b.at(i, -EDGE), b.at(i, -EDGE - 14), b.at(i - 1, -EDGE - 14)], past = (a, c) => [c[0] + (c[0] - a[0]) * 3, c[1] + (c[1] - a[1]) * 3]; flood(p, q, r); flood(p, r, s); if (i === 1) { const u = past(q, p), v = past(r, s); flood(u, p, s); flood(u, s, v); } if (i === b.pts.length - 1) { const u = past(p, q), v = past(s, r); flood(q, u, v); flood(q, v, r); } }   // the walls run smoother than the map, so what the map leaves of the land in front of them goes under water
     const row = j => { const L = b.room[j], S = SEA + b.street[j] * up, lo = SEA + b.low[j] * up; return [[-EDGE - extra, SEA - .13, lo], [2.4, SEA - .13, lo], [2.6, lo - .6 * up, lo], [L + 2.4, min(lo, S) - .6 * up, L > 1 ? lo : S], [L + PAVE - .5, S - .25 * up, S], [L + PAVE + extra, S - .25 * up, S]].map(([o, y, t], n) => [...b.at(j, n > 2 ? max(o, 2.7 + n * .1) : o), o, y, t]); }, p = row(i - 1), q = row(i);
-    for (let n = 1; n < p.length; n++) { put(p[n - 1], q[n - 1], q[n]); put(p[n - 1], q[n], p[n]); }
+    const strip = (p, q) => { for (let n = 1; n < p.length; n++) { put(p[n - 1], q[n - 1], q[n]); put(p[n - 1], q[n], p[n]); } }, on = (a, c) => c.map((v, n) => [v[0] + (v[0] - a[n][0]) * 3, v[1] + (v[1] - a[n][1]) * 3, ...v.slice(2)]), rim = j => !box(b.pts[j], .15);
+    if (i === 1 && rim(0)) strip(on(q, p), p); if (i === b.pts.length - 1 && rim(i)) strip(q, on(p, q)); strip(p, q);   // on to the very edge of the glass
   }
   const near = sampler((g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round'; for (let k = 0; k <= 8; k++) { const v = Math.round(255 * ease(k / 8)); g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = lerp(180, 80, k / 8) * m * w / W; for (const b of banks) { g.beginPath(); path(g, w, h, b.pts); g.stroke(); } } });
   const cell = (x, z) => clamp(Math.round(gz(z)), 0, GZ - 1) * GX + clamp(Math.round(gx(x)), 0, GX - 1);
   const Q = { banks, m, up, close, EDGE, PAVE, road,
     /** the shaped ground: it stays under the stonework, and the streets behind it lie at street height */
-    ground: old => (x, z) => { const q = cell(x, z); if (off[q] > -90) return ys[q]; if (wet(x, z)) return SEA - .13; const y = old(x, z), f = near(x, z)[0] / 255; return y < SEA || !f ? y : max(y, lerp(y, SEA + 6.6 * up, f)); },
+    ground: old => (x, z) => { const q = cell(x, z); if (off[q] > -90) return ys[q]; if (sea[q] || wet(x, z)) return SEA - .13; const y = old(x, z), f = near(x, z)[0] / 255; return y < SEA || !f ? y : max(y, lerp(y, SEA + 6.6 * up, f)); },
     /** the top of the stonework over a spot, or far below */
     over: (x, z) => { const q = cell(x, z); return off[q] > -90 ? top[q] : -9; },
     offset: (x, z) => off[cell(x, z)] };
