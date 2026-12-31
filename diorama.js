@@ -300,7 +300,7 @@ export class Diorama {
     this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
     desc.extras?.(group, this, add); lawn(this, group, desc, sheet.texture, land.masks.texture);
     if (desc.inside) S.traverse(o => { if (/^life-(birds|insects|glow)/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // nothing flies about in somebody's room
-    if (desc.unit < .06) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
+    if (desc.unit < .06 || desc.sand) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
     ctx.fields.clear();
   }
   /** Prepares the graphics programs in the background and shows each part as soon as it can be drawn, the ground first, so the glass never stands empty. */
