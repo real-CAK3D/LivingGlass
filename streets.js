@@ -15,7 +15,7 @@ const ALONE = ['Out for a walk', 'Walking home', 'Getting some steps in', 'Off t
 export class Streets {
   /** hooks: weather() gives { rain, snow, storm, temp }, snow(x, z) gives the depth on the ground */
   constructor(d, desc, hooks) {
-    const T = d.T, m = desc.unit; Object.assign(this, { d, desc, T, hooks, all: [], rides: [], clock: 0, level: 0, on: true, calendar: new Calendar(hooks), tick: 0 }); if (m < .006) return;
+    const T = d.T, m = desc.unit; Object.assign(this, { d, desc, T, hooks, all: [], rides: [], clock: 0, level: 0, on: true, calendar: new Calendar(hooks), tick: 0 }); d.calendar = this.calendar; if (m < .006) return;
     const rnd = this.rnd = random(41), H = this.H = Math.max(1.75 * m * (desc.size === 'area' ? 1.3 : 1), .03); this.group = new T.Group(); this.group.name = 'streets'; d.group.add(this.group); this.road = roadOf(d);
     const long = r => { let n = 0; const s = r.pts.map((p, i) => i ? n += Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0); return { ...r, s, len: n }; }, roads = desc.roads || [], inBox = r => r.pts.some(p => Math.abs(p[0]) < 5.6 && Math.abs(p[1]) < 3.6);
     this.walks = roads.filter(r => inBox(r) && (r.c ? /^(minor|tertiary|secondary|primary|path)$/.test(r.c) : true)).map(long).filter(r => r.len > .3); this.lanes = roads.filter(r => r.cars && r.c !== 'motorway' && inBox(r)).map(long).filter(r => r.len > .8); this.rails = roads.filter(r => r.c === 'rail' && inBox(r)).map(long).filter(r => r.len > 2.5);
