@@ -4,7 +4,7 @@ import { W, D, Solid, clamp, lerp, random, hex } from './diorama.js';
 import { join } from './styles.js';
 import { sampler, path } from './places.js';
 import { waterRise } from './motion.js';
-import { Throng, POSES } from './throng.js';
+import { POSES } from './throng.js';
 
 const SEA = .1, { hypot, cos, sin, atan2, min, max, abs, PI } = Math, shade = (c, k) => c.map(v => v * k), ease = f => { f = clamp(f, 0, 1); return f * f * (3 - 2 * f); };
 const length = pts => { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return s; };
@@ -37,7 +37,7 @@ export function quays({ rings, wet, roads, land, m, up, close }) {
   }
   const near = sampler((g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round'; for (let k = 0; k <= 8; k++) { const v = Math.round(255 * ease(k / 8)); g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = lerp(180, 80, k / 8) * m * w / W; for (const b of banks) { g.beginPath(); path(g, w, h, b.pts); g.stroke(); } } });
   const cell = (x, z) => clamp(Math.round(gz(z)), 0, GZ - 1) * GX + clamp(Math.round(gx(x)), 0, GX - 1);
-  const Q = { banks, m, up, close, EDGE, PAVE,
+  const Q = { banks, m, up, close, EDGE, PAVE, road,
     /** the shaped ground: it stays under the stonework, and the streets behind it lie at street height */
     ground: old => (x, z) => { const q = cell(x, z); if (off[q] > -90) return ys[q]; if (wet(x, z)) return SEA - .13; const y = old(x, z), f = near(x, z)[0] / 255; return y < SEA || !f ? y : max(y, lerp(y, SEA + 6.6 * up, f)); },
     /** the top of the stonework over a spot, or far below */
@@ -48,7 +48,7 @@ export function quays({ rings, wet, roads, land, m, up, close }) {
 
 /** the walls, pavings and parapets. deck(x, z): how high a bridge is there */
 export function buildQuays(Q, solids, deck, stone) {
-  const { m, up, close, EDGE, PAVE } = Q, pale = shade(stone, 1.04), pave = shade(stone, .8), O = [0, 0, 0], lamps = [], trees = [], berths = [], inside = p => abs(p[0]) < 5.985 && abs(p[1]) < 3.985;
+  const { m, up, close, EDGE, PAVE, road } = Q, tar = hex(0x4e4f51), pale = shade(stone, 1.04), pave = shade(stone, .8), O = [0, 0, 0], lamps = [], trees = [], berths = [], inside = p => abs(p[0]) < 5.985 && abs(p[1]) < 3.985;
   for (const b of Q.banks) {
     const under = b.pts.map((_, i) => max(...[0, 4, b.room[i], b.room[i] + 4].map(o => deck(...b.at(i, o)))) > 0);
     for (let i = 1; i < b.pts.length; i++) {
@@ -57,14 +57,14 @@ export function buildQuays(Q, solids, deck, stone) {
       const flat = (o0, o1, y, col) => solids.quad(p.P(o1(p), y(p)), q.P(o1(q), y(q)), q.P(o0(q), y(q)), p.P(o0(p), y(p)), col, O, O, O, O), E = () => -EDGE, lift = close ? 0 : .6;
       wall(E, () => -.12, r => r.lo); flat(r => -EDGE - .15, r => -EDGE + .55, r => r.lo + .12 * up, pale); wall(() => -EDGE - .15, r => r.lo - .3 * up, r => r.lo + .12 * up, pale);
       if (two) { flat(r => -EDGE + .55, r => r.L, r => r.lo, pave); wall(r => r.L, r => r.lo - .1 * up, r => r.S); }
-      flat(r => two ? r.L : -EDGE + .55, r => r.L + PAVE, r => r.S + lift * .001, pave); wall(r => r.L + PAVE, r => r.S - 1.4 * up, r => r.S, stone, true);
+      for (let k = 0; k < 3; k++) { const e = k / 3, w = r => (two ? r.L : -EDGE + .55), o = f => r => lerp(w(r), r.L + PAVE, f), c = o(e + .17)(p), at = b.at(i, c); flat(o(e), o(e + 1 / 3), r => r.S + lift * .001, close && road(...at) ? tar : pave); } wall(r => r.L + PAVE, r => r.S - 1.4 * up, r => r.S, stone, true);
       if (!bridge) { const o = r => two ? r.L : -EDGE; wall(o, r => r.S, r => r.S + 1.02 * up); wall(r => o(r) + .42, r => r.S, r => r.S + 1.02 * up, stone, true); flat(r => o(r) - .08, r => o(r) + .5, r => r.S + 1.02 * up, pale); }
     }
     const every = (gap, from, fn) => { let next = from; for (let i = 0; i < b.pts.length; i++) if (b.s[i] / m >= next) { next += gap; if (!under[i] && !under[max(0, i - 2)] && !under[min(b.pts.length - 1, i + 2)] && abs(b.pts[i][0]) < 5.9 && abs(b.pts[i][1]) < 3.9) fn(i); } }, street = i => SEA + b.street[i] * up;
     every(26, 9, i => { const q = b.at(i, b.room[i] + (b.room[i] > .8 ? 1 : .2)); lamps.push([q[0], street(i), q[1]]); });
     every(9, 4, i => { const q = b.at(i, b.room[i] + 4.6); trees.push([q[0], street(i), q[1]]); });
     if (close) every(30, 20, i => { if (b.room[i] < 6) return; const q = b.at(i, b.room[i] - 1); lamps.push([q[0], SEA + b.low[i] * up, q[1]]); });
-    if (close) every(47, 40, i => { if ([-4, -2, 2, 4].some(k => !b.pts[i + k] || under[i + k] || !inside(b.pts[i + k]))) return; const q = b.at(i, -EDGE - 3.6), n = b.side[i]; berths.push([q[0], q[1], atan2(n[0], -n[1])]); });
+    if (close) every(47, 40, i => { if ([-4, -2, 2, 4].some(k => !b.pts[i + k] || under[i + k] || !inside(b.pts[i + k]))) return; const q = b.at(i, -EDGE - 3.6), n = b.side[i]; berths.push([q[0], q[1], atan2(n[0], n[1])]); });
   }
   return { lamps, trees, berths };
 }
@@ -119,7 +119,7 @@ export function seats() {
 }
 
 /** everything that floats: boats under way with wakes and passengers, and boats tied up */
-export function riverLife(group, d, { Q, wet, decks, berths, many = 4 }) {
+export function riverLife(group, d, { Q, wet, decks, berths, many = 4, aboard = [] }) {
   const T = d.T, { m } = Q, way = course(Q, wet, decks), night = d.ctx.uniforms.uNight, merge = draw => { const s = new Solid(); draw(s); return s.geometry(); };
   seats();
   if (berths.length) for (let k = 0; k < 3; k++) { const list = berths.filter((_, i) => i % 3 === k && i % 5 !== 4); if (!list.length) continue; const o = new T.InstancedMesh(merge(s => houseboat(s, k)), d.solid, list.length), at = new T.Object3D(); list.forEach(([x, z, t], i) => { at.position.set(x, SEA, z); at.rotation.y = t; at.scale.setScalar(m); at.updateMatrix(); o.setMatrixAt(i, at.matrix); }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.name = 'houseboats'; group.add(o); }
@@ -130,14 +130,14 @@ export function riverLife(group, d, { Q, wet, decks, berths, many = 4 }) {
   for (let i = 0; i < n; i++) {
     const o = new T.Mesh(boat, d.solid); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.name = 'boat'; o.scale.setScalar(m); group.add(o); const w = new T.Mesh(plane, foam); w.scale.set(95 * m, 1, 46 * m); w.renderOrder = 3; w.frustumCulled = false; group.add(w);
     const q = { o, w, s: total * (i + .3) / n, live: true, car: true, big: 1.6, pos: new T.Vector3(), name: 'Excursion boat', fact: 'About an hour, up the river and back, past the great monuments.', r: rnd() * 9 }; list.push(q);
-    if (m > .008) for (let k = 0; k < 13; k++) for (const z of [-2.5, -1.1, 1.1, 2.5]) if (rnd() < .42) folk.push({ boat: q, dx: -16.3 + k * 1.75, dz: z + (rnd() - .5) * .3, kind: Math.floor(rnd() * 18), x: 0, z: 0, y: .3, turn: 0, tall: 1.7 * m * (.94 + rnd() * .12), act: rnd() < .22 ? 'photo2' : rnd() < .3 ? 'chairtalk' : 'chair', fixed: true, pack: false, brolly: false });
+    if (m > .008) for (let k = 0; k < 13; k++) for (const z of [-2.5, -1.1, 1.1, 2.5]) if (rnd() < .42) folk.push({ boat: q, dx: -16.3 + k * 1.75, dz: z + (rnd() - .5) * .3, kind: Math.floor(rnd() * 18), x: 0, z: 0, y: .3, turn: 0, tall: 1.7 * m * (.94 + rnd() * .12), act: rnd() < .22 ? 'photo2' : rnd() < .3 ? 'chairtalk' : 'chair', fixed: true, carried: true, pack: false, brolly: false });
   }
-  const crowd = folk.length ? new Throng(group, d, folk, { seed: 23 }) : null, speed = 3.4 * m;                 // 12 km an hour, the limit here
+  aboard.push(...folk); const speed = 3.4 * m;                 // 12 km an hour, the limit here
   const spot = (q, out) => { q = (q % total + total) % total; let lo = 1, hi = way.s.length - 1; while (lo < hi) { const k = lo + hi >> 1; way.s[k] < q ? lo = k + 1 : hi = k; } const a = way.pts[lo - 1], b = way.pts[lo], f = (q - way.s[lo - 1]) / (way.s[lo] - way.s[lo - 1] || 1); out[0] = a[0] + (b[0] - a[0]) * f; out[1] = a[1] + (b[1] - a[1]) * f; return out; }, A = [0, 0], B = [0, 0];
   const step = (dt, t) => {
     foam.uniforms.t.value = t;
     for (const q of list) { q.s = (q.s + speed * dt) % total; spot(q.s - 13 * m, A); spot(q.s + 13 * m, B); const x = (A[0] + B[0]) / 2, z = (A[1] + B[1]) / 2, a = atan2(-(B[1] - A[1]), B[0] - A[0]), y = SEA + waterRise(x, z) + sin(t * 1.1 + q.r) * .05 * m; q.o.position.set(x, y, z); q.o.rotation.set(sin(t * .8 + q.r) * .006, a, sin(t * .6 + q.r) * .004); q.a = a; q.w.position.set(x + cos(a) * 20 * m, SEA + waterRise(x, z) + .0012, z - sin(a) * 20 * m); q.w.rotation.y = a; q.pos.set(x, y + 4 * m, z); }
-    if (crowd?.ok) { const dark = night.value > .5, out = (d.ctx.world.rainfall || 0) > .15 ? .15 : dark ? .7 : 1; folk.forEach((p, i) => { const { boat: q } = p, c = cos(q.a), s = sin(q.a); p.x = q.o.position.x + (p.dx * c + p.dz * s) * m; p.z = q.o.position.z + (-p.dx * s + p.dz * c) * m; p.y = q.o.position.y + 3.58 * m; p.turn = q.a + PI / 2; p.gone = (i * .618) % 1 > out; }); crowd.tick(dt); }
+    if (folk.length) { const dark = night.value > .5, out = (d.ctx.world.rainfall || 0) > .15 ? .15 : dark ? .7 : 1; folk.forEach((p, i) => { const { boat: q } = p, c = cos(q.a), s = sin(q.a); p.x = q.o.position.x + (p.dx * c + p.dz * s) * m; p.z = q.o.position.z + (-p.dx * s + p.dz * c) * m; p.y = q.o.position.y + 3.58 * m; p.turn = q.a + PI / 2; p.gone = (i * .618) % 1 > out; }); }
   };
   step(0, 0); d.tickers.push((dt, t) => step(min(dt, .1), t)); d.cars = [...(d.cars || []), ...list]; d.sails = true; return list;
 }

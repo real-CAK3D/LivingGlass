@@ -7,7 +7,7 @@ const RAD = Math.PI / 180, TAU = Math.PI * 2, { sin, cos, max, min, abs, exp } =
 let bodies = null;
 /** the bodies have to be here before a scene with people is built */
 export const loadPeople = T => loadBodies(T).then(b => { bodies = b; }).catch(e => { console.warn('No people today:', e); });
-export const havePeople = () => !!bodies;
+export const havePeople = () => !!bodies, theBodies = () => bodies;
 
 // ---------- who they are ----------
 const SKIN = [0xf1c9a5, 0xe5b48c, 0xd39c72, 0xb87e54, 0x94603a, 0x6f4427, 0x4d2e1b].map(hex), HAIR = [0x2a1a10, 0x4a2f1b, 0x6d4526, 0x9a6a35, 0xc9a05c, 0x15110f, 0x8a3d1c, 0x9b9892, 0x1c1614].map(hex);
@@ -100,7 +100,7 @@ export class Throng {
   tick(dt) {
     if (!this.ok) return; const { d, data, list } = this, t = this.time += dt, ctx = d.ctx, cam = ctx.camera?.position, snow = ctx.fields?.snowAt, rain = (ctx.world?.rainfall || 0) > .15; this.beat++; const k1 = 1 - exp(-dt * 7), k2 = 1 - exp(-dt * 9), P = this.p ||= new Float64Array(N), G = this.g ||= new Float64Array(N);
     for (let i = 0; i < this.n; i++) {
-      const q = list[i], b = q.b, s = this.at[i], out = abs(q.x) > 5.94 || abs(q.z) > 3.94, size = q.gone || out ? 0 : q.size ?? 1, tall = q.tall; let dx = q.x - b.x, dz = q.z - b.z, far = Math.hypot(dx, dz) || 0;
+      const q = list[i], b = q.b, s = this.at[i], out = abs(q.x) > 5.94 || abs(q.z) > 3.94, size = q.gone || out ? 0 : q.size ?? 1, tall = q.tall; let dx = q.x - b.x, dz = q.z - b.z, far = Math.hypot(dx, dz) || 0; if (q.carried) { far = 0; b.yaw = q.turn; b.y = q.y; }   // aboard something that moves: they sit still on it
       const jump = b.new || far > tall * 1.6; if (jump) { b.x = q.x; b.z = q.z; far = 0; b.yaw = q.turn; b.y = undefined; b.new = false; } b.x = q.x; b.z = q.z;
       if (size < .01) { this.hide(s, i); q.pos.set(q.x, (b.y ?? 0) + tall * .6, q.z); q.seen = false; continue; }
       // the ground under them

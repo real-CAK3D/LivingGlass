@@ -1,4 +1,4 @@
-// The Eiffel Tower in iron, built in metres: 330 high, feet 125 apart, floors at 57, 116 and 276.
+// The Eiffel Tower in iron, built in metres: 330 high, feet 125 apart, floors at 57, 116 and 276 that are 70.7, 41 and 18.7 wide.
 // The big members are real bars. The lacework between them is drawn on thin panels by the graphics chip, which knows how much of each
 // dot on the screen a bar covers, so from far away the iron turns into an even veil and never shimmers.
 import { Solid, clamp, lerp, random, hex } from './diorama.js';
@@ -8,7 +8,7 @@ import { beam } from './world.js';
 const { sin, cos, PI, hypot, min, max, abs } = Math;
 
 // ---------- the shape ----------
-const OUTER = [[0, 62.5], [20, 51.6], [40, 42.6], [57.6, 35.6], [80, 28], [100, 22.6], [115.7, 19.2], [135, 15.6], [160, 12], [196, 8.6], [235, 6.3], [276, 5]];
+const OUTER = [[0, 62.5], [20, 51.6], [40, 41.6], [57.6, 32.8], [80, 26.8], [100, 21.8], [115.7, 18.2], [135, 15.6], [160, 12], [196, 8.6], [235, 6.3], [276, 5]];
 const LEGS = [[0, 25], [57.6, 15.2], [115.7, 10.2], [196, 8.6]];
 const along = (list, y) => { let i = 1; while (i < list.length - 1 && list[i][0] < y) i++; const [a, u] = list[i - 1], [b, v] = list[i]; return lerp(u, v, clamp((y - a) / (b - a), 0, 1)); };
 /** half the width of the tower at a height */
@@ -111,17 +111,17 @@ function build(detail) {
     for (let i = 0; i < N; i++) { const a = A(i), b = A(i + 1); lace.panel(ARCH, on(37, a), on(37, b), on(41.2, b), on(41.2, a), out); bar(on(37, a), on(37, b), .26, [0, 0, 0]); bar(on(41.2, a), on(41.2, b), .26, [0, 0, 0]);
       const hi = u => P(u, 52.4, half(52.4) + .5), p = on(41.2, a), q = on(41.2, b), ua = cos(a) * 41.2, ub = cos(b) * 41.2, lim = y => half(y) - leg(y) + 1; if (abs(ua) < lim(p[1]) && abs(ub) < lim(q[1])) lace.panel(SLIM, p, q, hi(ub), hi(ua), out); }
     // first floor: a deep girder all round, the band with the 72 names, a flared gallery under the edge, arcades above it
-    const g = half(52.4) + .7; wide(TRELLIS, g, 50.2, g + .4, g, 54.4, g - .4, 22); wide(NAMES, g - .3, 54.4, g + .1, g - .3, 56, g + .1, 18); wide(ARCADE, g - .3, 55.9, g + .15, 38, 57.5, 38, 38); wide(ARCADE, 36.6, 58.1, 36.6, 36.6, 61.8, 36.6, 30); wide(RAIL, 37.8, 58.1, 37.8, 37.8, 59.3, 37.8); wide(RAIL, 13, 58.1, 13, 13, 59.6, 13, 1, out.map(v => -v)); wide(TRELLIS, 21, 53, 20.5, 21, 57, 20.5, 12);
+    const g = half(52.4) + .2; wide(TRELLIS, g, 50.2, g + .4, g, 54.4, g - .4, 22); wide(NAMES, g - .3, 54.4, g + .1, g - .3, 56, g + .1, 18); wide(ARCADE, g - .3, 55.9, g + .15, 35.3, 57.5, 35.3, 36); wide(ARCADE, 34.3, 58.1, 34.3, 34.3, 61.8, 34.3, 28); wide(RAIL, 35.15, 58.1, 35.15, 35.15, 59.3, 35.15); wide(RAIL, 13, 58.1, 13, 13, 59.6, 13, 1, out.map(v => -v)); wide(TRELLIS, 21, 53, 20.5, 21, 57, 20.5, 12);
     // second floor
-    const s = half(110) + .5; wide(TRELLIS, s, 109.2, s, half(113) + .5, 113, half(113) + .5, 14); wide(ARCADE, half(113) + .5, 113, half(113) + .5, 22, 115.6, 22, 20); wide(RAIL, 21.9, 116.1, 21.9, 21.9, 118, 21.9); wide(RAIL, 14.6, 121.2, 14.6, 14.6, 122.6, 14.6);
+    const s = half(110) + .5; wide(TRELLIS, s, 109.2, s, half(113) + .5, 113, half(113) + .5, 14); wide(ARCADE, half(113) + .5, 113, half(113) + .5, 20.45, 115.6, 20.45, 18); wide(RAIL, 20.35, 116.1, 20.35, 20.35, 118, 20.35); wide(RAIL, 14.6, 121.2, 14.6, 14.6, 122.6, 14.6);
     wide(RAIL, 9.6, 196.4, 9.6, 9.6, 197.6, 9.6);
     // the top: brackets that flare out, the closed gallery, the open cage above it, and the arches that carry the lantern
-    const t = half(268); wide(ARCADE, t, 268, t, 8.2, 275.4, 8.2, 5); wide(RAIL, 7.3, 280.4, 7.3, 6.6, 283.4, 6.6);
+    const t = half(268); wide(ARCADE, t, 268, t, 9.2, 275.4, 9.2, 6); wide(RAIL, 8.2, 280.4, 8.2, 7.4, 283.4, 7.4);
     for (const w of [1, -1]) for (let i = 0; i < 7; i++) { const q = k => { const e = k / 7 * PI / 2; return P(w * (1.4 + 2.9 * cos(e)), 286 + 7.4 * sin(e), 1.4 + 2.9 * cos(e)); }; bar(q(i), q(i + 1), .15, [0, 286, 0]); }
   }
-  ring(38.1, 13, 57.5, 58.1); ring(37, 33.4, 61.8, 62.2); ring(22.1, 6, 115.6, 116.1); ring(14.8, 3.2, 120.7, 121.2); ring(9.8, 3, 195.9, 196.4); slab(-8.4, 8.4, 275.4, 276, -8.4, 8.4); slab(-8.3, 8.3, 279.7, 280.3, -8.3, 8.3); slab(-4.9, 4.9, 285.4, 286, -4.9, 4.9);
+  ring(35.35, 13, 57.5, 58.1); ring(34.7, 31.4, 61.8, 62.2); ring(20.5, 6, 115.6, 116.1); ring(14.8, 3.2, 120.7, 121.2); ring(9.8, 3, 195.9, 196.4); slab(-9.35, 9.35, 275.4, 276, -9.35, 9.35); slab(-9.2, 9.2, 279.7, 280.3, -9.2, 9.2); slab(-4.9, 4.9, 285.4, 286, -4.9, 4.9);
   // under each floor, beams from side to side
-  if (detail) { for (let i = -5; i <= 5; i++) if (abs(i * 6.4) > 13) for (const e of [0, 1]) { const a = i * 6.4; e ? bar([-36, 57, a], [36, 57, a], .3, [0, 40, 0]) : bar([a, 57, -36], [a, 57, 36], .3, [0, 40, 0]); } }
+  if (detail) { for (let i = -5; i <= 5; i++) if (abs(i * 6.4) > 13) for (const e of [0, 1]) { const a = i * 6.4; e ? bar([-34, 57, a], [34, 57, a], .3, [0, 40, 0]) : bar([a, 57, -34], [a, 57, 34], .3, [0, 40, 0]); } }
   // lantern, beacon room and aerial
   const pipe = (y, r0, r1, h, glow = .35, sides = 10) => { const n = bars.w.length; bars.tube(0, y, 0, r0, r1, h, [1, 1, 1], sides); for (let i = n; i < bars.w.length; i += 3) bars.w[i] = glow; };
   pipe(293, 2.4, 2.4, .5); pipe(293.5, 1.7, 1.7, 3, .7); pipe(296.5, 2, .9, 1.4); pipe(297.9, 1, .85, 13); pipe(310.9, .6, .5, 12); pipe(322.9, .22, .1, 7.1); for (let i = 0; i < 5; i++) for (const q of [0, 1]) slab(q ? -1.5 : -.25, q ? 1.5 : .25, 300 + i * 3.2, 301.6 + i * 3.2, q ? -.25 : -1.5, q ? .25 : 1.5, .3);
@@ -152,7 +152,7 @@ function masonry() {
   // second floor: shops round the lift, and the last lift's hall
   s.box(0, 116.1, 0, 21, 4.2, 9, glass); s.box(0, 116.1, 0, 9, 4.2, 21, glass); s.box(0, 118.9, 0, 21.1, .6, 9.1, warm, 0, -2); s.box(0, 118.9, 0, 9.1, .6, 21.1, warm, 0, -2); s.box(0, 121.2, 0, 7.5, 3.4, 7.5, red); s.box(0, 122.6, 0, 7.6, .7, 7.6, warm, 0, -2);
   // the cabin at the top
-  s.box(0, 276, 0, 15.6, 1.1, 15.6, hex(0x6b5038)); s.box(0, 277.1, 0, 15.2, 1.6, 15.2, glass); s.box(0, 278.7, 0, 15.7, 1, 15.7, hex(0x6b5038)); s.box(0, 278.2, 0, 15.3, .35, 15.3, warm, 0, -2); s.box(0, 280.3, 0, 8, 5.1, 8, hex(0x6b5038)); s.box(0, 282.4, 0, 8.1, .8, 8.1, warm, 0, -2); s.tube(0, 294, 0, 1.75, 1.75, 1.4, hex(0xffe2b0), 12, -2); return s;
+  s.box(0, 276, 0, 17.6, 1.1, 17.6, hex(0x6b5038)); s.box(0, 277.1, 0, 17.2, 1.6, 17.2, glass); s.box(0, 278.7, 0, 17.7, 1, 17.7, hex(0x6b5038)); s.box(0, 278.2, 0, 17.3, .35, 17.3, warm, 0, -2); s.box(0, 280.3, 0, 8, 5.1, 8, hex(0x6b5038)); s.box(0, 282.4, 0, 8.1, .8, 8.1, warm, 0, -2); s.tube(0, 294, 0, 1.75, 1.75, 1.4, hex(0xffe2b0), 12, -2); return s;
 }
 
 /** x, y, z: the middle of its feet. U: glass units in a metre. tall: how much heights are stretched */
