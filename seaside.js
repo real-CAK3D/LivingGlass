@@ -55,15 +55,23 @@ export class Site {
     const l = hypot(p[1][0] - p[0][0], p[1][2] - p[0][2]), l1 = hypot(p[2][0] - p[3][0], p[2][2] - p[3][2]), up = hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]), in_ = (l - l1) / 2, hi = p.map(v => [v[0], v[1] + t, v[2]]), rise = sqrt(max(.01, up * up - in_ * in_));
     this.quad(hi, col, SHINGLE, [[0, 0], [l, 0], [l - in_, rise], [in_, rise]]); this.quad([p[3], p[2], p[1], p[0]], shade(trim, .72)); for (const [i, j] of [[0, 1], [1, 2], [3, 0]]) this.quad([p[i], p[j], hi[j], hi[i]], trim);
   }
+  /** the bent strip of shingles that closes a ridge or a hip: it runs from p to q; m and n lie on the two slopes beside it */
+  cap(p, q, m, n, col, lift = .14) {
+    const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], l = hypot(ux, uy, uz), up = v => [v[0], v[1] + lift + .035, v[2]];
+    for (const s of [m, n]) {
+      const vx = s[0] - p[0], vy = s[1] - p[1], vz = s[2] - p[2], g = (vx * ux + vy * uy + vz * uz) / l / l, x = vx - ux * g, y = vy - uy * g, z = vz - uz * g, k = .17 / (hypot(x, y, z) || 1);
+      const off = v => [v[0] + x * k, v[1] + y * k + lift + .012, v[2] + z * k], c = [up(p), up(q), off(q), off(p)]; this.quad(uz * x - ux * z > 0 ? c : c.reverse(), col);
+    }
+  }
   /** a pitched roof with its ridge along a. ends: 'board' fills the gable ends */
   gable(a, b, w, d, h, rise, col, { trim = WHITE, wall, kind = BOARD, over = .4, eave = .4, gutter = true, ground = 0 } = {}) {
     const f = this.sub(a, 0, b), A = w / 2 + over, k = rise / (d / 2), B = d / 2 + eave, lo = h - k * eave, hi = h + rise; for (const e of [1, -1]) f.sheet([[-A * e, lo, B * e], [A * e, lo, B * e], [A * e, hi, 0], [-A * e, hi, 0]], col, trim);
-    f.box(0, hi + .1, 0, 2 * A, .07, .22, shade(col, .8)); if (wall) for (const e of [1, -1]) f.tri([[e * w / 2, h, d / 2], [e * w / 2, h, -d / 2], [e * w / 2, hi, 0]], wall, kind, [[0, h], [d, h], [d / 2, hi]]);
+    f.cap([-A, hi, 0], [A, hi, 0], [-A, lo, B], [-A, lo, -B], shade(col, .86)); if (wall) for (const e of [1, -1]) f.tri([[e * w / 2, h, d / 2], [e * w / 2, h, -d / 2], [e * w / 2, hi, 0]], wall, kind, [[0, h], [d, h], [d / 2, hi]]);
     if (gutter) for (const e of [1, -1]) { f.box(0, lo, e * (B + .055), 2 * A, .12, .11, trim); f.box(e * (w / 2 - .12), ground, e * (d / 2 + .06), .08, lo - ground + .1, .08, trim); }
   }
   hip(a, b, w, d, h, rise, col, { trim = WHITE, eave = .5, gutter = true, ground = 0 } = {}) {
     const f = this.sub(a, 0, b), A = w / 2 + eave, B = d / 2 + eave, k = rise / B, top = h + rise - k * eave * 0, r = max(0, A - B); for (const e of [1, -1]) { f.sheet([[-A * e, h, B * e], [A * e, h, B * e], [r * e, top, 0], [-r * e, top, 0]], col, trim, .12); f.sheet([[A * e, h, B * e], [A * e, h, -B * e], [r * e, top, 0], [r * e, top, 0]], shade(col, .94), trim, .12); }
-    if (r) f.box(0, top + .08, 0, 2 * r, .07, .2, shade(col, .8)); if (gutter) for (const e of [1, -1]) { f.box(0, h, e * (B + .055), 2 * A, .12, .11, trim); f.box(e * (w / 2 - .12), ground, e * (d / 2 + .06), .08, h - ground, .08, trim); }
+    if (r) f.cap([-r, top, 0], [r, top, 0], [-A, h, B], [-A, h, -B], shade(col, .86), .12); for (const e of [1, -1]) for (const g of [1, -1]) f.cap([A * e, h, B * g], [r * e, top, 0], [0, h, B * g], [A * e, h, 0], shade(col, .86), .12); if (gutter) for (const e of [1, -1]) { f.box(0, h, e * (B + .055), 2 * A, .12, .11, trim); f.box(e * (w / 2 - .12), ground, e * (d / 2 + .06), .08, h - ground, .08, trim); }
   }
   /** the barn-like roof with two slopes on each side */
   gambrel(a, b, w, d, h, rise, col, { trim = WHITE, wall, over = .35, ground = 0 } = {}) {
