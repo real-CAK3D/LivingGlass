@@ -128,7 +128,7 @@ export class Sky {
 
 // ---------- aircraft ----------
 const KM = .228, REACH = 24;                                         // glass units per km: the sky in the glass is about 50 km across
-const spot = (e, n) => [e * KM, -n * KM], high = m => 1.35 + 4.75 * clamp(m / 12800, 0, 1) ** .7;
+const spot = (e, n) => [e * KM, -n * KM], high = (m, top = 0) => { const low = Math.max(1.35, top + .35); return low + Math.max(.4, 6.1 - low) * clamp(m / 12800, 0, 1) ** .7; };   // always over the highest thing in the glass
 export class Planes {
   /** hooks: at() or null when planes should not show (Live off, or a later hour is on show) */
   constructor(ctx, hooks) {
@@ -192,7 +192,7 @@ export class Planes {
       if (now - p.last > 60) { this.drop(id); continue; }
       const f = 1 - Math.exp(-dt * .9), a = p.de * f, b = p.dn * f, h = p.dm * f; p.de -= a; p.dn -= b; p.dm -= h; p.e += Math.sin(p.track) * p.v * dt + a; p.n += Math.cos(p.track) * p.v * dt + b; p.m = Math.max(60, p.m + p.climb * dt + h);
       const d = ((p.track - p.turn + 9.4248) % 6.2832) - 3.1416, step = d * (1 - Math.exp(-dt * 1.2)); p.turn += step; p.bank = (p.bank || 0) + (clamp(step / Math.max(dt, .001) * 2.2, -.5, .5) - (p.bank || 0)) * Math.min(1, dt * 2);
-      const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1); p.o.visible = edge > 0; p.o.position.set(x, high(p.m), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; if (!p.o.visible) continue;
+      const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1); p.o.visible = edge > 0; p.o.position.set(x, high(p.m, this.hooks.summit?.()), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; if (!p.o.visible) continue;
       if (p.craft) p.craft.step(dt, p.o.position.distanceTo(this.ctx.camera.position) < p.shape.long * 9); if (p.rotor) p.rotor.rotation.y += dt * 24;
       if (p.trail) { const l = p.m > 8000 ? clamp(2.2 * (p.m - 8000) / 1500, 0, 2.2) : 0; p.trail.visible = l > .1 && look.trails; const back = Math.min(l, clamp(Math.min((x + 5.85 * Math.sign(Math.sin(p.turn) || 1)) / (Math.sin(p.turn) || 1e-6), (-z + 3.85 * Math.sign(Math.cos(p.turn) || 1)) / (Math.cos(p.turn) || 1e-6)), .05, 9)); p.trail.scale.set(back, 1, .05); }
       if (k < 590) { const s = Math.sin(p.turn), q = Math.cos(p.turn), put = (along, side, r, g, b_) => { P.setXYZ(k, x + s * along + q * side, p.o.position.y + .004, z - q * along + s * side); c.setXYZ(k++, r * night * size, g * night * size, b_ * night * size); }, blink = (t * .9 + p.r) % 1 < .07 ? 3 : 0, red = (t * .7 + p.r) % 1 < .14 ? 2.2 : 0; put(p.shape.at, -p.shape.tip, .9, .05, .03); put(p.shape.at, p.shape.tip, .05, .8, .2); put(p.shape.tail, 0, blink, blink, blink); put(0, 0, red, red * .08, red * .04); if (p.m < 3000 && p.kind !== 'heli') put(p.shape.long * .4, 0, 1.6, 1.5, 1.25); }
