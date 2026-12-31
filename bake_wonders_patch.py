@@ -97,10 +97,13 @@ if 'again' not in sys.argv:
     # the scan came in two pictures, dark green inside the ring and mustard outside; both, and the ground laid round them, get the green of one summer meadow
     GRASS = np.array([88., 95., 47.])
     def lush(a): hi = a.max(-1); t = (((hi - a.min(-1)) / np.maximum(hi, 1) - .36) / .22).clip(0, 1) * ((hi - 20) / 20).clip(0, 1); return (t * t * (3 - 2 * t))[..., None]
-    def meadow(a, calm=1.): w = lush(a); mean = (a * w).reshape(-1, 3).sum(0) / w.sum(); even = mean * (np.maximum(a, 1) / mean) ** calm; return a + (even * GRASS / mean - a) * w
-    Image.fromarray(meadow(im).clip(0, 255).astype(np.uint8)).save(path, quality=80)
-    second = HERE + info['skins'][NAME + '1']['map']; Image.fromarray(meadow(np.asarray(Image.open(second).convert('RGB')).astype(np.float32)).clip(0, 255).astype(np.uint8)).save(second, quality=82)
-    info['tint'] = [int(v) for v in meadow(np.array(info['tint'], float).reshape(-1, 3), .5).round().clip(0, 255).ravel()]
+    def meadow(a, wide=0):
+        w = lush(a); mean = (a * w).reshape(-1, 3).sum(0) / w.sum()
+        if wide: low = lambda q: ndimage.gaussian_filter(q, (wide, wide, 0)); mean = (low(a * w) + mean * .02) / (low(w) + .02)      # the light and dark parts of the scan's lawn are evened out
+        return a + (a * np.clip(GRASS / mean, .5, 4) - a) * w
+    Image.fromarray(meadow(im, 45).clip(0, 255).astype(np.uint8)).save(path, quality=80)
+    second = HERE + info['skins'][NAME + '1']['map']; Image.fromarray(meadow(np.asarray(Image.open(second).convert('RGB')).astype(np.float32), 18).clip(0, 255).astype(np.uint8)).save(second, quality=82)
+    info['tint'] = [int(v) for v in meadow(np.array(info['tint'], float).reshape(64, 64, 3), 3).round().clip(0, 255).ravel()]
 
 out = io.BytesIO()
 def put(a):
