@@ -2,6 +2,7 @@
 import { Stone, stoneSkin } from './ashlar.js';
 import { random, hex, lerp, fbm, noise } from './diorama.js';
 const WHITE = hex(0xe4e0d4), RED = hex(0x8a2f24), DARK = hex(0x2a2320), TAR = hex(0x3b2c22), GLASS = hex(0x1b2830), SOD = [0x4a3c28, 0x57482f, 0x3f3524, 0x4d5530].map(hex), STONE = [0x5b5852, 0x6a665f, 0x4a4844].map(hex), GRASS = [0x55702c, 0x6b8436, 0x47602a, 0x7d8a45].map(hex);
+const SIZE = .84;                                                    // a door of 1.75 m under a ridge of 4.5 m
 /** one farm, in the glass's own units, standing on y = 0 and facing +z; fronts: how many gables */
 function farm(T, seed, fronts) {
   const rnd = random(seed), wood = new Stone(rnd), earth = new Stone(rnd), panes = new Stone(rnd), pick = l => l[rnd() * l.length | 0], W = .118, D = .2, gap = .034, wall = .058, all = fronts * W + (fronts + 1) * gap;
@@ -26,6 +27,6 @@ function farm(T, seed, fronts) {
 /** list: [x, z, turn, gables]; low(x, z) the ground */
 export function turfHouses(d, group, ground, list) {
   const T = d.T, wood = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), earth = stoneSkin(T, { scale: 60, bump: .45, blotch: .35, rough: 1 }), lit = new T.MeshStandardMaterial({ vertexColors: true, roughness: .15, emissive: 0xffb866, emissiveIntensity: 0 }); earth.side = T.DoubleSide; earth.shadowSide = T.BackSide;
-  list.forEach(([x, z, t, n], i) => { const g = new T.Group(), f = farm(T, 11 + i * 7, n), c = Math.cos(t), s = Math.sin(t); let low = 9; for (const u of [-.2, 0, .2]) for (const v of [-.1, .1]) low = Math.min(low, ground(x + u * c - v * s, z + u * s + v * c)); for (const [k, m] of [['wood', wood], ['earth', earth], ['panes', lit]]) { const o = new T.Mesh(f[k], m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; g.add(o); } g.position.set(x, low + .032, z); g.rotation.y = -t; g.scale.setScalar(1.05); group.add(g); });
+  list.forEach(([x, z, t, n], i) => { const g = new T.Group(), f = farm(T, 11 + i * 7, n), c = Math.cos(t), s = Math.sin(t); let low = 9; for (const u of [-.2, 0, .2]) for (const v of [-.1, .1]) low = Math.min(low, ground(x + u * c - v * s, z + u * s + v * c)); for (const [k, m] of [['wood', wood], ['earth', earth], ['panes', lit]]) { const o = new T.Mesh(f[k], m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; g.add(o); } g.position.set(x, low + .032 * SIZE / 1.05, z); g.rotation.y = -t; g.scale.setScalar(SIZE); group.add(g); });
   d.tickers.push(() => { lit.emissiveIntensity = d.ctx.uniforms.uNight.value * 1.6; });
 }

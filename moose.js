@@ -6,7 +6,7 @@ export const loadMoose = T => waiting ||= loadRig(T, 'moose', SKIN).then(r => { 
 export const mooseReady = () => !!ready;
 /** herd: [{ x, y, z, h: which way it looks (0 is along +z), clip: stand, walk or graze, speed: metres a second, size, antlers }]. m: glass units per metre. Returns draw(dt) */
 export function moose(group, d, herd, m) {
-  const T = d.T, M = new T.Matrix4(), near = d.ctx.quality.pick(0, 4, 7), eye = d.ctx.camera?.position, packs = [true, false].map(a => { const n = herd.filter(q => !!q.antlers === a).length; return n ? pack(d, group, 'moose', n, ready, { skins: SKIN, only: a ? null : [1] }) : null; }), C = ready.rig.moose.clips;
+  const T = d.T, M = new T.Matrix4(), near = d.ctx.quality.pick(1.9, 4, 7), eye = d.ctx.camera?.position, packs = [true, false].map(a => { const n = herd.filter(q => !!q.antlers === a).length; return n ? pack(d, group, 'moose', n, ready, { skins: SKIN, only: a ? null : [1] }) : null; }), C = ready.rig.moose.clips;
   const frame = (clip, ph, mix) => { const c = C[clip], x = (ph % 1 + 1) % 1 * c.steps, i = Math.floor(x) % c.steps; return [c.row + i, c.row + (i + 1) % c.steps, x - Math.floor(x), mix]; };
   herd.forEach((q, i) => Object.assign(q, { was: q.clip, now: q.clip, ph: i * .37, oldPh: 0, blend: 0 }));
   return dt => { for (const p of packs) p?.begin();

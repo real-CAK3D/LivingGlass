@@ -21,9 +21,18 @@ for old, new in [
     ('function PC(r,t){', 'function PC(r,t){if(SH)return 9;'),
     ('function kC(r,t){', 'function kC(r,t){if(SH)return SH.plants();'),
     ('function VE(r){', 'function VE(r){if(SH)return SH.rocks();'),
-    ('return{root:n,shape:o,tint:a,count:l}', 'if(SH)SH.blades(o);return{root:n,shape:o,tint:a,count:l}'),
-    ('return{root:n,shape:o,count:a}', 'if(SH)SH.blades(o);return{root:n,shape:o,count:a}'),
-    ('return{root:s,shape:n,tint:o,count:l}', 'if(SH)SH.blades(n);return{root:s,shape:n,tint:o,count:l}'),
+    ('return{root:n,shape:o,tint:a,count:l}', 'if(SH)SH.blades(o,"grass");return{root:n,shape:o,tint:a,count:l}'),
+    ('return{root:n,shape:o,count:a}', 'if(SH)SH.blades(o,"flower");return{root:n,shape:o,count:a}'),
+    ('return{root:s,shape:n,tint:o,count:l}', 'if(SH)SH.blades(n,"reed");return{root:s,shape:n,tint:o,count:l}'),
+    # stems, leaves and flower heads have fixed widths made for the valley: in another scene they follow its scale
+    ('key:t?"veg-reed":"veg-grass",', 'key:(t?"veg-reed":"veg-grass")+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:iR,', 'vertex:{beginnormal_vertex:SH?SH.small(iR):iR,'),
+    ('key:"veg-cattail",', 'key:"veg-cattail"+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:cR,', 'vertex:{beginnormal_vertex:SH?SH.small(cR):cR,'),
+    ('key:"veg-flowers",', 'key:"veg-flowers"+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:gR,', 'vertex:{beginnormal_vertex:SH?SH.small(gR):gR,'),
+    # soft shadows were scattered by a full random turn at every dot, first to ask whether a spot is near an edge and again to soften it, so neighbours gave different answers: a coarse dotted weave close up.
+    # Now the asking is the same for all dots, the answer changes smoothly, and only a small turn is left, which hides the eight samples just as well.
+    ('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;\n\t\t\tfloat rWide', 'float phi = 0.6;\n\t\t\tfloat rWide'),
+    ('float phi2 = phi + 0.7;', 'float phi2 = interleavedGradientNoise( gl_FragCoord.xy ) * 0.8;'),
+    ('for ( int i = 0; i < ${r}; i ++ ) s += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${r}, phi2 ) * r, shadowCoord.z ) );\n\t\t\treturn mix( 1.0, s * ${(1/r).toFixed(5)}, shadowIntensity );', 'for ( int i = 0; i < ${r}; i ++ ) s += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${r}, phi2 ) * r, shadowCoord.z ) );\n\t\t\ts *= ${(1/r).toFixed(5)}; s = mix( s, 1.0, smoothstep( 3.5, 4.0, lit ) ); s *= smoothstep( 0.0, 0.5, lit );\n\t\t\treturn mix( 1.0, s, shadowIntensity );'),
     ('let u,d;if(i()<.62)', 'let u,d;if(SH){const q=SH.shore(i);if(!q)break;u=q[0];d=q[1]}else if(i()<.62)'),
     ('p=.022*e', 'p=.008*e'),  # wiped glass stays clear about two minutes
     # A broken or negative brightness in one dot can turn the whole picture black on some phones, through the glow effect. Clean it first.
@@ -57,6 +66,18 @@ for old, new in [
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
+# Butterflies, dragonflies and fireflies too: window.__wgBug holds how big they are drawn.
+for old, new in [
+    ('\n  transformed *= iBug.w;', '\n  transformed *= iBug.w * uBug;'),
+    ('attribute vec4 iBug;', 'uniform float uBug;\nattribute vec4 iBug;'),
+    ('e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace(', 'e.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace('),
+    ('g.vertexShader=nw+g.vertexShader.replace(', 'g.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),g.vertexShader=nw+g.vertexShader.replace('),
+    ('uniform float uFireflies;', 'uniform float uFireflies;uniform float uBug;'),
+    ('size = 0.1 * (0.7 + aSeed.w * 0.6)', 'size = 0.1 * max(uBug, .12) * (0.7 + aSeed.w * 0.6)'),
+    ('uMotes:{value:0},uPointScale', 'uMotes:{value:0},uBug:window.__wgBug||(window.__wgBug={value:1}),uPointScale'),
+]:
+    assert s.count(old) == 1, (s.count(old), old)
+    s = s.replace(old, new)
 # The random pattern under the ground, snow, frost and leaves multiplied rounding errors. Phone chips round differently, so squares showed on lawns and glass there.
 # Whole numbers come out the same on every chip.
 MIX = 'n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }'
@@ -78,6 +99,12 @@ for old, new in [
     ('ke.uWaterLevel.value=e.lakeLevel,', 'ke.uWaterLevel.value=e.lakeLevel+(window.__wgSea?.tide||0),ke.uSlosh.value.set(window.__wgSea?.x||0,window.__wgSea?.z||0),'),
     ('p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k;', 'p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k + dot(p.xz, uSlosh) * k;'),
     ('float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H) * k;', 'float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H + dot(p.xz, uSlosh)) * k;'),
+    # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
+    ('this.panes.ring(n.k,n.u,n.v,1)', 'this.panes.ring(n.k,n.u,n.v,window.__wgTap??1)'),
+    # Shadows start a little away from what casts them, so that surfaces do not shade themselves; close to small figures that gap shows, and a scene can make it smaller.
+    ('e.shadow.normalBias=b*Xn(', 'e.shadow.normalBias=(window.__wgSole??1)*b*Xn('),
+    # The ring that shows where the glass is wiped goes away when the finger is lifted.
+    ('this.wiping=null},onHover', 'this.wiping=null,this.panes.brush(-1)},onHover'),
     ('  grad += wRippleGrad(p);', '  grad += wRippleGrad(p) + uSlosh;'),
     ('float wH = wRippleH(wBase.xz) * W_RIPPLE_H;', 'float wH = wRippleH(wBase.xz) * W_RIPPLE_H + dot(wBase.xz, uSlosh);'),
 ]:
