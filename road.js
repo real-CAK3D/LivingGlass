@@ -34,9 +34,22 @@ export class Road {
   mind(dt) {
     if (!this.list.length) return; const all = this.d.ctx.folks || [];
     for (let i = 0; i < all.length; i++) for (const q of all[i].list) {
+      if (q.stay && !q.p && !q.up) {                                     // those who stand about keep off the road, also on their little strolls
+        if (!q.curb) { q.curb = 1; if (this.off(q.x, q.z, q.tall * .3)) { q.x = this.pose.x; q.z = this.pose.z; if (q.hx !== undefined) { q.hx = q.x; q.hz = q.z; } } }
+        if (q.go && this.off(q.tx, q.tz, q.tall * .3)) { q.go = 0; q.rest = 1.5; }
+      }
       if (!q.w?.p || q.dx === undefined || q.gone || q.size < .3 || q.busy && !q.kerb) continue; const l = Math.hypot(q.dx, q.dz) || 1, far = q.dir * q.v * .3 / l, stop = !this.may(q.x, q.z, q.x + q.dx * far, q.z + q.dz * far, q.tall * .16, q.kerb || 0);
       if (stop) { q.kerb = (q.kerb || 0) + dt; q.busy = .01; if (q.kerb > 14) { q.kerb = .01; q.dir = -q.dir; } } else if (q.kerb) { q.kerb = 0; if (!q.act) q.busy = 0; }
     }
+  }
+
+  /** is this spot on a road (or nearer to it than room)? Then pose is the nearest spot beside it */
+  off(x, z, room) {
+    this.ways ||= (this.d.desc?.roads || []).filter(r => r.pts && r.w && r.cars && !/rail|path/.test(r.c || ''));
+    for (const { pts, w } of this.ways) for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], X = b[0] - a[0], Z = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1))), dx = x - a[0] - X * t, dz = z - a[1] - Z * t, l = Math.hypot(dx, dz), need = w / 2 + room;
+      if (l < need) { const L = Math.hypot(X, Z) || 1, nx = l > 1e-4 ? dx / l : -Z / L, nz = l > 1e-4 ? dz / l : X / L; this.pose.x = x + nx * (need - l); this.pose.z = z + nz * (need - l); return true; }
+    } return false;
   }
 
   /** b: { hl, hw, top, ahead(distance, out) } where ahead fills in the pose that much further along its path */
