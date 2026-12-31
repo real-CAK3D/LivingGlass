@@ -32,9 +32,9 @@ export function pride(d, group, { m, way }) {
   const homes = (d.desc.herds || []).flat().map(q => q.home || [q.x, q.z]);
   let den = null, best = -9; for (const t of trees) { const r = offRoad(t.x, t.z); if (!t.tree || Math.abs(t.x) > 4.9 || Math.abs(t.z) > 2.9 || r < .5 || !open(t.x + .2, t.z)) continue; const free = min(2, ...homes.map(q => hypot(q[0] - t.x, q[1] - t.z))), v = free - max(0, r - 1.4) * .8; if (v > best) { best = v; den = t; } }
   if (!den) return;
-  // places to lie, a body apart, where the shadow of the crown falls now
-  const sun = d.ctx.uniforms.uLightDir?.value, slant = sun && sun.y > .25 ? .55 / sun.y : 0, long = hypot(sun?.x || 0, sun?.z || 0) * slant, k = long > .5 ? .5 / long : 1, cx = den.x - (sun?.x || 0) * slant * k, cz = den.z - (sun?.z || 0) * slant * k;
-  const beds = []; for (let i = 0; beds.length < 6 && i < 90; i++) { const a = i * 2.4 + 1, r = .08 + .45 * sqrt((i % 18) / 18) * (1 + i / 90), x = cx + cos(a) * r, z = cz + sin(a) * r; if (open(x, z) && beds.every(b => hypot(b[0] - x, b[1] - z) > .27)) beds.push([x, z]); }
+  // places to lie, a body apart, under the crown and a little to the side where its shadow falls now
+  const sun = d.ctx.uniforms.uLightDir?.value, slant = sun && sun.y > .25 ? .55 / sun.y : 0, long = hypot(sun?.x || 0, sun?.z || 0) * slant, k = long > .2 ? .2 / long : 1, cx = den.x - (sun?.x || 0) * slant * k, cz = den.z - (sun?.z || 0) * slant * k;
+  const beds = []; for (let i = 0; beds.length < 6 && i < 90; i++) { const a = i * 2.4 + 1, r = .08 + .45 * sqrt((i % 18) / 18) * (1 + i / 90), x = cx + cos(a) * r, z = cz + sin(a) * r; if (open(x, z) && trees.every(t => hypot(t.x - x, t.z - z) > .24) && beds.every(b => hypot(b[0] - x, b[1] - z) > .27)) beds.push([x, z]); }
   // they have flattened the grass there
   const grassy = d.grassy; d.grassy = (x, z) => { let l = 9; for (const b of beds) l = min(l, hypot(b[0] - x, b[1] - z)); const k = clamp((l - .1 + .05 * sin(x * 31) * sin(z * 27)) / .16, 0, 1); return grassy(x, z) * (.08 + .92 * k * k * (3 - 2 * k)); };
 
