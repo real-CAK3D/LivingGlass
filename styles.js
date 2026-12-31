@@ -2,8 +2,9 @@
 import { waterRise } from './motion.js';
 import { W, D, Solid, area, clamp, lerp, random, hex, pick } from './diorama.js';
 import { eiffel } from './eiffel.js';
+import { triumph } from './arc.js';
 import { riverLife } from './seine.js';
-import { dress, streetLamps, glow, terraces, gardenPaint, gardenTrees, gardenClear, basin, life } from './parisian.js';
+import { dress, streetLamps, glow, terraces, gardenPaint, gardenTrees, gardenClear, sunken, starTrees, starPaint, basin, life } from './parisian.js';
 import { fleet } from './boats.js';
 import { spray } from './wet.js';
 import { mine } from './look.js';
@@ -79,12 +80,15 @@ export const STYLES = {
   paris: {
     base: '#a39d92', quay: true, avenue: true, tall: 1, floor: r => 17 + r() * 4, house: haussmann, walls: CREAM, roofs: ZINC, bridge: hex(0xcdc3ad), names: 14, only: /^(Champ[ -]de[ -]Mars|Trocad|Palais |Pont |Mus[ée]e (d.Orsay|Rodin|Guimet|de l.Orangerie|de l.Homme|du Quai|d.Art Moderne)|Mus[eé]+ D.Orsay|Army Museum|Arc de Triomphe|Grand Palais|Petit Palais|(H[oô]tel|Les|Dôme) (des )?Invalides|Place de|Tuileries Garden|Jardin des Tuileries|La Madeleine|Église de la Madeleine|[ÉE]lys[ée]e|École Militaire$|American (Church|Cathedral)|Bir-Hakeim|Passerelle)/i,
     at: { block: [48.87379, 2.29504, 'Arc de Triomphe, Paris'], area: [48.8587, 2.2948, 'Eiffel Tower, Paris'], town: [48.8632, 2.3108, 'Paris'] },
-    prepare(q) { q.tower = q.where(...TOWER); drop(q.builds, q.pieces, q.tower, 95 * q.m, b => b.h > 60 || /eiffel|tour/i.test(b.name) || near(b, q.tower, 55 * q.m)); },
-    level: q => q.within(...q.tower) ? [[...q.tower, 92 * q.m, 0]] : [],
-    clear: gardenClear, art: gardenPaint, lamps: streetLamps, glow, finer: [320, 480, 640],
+    prepare(q) { q.tower = q.where(...TOWER); drop(q.builds, q.pieces, q.tower, 95 * q.m, b => b.h > 60 || /eiffel|tour/i.test(b.name) || near(b, q.tower, 55 * q.m)); q.arc = q.where(48.87379, 2.29504); drop(q.builds, q.pieces, q.arc, 36 * q.m); for (const b of [...q.builds, ...q.pieces]) if (Math.abs(area(b.ring)) > 1500 * q.m * q.m && !/dome|onion/.test(b.look.shape)) Object.assign(b.look, { shape: '', roof: hex(0x8a929c) }); sunken(q); },   // one tent over a whole palace is not a roof
+    streets(q, roads) { if (q.size !== 'block') return; for (const r of roads) { const far = r.pts.map(p => Math.hypot(p[0] - q.arc[0], p[1] - q.arc[1]) / q.m); if (r.c === 'primary' && far.every(v => v > 55 && v < 80)) Object.assign(r, { w: 36 * q.m, stripe: false, avenue: false, star: true, lamps: false }); else if (r.c === 'primary' && Math.min(...far) < 80 && r.pts.some(p => p[0] > 3 && p[1] > 1.5)) r.w = 27 * q.m; } },   // the great roundabout, and the Champs-Elysees
+    level: q => [[q.tower, 92], [q.arc, 50]].filter(([p]) => q.within(...p)).map(([p, r]) => [...p, r * q.m, 0]),
+    clear: (q, x, z) => q.size === 'block' || gardenClear(q, x, z), art(...a) { gardenPaint(...a); starPaint(...a); }, lamps: streetLamps, glow, finer: [320, 480, 640],
+    summit: q => q.within(...q.tower) ? q.ground(...q.tower) + 330 * q.up : 0,   // the highest point in the glass, for whatever flies over it
     river: { sigma: 'vec3(34., 29., 38.)', hue: 'vec3(.045, .07, .05)', veil: 1.5 }, stone: hex(0xb8ad97),   // the Seine: grey-green, cloudy, always moving, between walls of stone
     bridges: q => ({ arches: true, reach: 30 * q.m, street: .1 + 6.4 * q.up, lamps: true, dashes: hex(0xd8d4c8), known: [{ at: q.where(48.85947, 2.29190), wide: 35, arches: 5, cars: 14, statues: q.size !== 'town' }] }),
-    build: basin, furnish(q) { terraces(q); q.trees = gardenTrees(q); },
+    build(q) { basin(q); if (!q.within(...q.arc, .8)) return; const [x, z] = q.arc, y = q.ground(x, z), turn = 2.011, c = Math.cos(turn), s = Math.sin(turn); q.bare = [x, z, 40 * q.m]; triumph(q.solids, { x, z, turn, ground: y, m: q.m, up: q.up }); q.blocks.push({ ring: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + (a * 22.4 * c - b * 11.1 * s) * q.m, z + (a * 22.4 * s + b * 11.1 * c) * q.m]), h: 49 * q.up, top: y + 49 * q.up, eave: y + 49 * q.up, name: 'Arc de Triomphe', kind: 'monument', tall: 49.5, m2: 995, whole: true }); },
+    furnish(q) { terraces(q); q.trees = q.size === 'block' ? starTrees(q) : gardenTrees(q); },
     extras(group, d, q) {
       const [x, z] = q.tower; if (Math.abs(x) < 5.4 && Math.abs(z) < 3.4) { eiffel(group, d, { x, y: d.height(x, z), z, turn: .755, U: q.m, tall: q.T }); sight(d, x, d.height(x, z) + 120 * q.up, z, 'Eiffel Tower', 'Built for a fair in 1889 and meant to stand for only 20 years. On hot days it grows about 6 inches.', 2.6); }
       dress(d, q.m); if (q.banks) riverLife(group, d, { Q: q.banks, wet: q.wet, decks: q.decks, berths: q.quay.berths, many: q.size === 'town' ? 7 : 4 }); life(group, d, q);

@@ -16,7 +16,8 @@ vec3 paPick(float h) { return h < .2 ? vec3(.012, .05, .032) : h < .38 ? vec3(.0
 `;
 /* x runs along the wall and y up it, both in metres; the wall starts 1.6 m under the pavement */
 const WALL = `
-  if (k < -4.5 && k > -5.5) { float b = max(paIn((fract(aw.x / .14) - .5) * .14, .022, .004), max(paIn(aw.y - .92, .05, .004), paIn(aw.y - .1, .03, .004))); b = max(b, paIn(abs(fract(aw.x / 1.4) - .5) * 1.4 - .35, .03, .004)); if (mpp > .05) b = paIn(aw.y - .8, .17, .004); if (b < .5) discard; }   // wrought iron: only the bars are there
+  if (k < -4.5 && k > -5.5) { float b = max(paIn((fract(aw.x / .14) - .5) * .14, .022, .004), max(paIn(aw.y - .92, .05, .004), paIn(aw.y - .1, .03, .004))); b = max(b, paIn(abs(fract(aw.x / 1.4) - .5) * 1.4 - .35, .03, .004)); if (mpp > .07) b = paIn(aw.y - .88, .09, .004); if (b < .5) discard; }   // wrought iron: only the bars are there
+  if (k < -5.5 && k > -6.5) { vec2 b = vec2(aw.x / 1.7, aw.y / .82); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float j = smoothstep(0., .03, f.x) * smoothstep(0., .06, f.y); base *= mix(1., mix(.72, .95 + .1 * wgHash(floor(b)), j), close) * (.8 + .36 * wgFbm(aw * vec2(.2, .1))); }   // big dressed stones, streaked by rain
   bool paris = k > 0. && k < 100.; float paShop = 0.;
   if (paris) {
     float B = floor(k), y = aw.y - 1.6, x = aw.x, bay = 2.7, id = floor(x / bay), fx = (fract(x / bay) - .5) * bay, G = 4.4, F = 3.15, fl = y < G ? 0. : 1. + floor((y - G) / F), fy = y < G ? y : y - G - (fl - 1.) * F;
@@ -53,6 +54,7 @@ export function dress(d, metre) {
     if (!a) console.warn('[paris] the walls changed, so they stay plain');
     s.fragmentShader = f.replace('vec3 wgBump(', HEAD + 'vec3 wgBump(').replace('if (walls) {', WALL).replace('if (k > 0.) totalEmissiveRadiance', `vec2 pq = vP.xz / vec2(${W}., ${D}.) + .5; float high_ = max(0., vP.y - texture2D(uStreet, pq).r) / uMetre;
           totalEmissiveRadiance += texture2D(uGlow, pq).rgb * uNight * (diffuseColor.rgb + .015) * (exp(-high_ / 4.5) * .5 + exp(-high_ / 16.) * .24) * (1. - glass * .8);
+          if (k < -5.5 && k > -6.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .4) * uNight * mix(.34, .2, clamp(high_ / 45., 0., 1.));
           if (k > 0.) totalEmissiveRadiance`);
   }; d.solid.customProgramCacheKey = () => 'wg-diorama-solid5-paris'; d.solid.needsUpdate = true;
 }
@@ -75,7 +77,7 @@ export function glow(l, w, h, Q) {
   if (!Q.close) for (const [wide, a] of [[34, .1], [18, .22]]) for (const r of Q.roads) { if (/path|rail|transit/.test(r.c)) continue; l.strokeStyle = `rgba(255,176,96,${a * (r.m > 9 ? 1.5 : 1)})`; l.lineWidth = max(1, wide * k); l.beginPath(); r.pts.forEach(([x, z], i) => l[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); l.stroke(); }
   else for (const b of Q.houses || []) { l.strokeStyle = 'rgba(255,168,88,.1)'; l.lineWidth = 9 * k; l.beginPath(); b.forEach(([x, z], i) => l[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); l.closePath(); l.stroke(); }
   for (const [x, z] of Q.lit || []) dab(x, z, max(3, 15 * k), '255,182,104', .85);
-  if (Q.within(...Q.tower)) { dab(...Q.tower, 170 * k, '255,160,60', .5); }
+  if (Q.size === 'block') dab(...Q.arc, 60 * k, '255,190,110', .5); if (Q.within(...Q.tower)) { dab(...Q.tower, 170 * k, '255,160,60', .5); }
   l.restore();
 }
 
@@ -86,7 +88,7 @@ export function terraces(Q) {
   const edges = []; for (const ring of houses) { for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], l = hypot(b[0] - a[0], b[1] - a[1]); if (l > 7 * m) edges.push({ a, b, l, ring }); } } edges.sort((p, q) => hypot(...p.a) - hypot(...q.a));
   for (const { a, b, l, ring } of edges) {
     if (left <= 0) break; const t = atan2(b[1] - a[1], b[0] - a[0]), c = cos(t), s = sin(t), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let o = null; for (const e of [1, -1]) { const p = [mid[0] - s * e * 3 * m, mid[1] + c * e * 3 * m]; if (!blocked(...p) && !inRing(p, ring)) o = e; } if (!o) continue;
-    const road = nearest(...mid, r => r.cars); if (!road || road.d > road.w / 2 + 11 * m || ((road.x - mid[0]) * -s + (road.z - mid[1]) * c) * o < 0) continue; const walk = (road.d - road.w / 2) / m, at = (u, v) => [a[0] + c * u - s * o * v, a[1] + s * u + c * o * v];
+    const road = nearest(...mid, r => r.cars); if (!road || road.d > road.w / 2 + (size === 'block' ? 30 : 14) * m || ((road.x - mid[0]) * -s + (road.z - mid[1]) * c) * o < 0) continue; const walk = (road.d - road.w / 2) / m, at = (u, v) => [a[0] + c * u - s * o * v, a[1] + s * u + c * o * v];
     const cafe = cafes.length < most && l > 11 * m && walk > 3.4 && !cafes.some(q => hypot(q.x - mid[0], q.z - mid[1]) < (size === 'block' ? 55 : 80) * m) && Q.within(...mid, .25);
     const col = cloth[floor(rnd() * cloth.length)], step = 5.4 * m, y = max(ground(...at(l * .2, 1.5 * m)), ground(...at(l * .8, 1.5 * m)));
     for (let u = .6 * m; u + 4.6 * m < l; u += step) { if (!cafe && rnd() < .42) continue; left--; const deep = (cafe ? 2 : 1.35) * m, P = (q, v, h) => { const p = at(q, v); return [p[0], y + h * up, p[1]]; }, tint = cafe ? col : cloth[floor(rnd() * cloth.length)], u1 = u + 4.6 * m, flip = o < 0, Qd = (...q) => solids.quad(...(flip ? q.reverse() : q), tint, O, O, O, O);
@@ -108,16 +110,29 @@ function cafeLife(group, d, Q) {
 // ---------- the gardens on either side of the tower ----------
 const A = [.7156, .6985];                                              // the great axis: from the Trocadero over the bridge, under the tower and down the Champ de Mars
 export const axis = Q => { const [x, z] = Q.tower, m = Q.m; return { at: (s, o) => [x + (A[0] * s - A[1] * o) * m, z + (A[1] * s + A[0] * o) * m], of: (X, Z) => { const a = (X - x) / m, b = (Z - z) / m; return [a * A[0] + b * A[1], -a * A[1] + b * A[0]]; } }; };
+/** the aquarium of the Trocadero lies under the gardens and its fountain, but the map draws it like any other house */
+export const sunken = Q => { const a = axis(Q); for (const l of [Q.builds, Q.pieces]) for (let i = l.length; i--;) if (l[i].ring.every(p => { const [s, o] = a.of(...p); return s < -405 && s > -530 && abs(o) < 45; }) && !l[i].h) l.splice(i, 1); };
 export function gardenPaint(g, w, h, Q) {
   if (Q.size === 'block') return; const a = axis(Q), P = (s, o) => { const [x, z] = a.at(s, o); return [(x / W + .5) * w, (z / D + .5) * h]; }, rect = (s0, s1, o0, o1) => { g.beginPath(); [[s0, o0], [s1, o0], [s1, o1], [s0, o1]].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...P(...q))); g.closePath(); g.fill(); }, end = Q.size === 'town' ? 800 : 480;
   g.save(); g.fillStyle = '#b3a486'; rect(96, end, -60, 60); g.fillStyle = '#aca08b'; g.beginPath(); g.arc(...P(0, 0), 88 * Q.m * w / W, 0, PI * 2); g.fill(); rect(-150, -40, -20, 20);
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (let s = 104; s < end; s += 122) { rect(s, min(end, s + 108), -22, 22); for (const e of [-1, 1]) rect(s, min(end, s + 108), e * 60 - 7, e * 60 + 7); } rect(-490, -300, -30, 30); g.restore();
-  g.fillStyle = '#b3a486'; for (const e of [-1, 1]) rect(-490, -300, e * 20 - 3, e * 20 + 3);
+  g.fillStyle = '#b3a486'; for (const e of [-1, 1]) rect(-490, -300, e * 20 - 3, e * 20 + 3); g.fillStyle = '#c2b9a6'; rect(-524, -400, -16, 16); g.fillStyle = '#3d6b73'; rect(-522, -403, -13, 13);
 }
 /** rows of plane trees along the lawns */
 export function gardenTrees(Q) {
   const out = []; if (Q.size === 'block') return out; const a = axis(Q), rnd = random(18), end = Q.size === 'town' ? 780 : 480, gap = Q.size === 'town' ? 13 : 7.6; for (const o of [31, 39, 47]) for (const e of [-1, 1]) for (let s = 110; s < end; s += gap) { const [x, z] = a.at(s, o * e); if (Q.within(x, z, .06) && Q.free(x, z) && !Q.onRoad(x, z, 2.5)) out.push([x, z, (o < 35 ? 9.4 : 11.2) * Q.m * (.97 + rnd() * .06), 1, rnd()]); }
   for (const e of [-1, 1]) for (let s = -480; s < -300; s += 9) { const [x, z] = a.at(s, 36 * e); if (Q.within(x, z, .06) && Q.free(x, z) && !Q.onRoad(x, z, 3)) out.push([x, z, 9.5 * Q.m, 1, rnd()]); } return out;
+}
+/** round the Arc de Triomphe: one ring of trees outside the roundabout, and a row on each side of the twelve avenues */
+export function starTrees(Q) {
+  const out = [], { m, roads, free } = Q, rnd = random(12), [X, Z] = Q.arc, put = (x, z, h) => { if (Q.within(x, z, .1) && free(x, z) && !Q.onRoad(x, z, 1.6) && !out.some(t => hypot(t[0] - x, t[1] - z) < 6 * m)) out.push([x, z, h * m * (.94 + rnd() * .12), 1, rnd()]); };
+  for (let i = 0; i < 76; i++) { const a = i / 76 * 2 * PI; put(X + cos(a) * 98 * m, Z + sin(a) * 98 * m, 9.5); }
+  for (const r of roads) if (/primary|secondary|tertiary/.test(r.c) && !r.star) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; for (let q = 0; q < l; q += 9 * m) for (const e of [-1, 1]) { const o = e * (r.w / 2 + 4.4 * m), x = lerp(a[0], b[0], q / l) + nx * o, z = lerp(a[1], b[1], q / l) + nz * o; if (hypot(x - X, z - Z) > 104 * m) put(x, z, 10.5); } }
+  return out;
+}
+/** the stone star under the Arc, and the cobbles round it */
+export function starPaint(g, w, h, Q) {
+  if (Q.size !== 'block') return; const k = Q.m * w / W, x = (Q.arc[0] / W + .5) * w, z = (Q.arc[1] / D + .5) * h; g.save(); g.translate(x, z); g.fillStyle = '#9a9486'; g.beginPath(); g.arc(0, 0, 51 * k, 0, 7); g.fill(); g.strokeStyle = '#c4bba6'; g.lineWidth = 1.1 * k; for (const r of [49, 38, 30]) { g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.stroke(); } g.beginPath(); for (let i = 0; i < 24; i++) { const a = (i + .5) / 24 * 2 * PI + .22, r = i % 2 ? 48 : 31; g[i ? 'lineTo' : 'moveTo'](cos(a) * r * k, sin(a) * r * k); } g.closePath(); g.stroke(); g.restore();
 }
 export const gardenClear = (Q, x, z) => { const [s, o] = axis(Q).of(x, z); return hypot(s, o) < 90 || s > 80 && s < 800 && abs(o) < 68 || s < -285 && s > -500 && abs(o) < 34 || s < -80 && s > -290 && abs(o) < 26; };
 
@@ -134,7 +149,7 @@ export function life(group, d, Q) {
   for (let i = 0; i < 46; i++) { const back = i % 3 === 0, p = back ? here(-262 - rnd() * 30, (rnd() - .5) * 26) : here(98 + rnd() * 26, (rnd() - .5) * 90); if (!ok(p) || Q.wet(...p)) continue; folk.push({ kind: floor(rnd() * 18), x: p[0], z: p[1], y: d.over(...p), tall: tall * (.93 + rnd() * .13), turn: atan2(Q.tower[0] - p[0], Q.tower[1] - p[1]) + (rnd() < .3 ? PI : 0) + (rnd() - .5) * .5, act: rnd() < .55 ? 'photo' : 'gaze', fixed: true }); }
   seats(); const rug = d.repeat(cloth, rugs, q => { q.receiveShadow = true; q.frustumCulled = false; group.add(q); return q; }), crowd = new Throng(group, d, folk, { seed: 12 }); if (crowd.ok) d.tickers.push(dt => { const n = night.value, cold = (d.ctx.world.temperature ?? 60) < 45; if (rug) rug.visible = n < .4 && !wet() && !cold; folk.forEach((p, i) => { p.gone = p.rug ? n > .4 || wet() || cold : (i * .618) % 1 > (wet() ? .2 : 1 - .4 * n); }); crowd.tick(min(dt, .1)); });
   // the fountains of the Trocadero: a long basin with jets along both sides
-  const jets = []; for (let s = -440; s < -366; s += 9) for (const e of [-1, 1]) { const p = here(s, e * 7); if (ok(p)) jets.push([p[0], d.height(...p) + .01, p[1]]); } if (jets.length) { plume(group, d, { at: jets, n: 520, up: 7 * m, wide: 5 * m, size: .02, fall: 1, speed: .55, color: [.9, .95, 1], alpha: .5, drift: .05, on: () => (d.ctx.world.temperature ?? 60) < 34 ? 0 : 1 }); }
+  const jets = []; for (let s = -516; s < -406; s += 9) for (const e of [-1, 1]) { const p = here(s, e * 9); if (ok(p)) jets.push([p[0], d.height(...p) + .01, p[1]]); } if (jets.length) { plume(group, d, { at: jets, n: 520, up: 7 * m, wide: 5 * m, size: .02, fall: 1, speed: .55, color: [.9, .95, 1], alpha: .5, drift: .05, on: () => (d.ctx.world.temperature ?? 60) < 34 ? 0 : 1 }); }
 }
 /** the basin's stone rim, built with the rest of the stone */
-export function basin(Q) { if (Q.size !== 'area') return; const a = axis(Q), stone = hex(0xb9ae98), y = s => Q.ground(...a.at(s, 0)); for (const [s, o, l, w] of [[-404, 10.6, 80, 1], [-404, -10.6, 80, 1], [-363.6, 0, 1, 22]]) { const p = a.at(s, o); if (Q.within(...p, 0)) for (let i = 0; i < (l > 9 ? 10 : 1); i++) { const q = l > 9 ? a.at(s - l / 2 + (i + .5) * l / 10, o) : p, k = l > 9 ? s - l / 2 + (i + .5) * l / 10 : s; if (Q.within(...q, .05)) Q.solids.box(q[0], y(k) - .03, q[1], (l > 9 ? l / 10 : l) * Q.m, .03 + .55 * Q.up, w * Q.m, stone, atan2(A[1], A[0])); } } }
+export function basin(Q) { if (Q.size !== 'area') return; const a = axis(Q), stone = hex(0xb9ae98), y = s => Q.ground(...a.at(s, 0)); for (const [s, o, l, w] of [[-462, 13.4, 118, 1], [-462, -13.4, 118, 1], [-402.6, 0, 1, 27.8]]) { const p = a.at(s, o); if (Q.within(...p, 0)) for (let i = 0; i < (l > 9 ? 10 : 1); i++) { const q = l > 9 ? a.at(s - l / 2 + (i + .5) * l / 10, o) : p, k = l > 9 ? s - l / 2 + (i + .5) * l / 10 : s; if (Q.within(...q, .05)) Q.solids.box(q[0], y(k) - .03, q[1], (l > 9 ? l / 10 : l) * Q.m, .03 + .55 * Q.up, w * Q.m, stone, atan2(A[1], A[0])); } } }
