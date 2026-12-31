@@ -23,7 +23,7 @@ export function triumph(solids, { x, z, turn, ground, m, up }) {
   // the great vault, with its sunk panels
   const q = curve(MAIN, SPRING); for (let i = 0; i < N; i++) for (let j = 0; j < 9; j++) { const [a, b] = [q[i], q[i + 1]], v0 = -DEEP + j * DEEP * 2 / 9, v1 = v0 + DEEP * 2 / 9; quad([a[0], a[1], v0], [b[0], b[1], v0], [b[0], b[1], v1], [a[0], a[1], v1], [-(a[0] + b[0]) / 2, -((a[1] + b[1]) / 2 - SPRING) - .2, 0], (i + j) % 2 ? dim : dim.map(k => k * .72), p => [p[2], p[0]]); }
   // foot, imposts, entablature, attic
-  for (const e of [-1, 1]) for (const f of [-1, 1]) { const u = [e * (MAIN), e * (WIDE + .5)].sort((a, b) => a - b), v = [f * SIDE, f * (DEEP + .5)].sort((a, b) => a - b); box(u[0], u[1], -3, 2.6, v[0], v[1], pale); box(u[0], u[1], SPRING - .9, SPRING, v[0] + (f < 0 ? .32 : 5), v[1] - (f < 0 ? 5 : .32), pale); }
+  for (const e of [-1, 1]) for (const f of [-1, 1]) { const u = [e * (MAIN - .18), e * (WIDE + .5)].sort((a, b) => a - b), v = [f * (SIDE - .18), f * (DEEP + .5)].sort((a, b) => a - b); box(u[0], u[1], -3, 2.6, v[0], v[1], pale); box(u[0], u[1], SPRING - .9, SPRING, v[0] + (f < 0 ? .32 : 5), v[1] - (f < 0 ? 5 : .32), pale); }
   const belt = (y0, y1, out, col) => box(-WIDE - out, WIDE + out, y0, y1, -DEEP - out, DEEP + out, col); belt(30.6, 31.2, .35, pale); belt(31.2, 33.6, .12, dim); belt(BODY - .4, BODY + .3, .8, pale); belt(BODY + .3, BODY + 1.3, 1.7, pale); belt(BODY + 1.3, 44.6, -.1, stone); belt(44.6, 45.2, .5, pale); belt(45.2, 46, 1, pale); belt(46, 48.4, -.5, stone); belt(48.4, 49, -.2, pale); box(-9, 9, 49, 49.5, -5, 5, dim);
   const rnd = random(1836);
   // the frieze: a long procession of little figures

@@ -4,7 +4,7 @@ import { W, D, Solid, area, clamp, lerp, random, hex, pick } from './diorama.js'
 import { eiffel } from './eiffel.js';
 import { triumph } from './arc.js';
 import { riverLife } from './seine.js';
-import { dress, streetLamps, glow, terraces, gardenPaint, gardenTrees, gardenClear, sunken, starTrees, starPaint, basin, life } from './parisian.js';
+import { dress, streetLamps, glow, terraces, gardenPaint, gardenTrees, gardenClear, cafePaint, sunken, starTrees, starPaint, basin, life } from './parisian.js';
 import { fleet } from './boats.js';
 import { spray } from './wet.js';
 import { mine } from './look.js';
@@ -83,7 +83,7 @@ export const STYLES = {
     prepare(q) { q.tower = q.where(...TOWER); drop(q.builds, q.pieces, q.tower, 95 * q.m, b => b.h > 60 || /eiffel|tour/i.test(b.name) || near(b, q.tower, 55 * q.m)); q.arc = q.where(48.87379, 2.29504); drop(q.builds, q.pieces, q.arc, 36 * q.m); for (const b of [...q.builds, ...q.pieces]) if (Math.abs(area(b.ring)) > 1500 * q.m * q.m && !/dome|onion/.test(b.look.shape)) Object.assign(b.look, { shape: '', roof: hex(0x8a929c) }); sunken(q); },   // one tent over a whole palace is not a roof
     streets(q, roads) { if (q.size !== 'block') return; for (const r of roads) { const far = r.pts.map(p => Math.hypot(p[0] - q.arc[0], p[1] - q.arc[1]) / q.m); if (r.c === 'primary' && far.every(v => v > 55 && v < 80)) Object.assign(r, { w: 36 * q.m, stripe: false, avenue: false, star: true, lamps: false }); else if (r.c === 'primary' && Math.min(...far) < 80 && r.pts.some(p => p[0] > 3 && p[1] > 1.5)) r.w = 27 * q.m; } },   // the great roundabout, and the Champs-Elysees
     level: q => [[q.tower, 92], [q.arc, 50]].filter(([p]) => q.within(...p)).map(([p, r]) => [...p, r * q.m, 0]),
-    clear: (q, x, z) => q.size === 'block' || gardenClear(q, x, z), art(...a) { gardenPaint(...a); starPaint(...a); }, lamps: streetLamps, glow, finer: [320, 480, 640],
+    clear: (q, x, z) => q.size === 'block' || gardenClear(q, x, z), art(...a) { gardenPaint(...a); starPaint(...a); cafePaint(...a); }, lamps: streetLamps, glow, finer: [320, 480, 640],
     summit: q => q.within(...q.tower) ? q.ground(...q.tower) + 330 * q.up : 0,   // the highest point in the glass, for whatever flies over it
     river: { sigma: 'vec3(34., 29., 38.)', hue: 'vec3(.045, .07, .05)', veil: 1.5 }, stone: hex(0xb8ad97),   // the Seine: grey-green, cloudy, always moving, between walls of stone
     bridges: q => ({ arches: true, reach: 30 * q.m, street: .1 + 6.4 * q.up, lamps: true, dashes: hex(0xd8d4c8), known: [{ at: q.where(48.85947, 2.29190), wide: 35, arches: 5, cars: 14, statues: q.size !== 'town' }] }),

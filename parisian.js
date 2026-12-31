@@ -98,20 +98,27 @@ export function terraces(Q) {
 }
 const inRing = (p, r) => { let q = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > p[1] !== r[j][1] > p[1] && p[0] < (r[j][0] - r[i][0]) * (p[1] - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) q = !q; return q; };
 function cafeLife(group, d, Q) {
-  const { m, cafes } = Q; if (!cafes?.length) return; const rnd = random(77), sets = [], folk = []; seats();
+  const { m, cafes } = Q; if (!cafes?.length) return []; const rnd = random(77), sets = [], folk = []; seats();
   for (const c of cafes) for (const [x, z] of c.tables) { const y = d.height(x, z), turn = atan2(c.out[0], c.out[1]) + (rnd() - .5) * .3, along = [cos(c.t), sin(c.t)]; sets.push([x, y, z, m, turn]);
     for (const e of [-1, 1]) if (rnd() < .62) folk.push({ kind: floor(rnd() * 18), x: x + along[0] * .55 * m * e, z: z + along[1] * .55 * m * e, y, tall: 1.7 * m * (.93 + rnd() * .13), turn: atan2(-along[0] * e, -along[1] * e) + (rnd() - .5) * .4, act: rnd() < .5 ? 'chairtalk' : 'chair', fixed: true }); }
   for (const c of cafes) { const x = c.x + c.out[0] * 3.3 * m, z = c.z + c.out[1] * 3.3 * m; folk.push({ kind: 4, x, z, y: d.height(x, z), tall: 1.78 * m, turn: atan2(-c.out[0], -c.out[1]), fixed: true, waiter: true }); }
   const s = new Solid(), top = hex(0xc9c2b2), cane = hex(0x9a6b3c), red = hex(0x6e2f22); s.tube(0, .7, 0, .33, .33, .04, top, 12); s.tube(0, 0, 0, .035, .035, .7, IRON, 6); s.tube(0, 0, 0, .24, .2, .04, IRON, 8); s.tube(.1, .74, .05, .035, .04, .1, hex(0xe8e4da), 6); s.tube(-.12, .74, -.06, .03, .035, .16, hex(0x8a3d1c), 6); for (const e of [-1, 1]) { s.box(e * .72, .42, 0, .42, .05, .42, cane); s.box(e * .93, .46, 0, .05, .46, .42, red); for (const a of [-.17, .17]) for (const b of [-.17, .17]) s.box(e * .72 + a, 0, b, .035, .42, .035, cane); }
   const o = d.repeat(s, sets, q => { q.castShadow = q.receiveShadow = true; q.frustumCulled = false; group.add(q); return q; }); if (o) o.name = 'cafes';
-  const crowd = new Throng(group, d, folk, { seed: 61 }); if (crowd.ok) d.tickers.push(dt => { const w = d.ctx.world, out = (w.rainfall || 0) > .15 ? .12 : 1 - .25 * d.ctx.uniforms.uNight.value; folk.forEach((p, i) => { p.gone = (i * .618) % 1 > out; }); crowd.tick(min(dt, .1)); });
+  return folk;
+}
+/** everybody who sits, stands or takes pictures is one crowd, and it only throws shadows when somebody is near enough to see them */
+function gather(group, d, folk, gone, m) {
+  if (!folk.length) return; const crowd = new Throng(group, d, folk, { seed: 61 }); if (!crowd.ok) return; const eye = d.ctx.cameraRig;
+  d.tickers.push(dt => { const near = !eye?.goal || eye.goal.radius < 420 * m; for (const q of crowd.sets) q.o.castShadow = near; gone(); crowd.tick(min(dt, .1)); });
 }
 
 // ---------- the gardens on either side of the tower ----------
 const A = [.7156, .6985];                                              // the great axis: from the Trocadero over the bridge, under the tower and down the Champ de Mars
 export const axis = Q => { const [x, z] = Q.tower, m = Q.m; return { at: (s, o) => [x + (A[0] * s - A[1] * o) * m, z + (A[1] * s + A[0] * o) * m], of: (X, Z) => { const a = (X - x) / m, b = (Z - z) / m; return [a * A[0] + b * A[1], -a * A[1] + b * A[0]]; } }; };
 /** the aquarium of the Trocadero lies under the gardens and its fountain, but the map draws it like any other house */
-export const sunken = Q => { const a = axis(Q); for (const l of [Q.builds, Q.pieces]) for (let i = l.length; i--;) if (l[i].ring.every(p => { const [s, o] = a.of(...p); return s < -405 && s > -530 && abs(o) < 45; }) && !l[i].h) l.splice(i, 1); };
+export const sunken = Q => { const a = axis(Q); for (const l of [Q.builds, Q.pieces]) for (let i = l.length; i--;) if (l[i].ring.every(p => { const [s, o] = a.of(...p); return s < -405 && s > -530 && abs(o) < 45; }) && !l[i].h) l.splice(i, 1);
+  const small = b => { let t = 0; b.ring.forEach((p, i) => { const q = b.ring[(i + 1) % b.ring.length]; t += p[0] * q[1] - q[0] * p[1]; }); return abs(t) / 2 < 90 * Q.m * Q.m; };
+  for (const b of Q.builds) if ((!b.h || b.h > 8 && small(b)) && b.ring.every(p => { const [s, o] = a.of(...p); return s > -540 && s < 480 && abs(o) < 105; })) { b.h = 3.8; b.look.shape = ''; } };   // kiosks, ticket offices and boat houses of the gardens: one floor, not a house of six
 export function gardenPaint(g, w, h, Q) {
   if (Q.size === 'block') return; const a = axis(Q), P = (s, o) => { const [x, z] = a.at(s, o); return [(x / W + .5) * w, (z / D + .5) * h]; }, rect = (s0, s1, o0, o1) => { g.beginPath(); [[s0, o0], [s1, o0], [s1, o1], [s0, o1]].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...P(...q))); g.closePath(); g.fill(); }, end = Q.size === 'town' ? 800 : 480;
   g.save(); g.fillStyle = '#b3a486'; rect(96, end, -60, 60); g.fillStyle = '#aca08b'; g.beginPath(); g.arc(...P(0, 0), 88 * Q.m * w / W, 0, PI * 2); g.fill(); rect(-150, -40, -20, 20);
@@ -130,6 +137,8 @@ export function starTrees(Q) {
   for (const r of roads) if (/primary|secondary|tertiary/.test(r.c) && !r.star) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; for (let q = 0; q < l; q += 9 * m) for (const e of [-1, 1]) { const o = e * (r.w / 2 + 4.4 * m), x = lerp(a[0], b[0], q / l) + nx * o, z = lerp(a[1], b[1], q / l) + nz * o; if (hypot(x - X, z - Z) > 104 * m) put(x, z, 10.5); } }
   return out;
 }
+/** paving under the tables of the cafes, where the map has only grass */
+export function cafePaint(g, w, h, Q) { const k = Q.m * w / W; g.fillStyle = '#a39d92'; g.beginPath(); for (const c of Q.cafes || []) for (const [x, z] of c.tables) { const u = (x / W + .5) * w, v = (z / D + .5) * h; g.moveTo(u + 4.2 * k, v); g.arc(u, v, 4.2 * k, 0, 7); } g.fill(); }
 /** the stone star under the Arc, and the cobbles round it */
 export function starPaint(g, w, h, Q) {
   if (Q.size !== 'block') return; const k = Q.m * w / W, x = (Q.arc[0] / W + .5) * w, z = (Q.arc[1] / D + .5) * h; g.save(); g.translate(x, z); g.fillStyle = '#9a9486'; g.beginPath(); g.arc(0, 0, 51 * k, 0, 7); g.fill(); g.strokeStyle = '#c4bba6'; g.lineWidth = 1.1 * k; for (const r of [49, 38, 30]) { g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.stroke(); } g.beginPath(); for (let i = 0; i < 24; i++) { const a = (i + .5) / 24 * 2 * PI + .22, r = i % 2 ? 48 : 31; g[i ? 'lineTo' : 'moveTo'](cos(a) * r * k, sin(a) * r * k); } g.closePath(); g.stroke(); g.restore();
@@ -137,17 +146,18 @@ export function starPaint(g, w, h, Q) {
 export const gardenClear = (Q, x, z) => { const [s, o] = axis(Q).of(x, z); return hypot(s, o) < 90 || s > 80 && s < 800 && abs(o) < 68 || s < -285 && s > -500 && abs(o) < 34 || s < -80 && s > -290 && abs(o) < 26; };
 
 export function life(group, d, Q) {
-  const { m } = Q, tall = 1.7 * m; cafeLife(group, d, Q); if (Q.size === 'town') return; const rnd = random(5), night = d.ctx.uniforms.uNight, wet = () => (d.ctx.world.rainfall || 0) > .15;
+  const { m } = Q, tall = 1.7 * m, sitting = cafeLife(group, d, Q) || [], night = d.ctx.uniforms.uNight, wet = () => (d.ctx.world.rainfall || 0) > .15, sit = () => { const out = wet() ? .12 : 1 - .25 * night.value; sitting.forEach((p, i) => { p.gone = (i * .618) % 1 > out; }); };
+  if (Q.size === 'town') return gather(group, d, sitting, sit, m); const rnd = random(5);
   // walkers on every bridge, on the pavements
   const ways = []; for (const b of Q.decks || []) if (!b.rails) for (const e of b.road ? [-1, 1] : [0]) { const off = e ? e * (b.w / 2 + (e < 0 ? abs(b.road[0]) : b.road[1])) / 2 : 0, l = b.pts.map((p, i) => [p[0] + b.side[i][0] * off, p[1] + b.side[i][1] * off]).filter(p => abs(p[0]) < 5.9 && abs(p[1]) < 3.9); if (l.length > 4) ways.push(l); }
-  if (ways.length) people(group, d, { ways, n: 56, tall, wide: 1.4 * m, seed: 91, ground: (x, z) => d.over(x, z), when: () => (wet() ? .25 : 1) * (1 - .45 * night.value) });
-  if (Q.size !== 'area') return; const a = axis(Q), here = (s, o) => a.at(s, o), ok = p => Q.within(...p, .1);
-  const paths = [26, -26, 54, -54].map(o => [110, 200, 290, 380, 430].map(s => here(s, o)).filter(ok)).filter(l => l.length > 1); people(group, d, { ways: [...paths, [here(-60, -30), here(0, -8), here(60, 0), here(100, 8)], [here(-60, 32), here(0, 6), here(100, -14)]], n: 64, tall, wide: 3 * m, seed: 33 });
+  const walkers = (ways, n) => ways.length && people(group, d, { ways, n, tall, wide: 1.4 * m, seed: 91, ground: (x, z) => d.over(x, z), when: () => (wet() ? .25 : 1) * (1 - .45 * night.value) });
+  if (Q.size !== 'area') { walkers(ways, 56); return gather(group, d, sitting, sit, m); } const a = axis(Q), here = (s, o) => a.at(s, o), ok = p => Q.within(...p, .1);
+  const paths = [26, -26, 54, -54].map(o => [110, 200, 290, 380, 430].map(s => here(s, o)).filter(ok)).filter(l => l.length > 1); walkers([...ways, ...paths, ...paths, [here(-60, -30), here(0, -8), here(60, 0), here(100, 8)], [here(-60, 32), here(0, 6), here(100, -14)]], 130);
   // picnics on the lawn, and people under the tower taking its picture
   const rugs = [], folk = [], cloth = new Solid(); cloth.box(0, 0, 0, 2.2, .03, 1.9, hex(0x8d2f2a)); for (let i = 0; i < 4; i++) cloth.box(-.83 + i * .55, .031, 0, .16, .004, 1.9, hex(0xd9d2c2)); cloth.box(.5, .03, .3, .4, .22, .28, hex(0x9a6b3c)); cloth.tube(-.1, .03, -.2, .045, .045, .24, hex(0x1f4a2e), 6);
   for (let i = 0; i < 26; i++) { const p = here(112 + rnd() * 320, (rnd() - .5) * 38); if (!ok(p) || Q.onRoad(...p, 4) || rugs.some(q => hypot(q[0] - p[0], q[2] - p[1]) < 6 * m)) continue; const y = d.height(...p), t = rnd() * 6.28; rugs.push([p[0], y + .004, p[1], m, t]); for (let k = 0, n = 2 + floor(rnd() * 3); k < n; k++) { const b = k / n * 6.283 + rnd(), r = .85 * m; folk.push({ kind: floor(rnd() * 18), x: p[0] + cos(b) * r, z: p[1] + sin(b) * r, y: y + .003, tall: tall * (.93 + rnd() * .13), turn: atan2(-cos(b), -sin(b)), act: rnd() < .5 ? 'rugtalk' : 'rug', fixed: true, rug: true }); } }
   for (let i = 0; i < 46; i++) { const back = i % 3 === 0, p = back ? here(-262 - rnd() * 30, (rnd() - .5) * 26) : here(98 + rnd() * 26, (rnd() - .5) * 90); if (!ok(p) || Q.wet(...p)) continue; folk.push({ kind: floor(rnd() * 18), x: p[0], z: p[1], y: d.over(...p), tall: tall * (.93 + rnd() * .13), turn: atan2(Q.tower[0] - p[0], Q.tower[1] - p[1]) + (rnd() < .3 ? PI : 0) + (rnd() - .5) * .5, act: rnd() < .55 ? 'photo' : 'gaze', fixed: true }); }
-  seats(); const rug = d.repeat(cloth, rugs, q => { q.receiveShadow = true; q.frustumCulled = false; group.add(q); return q; }), crowd = new Throng(group, d, folk, { seed: 12 }); if (crowd.ok) d.tickers.push(dt => { const n = night.value, cold = (d.ctx.world.temperature ?? 60) < 45; if (rug) rug.visible = n < .4 && !wet() && !cold; folk.forEach((p, i) => { p.gone = p.rug ? n > .4 || wet() || cold : (i * .618) % 1 > (wet() ? .2 : 1 - .4 * n); }); crowd.tick(min(dt, .1)); });
+  seats(); const rug = d.repeat(cloth, rugs, q => { q.receiveShadow = true; q.frustumCulled = false; group.add(q); return q; }), all = [...sitting, ...folk]; gather(group, d, all, () => { sit(); const n = night.value, cold = (d.ctx.world.temperature ?? 60) < 45; if (rug) rug.visible = n < .4 && !wet() && !cold; folk.forEach((p, i) => { p.gone = p.rug ? n > .4 || wet() || cold : (i * .618) % 1 > (wet() ? .2 : 1 - .4 * n); }); }, m);
   // the fountains of the Trocadero: a long basin with jets along both sides
   const jets = []; for (let s = -516; s < -406; s += 9) for (const e of [-1, 1]) { const p = here(s, e * 9); if (ok(p)) jets.push([p[0], d.height(...p) + .01, p[1]]); } if (jets.length) { plume(group, d, { at: jets, n: 520, up: 7 * m, wide: 5 * m, size: .02, fall: 1, speed: .55, color: [.9, .95, 1], alpha: .5, drift: .05, on: () => (d.ctx.world.temperature ?? 60) < 34 ? 0 : 1 }); }
 }

@@ -34,8 +34,8 @@ export function raiseBridges({ roads, land, wet, within, m, up, solids, stone = 
   for (const r of roads) if (r.over) { const id = r.c + r.w.toFixed(3) + (r.layer || 0); kinds.has(id) ? kinds.get(id).l.push(r.pts) : kinds.set(id, { r, l: [r.pts] }); }
   for (const { r, l } of kinds.values()) for (const raw of join(l, Math.min(.02, 2.5 * m))) { const q = { ...measure(raw, step), r, w: r.w }; if (q.len > 2 * m && q.pts.some(p => within(...p, 0))) lines.push(q); }
   // which lines belong to one bridge
-  const team = lines.map((_, i) => i), root = i => { while (team[i] !== i) i = team[i]; return i; };
-  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const a = lines[i], b = lines[j]; if (rail(a.r.c) !== rail(b.r.c) || (a.r.layer || 0) !== (b.r.layer || 0) || root(i) === root(j)) continue; const gap = rail(a.r.c) || /motorway|trunk/.test(a.r.c + b.r.c) ? 2 * m : 7 * m; if (together(a, b, gap)) team[root(i)] = root(j); }
+  const team = lines.map((_, i) => i), sum = lines.map(l => l.w), root = i => { while (team[i] !== i) i = team[i]; return i; };
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const a = lines[i], b = lines[j]; if (rail(a.r.c) !== rail(b.r.c) || (a.r.layer || 0) !== (b.r.layer || 0) || root(i) === root(j)) continue; const gap = rail(a.r.c) || /motorway|trunk/.test(a.r.c + b.r.c) ? 2 * m : 7 * m; if (sum[root(i)] + sum[root(j)] > (rail(a.r.c) ? 3.2 * Math.max(a.w, b.w) : 62 * m) || !together(a, b, gap)) continue; const all = sum[root(i)] + sum[root(j)]; team[root(i)] = root(j); sum[root(j)] = all; }   // a railway yard is not one bridge: groups stay as narrow as real decks
   const teams = new Map(); lines.forEach((l, i) => { const k = root(i); teams.has(k) ? teams.get(k).push(l) : teams.set(k, [l]); });
 
   const decks = [], lamps = [], dark = hex(0x4e4f51), pave = shade(stone, .92);
