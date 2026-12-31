@@ -127,7 +127,7 @@ export class Fighter {
       else { let best = 99, u = 0, a = 0; for (const up of UPS) for (const side of SIDES) { test(point(TRY, up, side)); const cost = max(0, short - .28) * 9 + max(0, short - room) * 9 + short * .4 + abs(up) * .4 + abs(side) * .5 + .3 * (abs(up - w.toUp) + abs(side - w.toSide)); if (cost < best) { best = cost; u = up; a = side; } } w.toUp = u; w.toSide = a; }
     }
     const k = 1 - exp(-dt * 13); w.up += (w.toUp - w.up) * k; w.side += (w.toSide - w.side) * k; point(D, w.up, w.side); let want = 0; if (busy) { test(D); want = short > .001 ? min(short + .004, .36) : room < 0 ? max(room, -.2) : 0; }
-    w.pull = abs(want) > abs(w.pull) || want * w.pull < 0 ? want : w.pull + (want - w.pull) * (1 - exp(-dt * 7)); for (let i = 0; i < 3; i++) G[i] -= D[i] * w.pull; { const q = this.puppet.R[2], m = min(.11, max(0, w.pull) * .7); G[0] -= q[0] * m; G[2] -= q[2] * m; if (busy && m > .004) { test(D); if (short > .001) for (let i = 0; i < 3; i++) G[i] -= D[i] * short; } } if (G[1] < y0 + .045) { G[1] = y0 + .045; point(D, w.up, w.side); }
+    w.pull = abs(want) > abs(w.pull) || want * w.pull < 0 ? want : w.pull + (want - w.pull) * (1 - exp(-dt * 12)); for (let i = 0; i < 3; i++) G[i] -= D[i] * w.pull; { const q = this.puppet.R[2], m = min(.11, max(0, w.pull) * .7); G[0] -= q[0] * m; G[2] -= q[2] * m; if (busy && m > .004) { test(D); if (short > .001) for (let i = 0; i < 3; i++) G[i] -= D[i] * short; } } if (G[1] < y0 + .045) { G[1] = y0 + .045; point(D, w.up, w.side); }
   }
   /** works out every joint from the pose, the feet and how fast he goes */
   pose(dt, floor) {

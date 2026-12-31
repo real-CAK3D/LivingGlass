@@ -28,11 +28,17 @@ export function around(me, others, far) {
     // from the other one's own measure to mine
     const put = (p, at) => { const x = dx + (p[0] * C + p[2] * S) * size, z = dz + (p[2] * C - p[0] * S) * size; bars[at] = (x * c - z * s) / T; bars[at + 1] = (p[1] * size + dy) / T; bars[at + 2] = (x * s + z * c) / T; };
     for (const [a, b, r] of o.beast ? o.b.hull ||= beast(o.b) : MAN) { const at = many++ * BAR; put(P[a], at); put(b < 0 ? o.nose : P[b], at + 3); bars[at + 6] = r * size / T; }
-    const shape = !o.beast && SHIELD[o.kind]; if (!shape || plates >= faces.length) continue;
-    const f = faces[plates++], h = o.hand[1], turn = (v, i, q) => { const x = h[i] * C + h[i + 2] * S, z = h[i + 2] * C - h[i] * S; v[0] = (x * c - z * s) * q; v[1] = h[i + 1] * q; v[2] = (x * s + z * c) * q; };
-    const at = many * BAR; put(o.gripL, at); for (let i = 0; i < 3; i++) f.o[i] = bars[at + i]; turn(f.up, 0, 1); turn(f.out, 3, -1); turn(f.side, 6, -1); f.shape = shape; f.big = size / T;
+    if (!o.beast) plate(o, C, S, c, s, size, T, put);
   }
+  // his own shield too: a sword goes past its edge, never through it
+  if (me.hand) plate(me, 1, 0, 1, 0, T, T, (p, at) => { for (let k = 0; k < 3; k++) bars[at + k] = p[k]; });
   return many + plates;
+}
+/** notes the shield of o: C, S turn it into the world and c, s from there into the measure of the one who asks */
+function plate(o, C, S, c, s, size, T, put) {
+  const shape = SHIELD[o.kind]; if (!shape || plates >= faces.length) return;
+  const f = faces[plates++], h = o.hand[1], turn = (v, i, q) => { const x = h[i] * C + h[i + 2] * S, z = h[i + 2] * C - h[i] * S; v[0] = (x * c - z * s) * q; v[1] = h[i + 1] * q; v[2] = (x * s + z * c) * q; };
+  const at = many * BAR; put(o.gripL, at); for (let i = 0; i < 3; i++) f.o[i] = bars[at + i]; turn(f.up, 0, 1); turn(f.out, 3, -1); turn(f.side, 6, -1); f.shape = shape; f.big = size / T;
 }
 const beast = b => { const d = b.id, mane = !d.jaw; return [[d.hips, d.chest, .20], [d.chest, d.neck2, mane ? .42 : .17], [d.neck2, d.head, mane ? .40 : .15], [d.head, -1, mane ? .20 : .145], ...b.legs.flatMap(l => [[l.a, l.l, .085], [l.l, l.m < 0 ? l.w : l.m, .06], ...(l.m < 0 ? [] : [[l.m, l.w, .05]])])]; };
 
@@ -55,8 +61,8 @@ export function free(gx, gy, gz, d, long, r) {
   const n = max(6, Math.ceil(long / .022)), step = long / n;
   for (let i = 0; i <= n; i++) {
     const t = i * step, x = gx + d[0] * t, y = gy + d[1] * t, z = gz + d[2] * t; let hit = t > .05 && struck(x, y, z, r);
-    for (let p = 0; p < plates && !hit; p++) { const w = before(faces[p], x, y, z) - r; if (w < 0 && w > -.06 * faces[p].big) hit = true; }
-    if (hit) { let a = max(0, t - step), b = t; for (let k = 0; k < 5; k++) { const m = (a + b) / 2, X = gx + d[0] * m, Y = gy + d[1] * m, Z = gz + d[2] * m; let q = struck(X, Y, Z, r); for (let p = 0; p < plates && !q; p++) { const w = before(faces[p], X, Y, Z) - r; if (w < 0 && w > -.06 * faces[p].big) q = true; } if (q) b = m; else a = m; } return a; }
+    for (let p = 0; p < plates && !hit; p++) { const w = before(faces[p], x, y, z) - r * .35; if (w < 0 && w > -.06 * faces[p].big) hit = true; }
+    if (hit) { let a = max(0, t - step), b = t; for (let k = 0; k < 5; k++) { const m = (a + b) / 2, X = gx + d[0] * m, Y = gy + d[1] * m, Z = gz + d[2] * m; let q = struck(X, Y, Z, r); for (let p = 0; p < plates && !q; p++) { const w = before(faces[p], X, Y, Z) - r * .35; if (w < 0 && w > -.06 * faces[p].big) q = true; } if (q) b = m; else a = m; } return a; }
   }
   return long;
 }
