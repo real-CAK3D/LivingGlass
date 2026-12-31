@@ -83,11 +83,11 @@ export class Solid {
       this.quad(P(b, r0, y), P(a, r0, y), P(a, r1, y + h), P(b, r1, y + h), col, w, w, w, w); this.tri(P(b, r1, y + h), P(a, r1, y + h), [x, y + h, z], col, w);
     }
   }
-  gable(o, y0, y1, rise, wall, roof, m, seed, stack = 0) {            // a house with a pitched, shingled roof on an oriented rectangle
+  gable(o, y0, y1, rise, wall, roof, m, seed, stack = 0, kind = -.5) {            // a house with a pitched, shingled roof on an oriented rectangle
     const { x, z, w, d, turn } = o, c = Math.cos(turn), s = Math.sin(turn), P = (a, b, y) => [x + a * c - b * s, y, z + a * s + b * c], k = m ? 1 / m : 40, over = Math.min(d * .07, w * .07);
     this.prism([[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => { const q = P(a / 2, b / 2, 0); return [q[0], q[2]]; }), y0, y1, wall, null, m, seed);
     const a = w / 2, b = d / 2, A = a + over, B = b + over, drop = rise * over / b, lo = y1 - drop, hi = y1 + rise, t = Math.min(rise * .12, .025), up = Math.hypot(B, hi - lo) * k, trim = wall.map(v => Math.min(1, v * .5 + .4));
-    const sh = (u, v) => [u * k, v, -.5];
+    const sh = (u, v) => [u * k, v, kind];
     for (const q of [1, -1]) {
       this.quad(P(-A * q, B * q, lo + t), P(A * q, B * q, lo + t), P(A * q, 0, hi + t), P(-A * q, 0, hi + t), roof, sh(0, 0), sh(2 * A, 0), sh(2 * A, up), sh(0, up));
       this.quad(P(A * q, B * q, lo), P(-A * q, B * q, lo), P(-A * q, 0, hi), P(A * q, 0, hi), trim);
@@ -177,7 +177,7 @@ const WORLD = `
 const FACADE = `
   vec3 wn = normalize(vN) * (gl_FrontFacing ? 1. : -1.); vec4 gr = groundAt(vP.xz);
   float sn = snowCover(vP.xz, wn) * smoothstep(.15, .6, wn.y), wet = clamp(gr.y, 0., 1.) * smoothstep(-.2, .5, wn.y);
-  float lit = 0., glass = 0., hgt = 0., k = vAw.z; vec2 aw = vAw.xy; vec2 fw = fwidth(aw); float mpp = max(fw.x, fw.y), close = 1. - smoothstep(.02, .06, mpp), tiles = 1. - smoothstep(.07, .2, mpp), mid = 1. - smoothstep(.5, 1.6, mpp);
+  float lit = 0., glass = 0., hgt = 0., k = vAw.z; vec2 aw = vAw.xy; vec2 fw = fwidth(aw); float mpp = max(fw.x, fw.y), close = 1. - smoothstep(.02, .06, mpp), tiles = 1. - smoothstep(.045, .12, mpp), mid = 1. - smoothstep(.5, 1.6, mpp);
   vec3 base = diffuseColor.rgb;
   bool office = k > 100., walls = k > 0. || (k < -.7 && k > -.8), board = k < -.85 && k > -.95;
   if (walls) {
@@ -202,7 +202,11 @@ const FACADE = `
   } else if (board) { float f = fract(aw.y / .24); base *= (1. - .3 * close * smoothstep(.22, 0., f)) * (.86 + .28 * wgFbm(aw * .33)); hgt = f * close * .8; }
   else if (k < -.6 && k > -.7) { vec2 b = vec2(aw.x / 1.35 + .37 * floor(aw.y) + .3 * wgHash(vec2(floor(aw.y), 3.)), aw.y); vec2 f = fract(b), id = floor(b); float h1 = wgHash(id), h2 = wgHash(id * 1.7 + 5.), m = smoothstep(0., .07, f.x) * smoothstep(1., .93, f.x) * smoothstep(0., .1, f.y); base *= mix(1., mix(.42, .74 + .42 * h1, m), close) * mix(1., vec3(1.05, .98, .88).r - .1 * h2, close); base = mix(base, base * vec3(1.08, .96, .82), h2 * .5 * close); base *= (.72 + .5 * wgFbm(aw * vec2(.05, .09))) * (.9 + .2 * wgNoise(vec2(aw.x * .22, aw.y * .02 + 7.))); hgt = m * close * (.6 + .4 * h1); }   // big weathered blocks: x in metres, y in courses
   else if (k < -.4 && k > -.6) { vec2 b = vec2(aw.x / .36, aw.y / .3); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); base *= mix(1., (.62 + .62 * wgHash(floor(b))) * (1. - .45 * smoothstep(.16, 0., f.y)) * (1. - .3 * smoothstep(.08, 0., f.x)), tiles) * (.72 + .55 * wgFbm(aw * .5)) * (.9 + .2 * wgNoise(vec2(aw.x * 3., aw.y * .35))); hgt = (1. - f.y) * tiles; }
+  else if (k < -.35 && k > -.4) { vec2 b = vec2(aw.x / .36, aw.y / .56), f = fract(b), id = floor(b); float px = fw.x / .36, ro = 1. - smoothstep(.25, .8, px), h1 = wgHash(id), cx = sin(f.x * 3.1416), gap = smoothstep(.30, .05 , min(f.x, 1. - f.x)), lap = smoothstep(.16, .0, f.y) * (1. - smoothstep(.2, .7, fw.y / .56)); base *= mix(.88, (.62 + .55 * cx) * (1. - .55 * gap), ro) * (1. - .4 * lap) * mix(1., .72 + .5 * h1, 1. - smoothstep(.3, 1.1, px)) * (.8 + .4 * wgFbm(aw * .16)); base = mix(base, base * vec3(1.18, .9, .76), .7 * step(.6, wgHash(id * 1.3 + 4.)) * (1. - smoothstep(.3, 1.1, px))); hgt = cx * ro * .9; }   // rows of round clay tiles
   else if (k < -.7 && k > -.8) { vec2 b = vec2(aw.x / .3, aw.y / .1); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float m = smoothstep(0., .07, f.x) * smoothstep(0., .16, f.y); base *= mix(1., mix(1.45, .78 + .42 * wgHash(floor(b)), m), close) * (.86 + .28 * wgFbm(aw * .4)); hgt = m * close; }
+  else if (k < -.8 && k > -.85) { vec2 b = vec2(aw.x / 1.05, aw.y / .55); b.x += .5 * mod(floor(b.y), 2.) + .4 * wgHash(vec2(floor(b.y), 5.)); b += (vec2(wgNoise(b * 1.3), wgNoise(b * 1.3 + 7.)) - .5) * .35; vec2 f = fract(b), id = floor(b); float h1 = wgHash(id), rub = 1. - smoothstep(.07, .24, mpp), m = smoothstep(0., .1, min(f.x, 1. - f.x)) * smoothstep(0., .16, min(f.y, 1. - f.y)); base *= mix(1., mix(.74, .80 + .34 * h1, m), rub) * (.78 + .4 * wgFbm(aw * .6)); hgt = m * rub * (.12 + .1 * h1); }   // rubble stone
+  else if (k < -.95 && k > -1.) { float f = fract(aw.y / .34), lg = 1. - smoothstep(.1, .3, mpp); base *= mix(.82, (.42 + .75 * sin(f * 3.1416)) * (.8 + .4 * wgHash(vec2(floor(aw.y / .34), floor(aw.x / 5.)))), lg) * (.8 + .4 * wgNoise(vec2(aw.x * .7, aw.y * 9.))); hgt = sin(f * 3.1416) * lg; }   // stacked logs
+  else if (k < -2.1 && k > -2.3) { glass = .75 * (1. - uNight); base = mix(vec3(.022, .028, .034), base, uNight); }   // a pane that is dark by day and lit at night
   else if (k < -.2 && k > -.3) base *= (.68 + .36 * wgNoise(aw * 4.)) * (.75 + .5 * wgFbm(aw * .16));
   else if (k > -.1) base *= .85 + .3 * wgNoise3(vP * 70.);
   if (k < -3.5 && k > -4.5) glass = .85;   // a vehicle's window
@@ -268,7 +272,7 @@ export class Diorama {
     this.wetAt = wetAt; this.grassy = (x, z) => far(x, z) < .06 ? 0 : (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1); const edge = [];
     if (anyWater) for (let j = 0; j < 160; j++) for (let i = 0; i < 240; i++) { const x = (i / 240 - .5) * 11.8, z = (j / 160 - .5) * 7.8, d = far(x, z); if (Math.abs(height(x, z) - .1) < .06 && d < .15) edge.push([x, z]); }
     const slope = (x, z) => { const a = height(x + .04, z) - height(x - .04, z), b = height(x, z + .04) - height(x, z - .04); return 1 - .08 / Math.hypot(a, .08, b); };
-    const plant = (x, z, h, code, r) => { const rad = h * [.3, .5, .27, .56, .95, .95][code], y = height(x, z) - .012; return { x, y, z, height: h, radius: rad, kind: ['pine', 'broad', 'broad', 'blossom', 'bush', 'bush'][code], code, seed: Math.floor(r * 1e9), lean: r * 6.28, canopyY: y + h * (code ? .65 : .5) }; };
+    const plant = (x, z, h, code, r) => { const rad = h * ([.3, .5, .27, .56, .95, .95][code] ?? .95), y = height(x, z) - .012; return { x, y, z, height: h, radius: rad, kind: ['pine', 'broad', 'broad', 'blossom', 'bush', 'bush'][code] || 'bush', code, seed: Math.floor(r * 1e9), lean: r * 6.28, canopyY: y + h * (code ? .65 : .5) }; };
     const real = treesReady() && (desc.trees?.length || 0) < this.forestBudget / 170, own = real ? [] : desc.heroes || desc.trees?.slice(0, desc.unit > .015 ? 10 : 1) || [], rest = real ? [...(desc.heroes || []).filter(t => t[2] > .05), ...(desc.trees || [])] : desc.heroes ? desc.trees : desc.trees?.slice(own.length), heroes = own.length ? own.map(t => plant(...t)) : [{ ...plant(-5.9, -3.9, .001, 4, .5), y: -.05, canopyY: -.05 }];   // these few bend and can be pulled one by one
     const m = metreOf(desc); K.shape = {
       height, ell: (x, z) => wetAt(x, z) ? .7 : 1 + far(x, z) / shoreW * .5, dry: far, plants: () => heroes, shore: r => desc.reeds === false || !edge.length ? null : edge[Math.floor(r() * edge.length)],
@@ -283,13 +287,13 @@ export class Diorama {
     const land = new K.XE(ctx); ctx.modules.terrain = land; const finer = desc.finer || (anyWater && metreOf(desc) < .07 ? [360, 480, 600] : null); if (finer) this.refine(land.mesh.geometry, desc, finer); group.add(land.mesh, land.skirt, land.rockMesh); this.trash.push(land.masks.texture);
     if (desc.bare) { const m = land.masks; for (let j = 0; j < m.resZ; j++) for (let i = 0; i < m.resX; i++) { const q = j * m.resX + i; m.staticBare[q] = Math.max(m.staticBare[q], desc.bare(m._x(i), m._z(j))); } m.bare.set(m.staticBare); m._pack(); }
     this.lamps = this.lampSpots(desc); const light = this.lightSheet(desc);
-    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
+    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 }, ...desc.surface?.uniforms?.(ctx) }; this.lampSheet = light; this.trash.push(sheet.texture, light);
     const earth = earthOf(desc.name); if (earth) Object.assign(U, { earthTex: { value: earth.texture }, earthTile: { value: earth.tile } });
     // boulders seen close: hairline cracks that wander and fade in place of drawn lines, a rougher grain, and speckled lichen in place of patches
     const SMALL = clamp(.2 / metreOf(desc), 1, 8), sized = v => (v / SMALL).toFixed(6);   // grain, lichen and the damp band at the foot are as wide as they would be on a real stone, whatever the scale
     const boulder = f => { for (const [a, b] of [['float fine = 1.0 - smoothstep(0.006, 0.03, fw);', `float fine = 1.0 - smoothstep(${sized(.006)}, ${sized(.03)}, fw);`], ['vec3 sp = p + seed * 13.7;', `vec3 sp = p * ${SMALL.toFixed(4)} + seed * 13.7;`], ['smoothstep(0.0, 0.06, hag)', `smoothstep(0.0, ${sized(.06)}, hag)`], ['crack * 0.008) * (1.0 - snow * 0.7);', `crack * 0.008) * (1.0 - snow * 0.7) * ${sized(1)};`], ['smoothstep(rk2.x + 0.028, rk2.x + 0.004, p.y)', `smoothstep(rk2.x + ${sized(.028)}, rk2.x + ${sized(.004)}, p.y)`],
       ['float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * step(0.35, fract(seed * 11.3));', 'float crack = (1.0 - smoothstep(0.0, 0.014, cr)) * step(0.55, fract(seed * 11.3)) * 0.4 * smoothstep(0.42, 0.62, n1) * fine;'], ['vec3 col = base * (0.76 + 0.34 * n1 + 0.14 * (n2 - 0.5));', 'vec3 col = base * (0.62 + 0.44 * n1 + 0.34 * (n2 - 0.5) + 0.3 * (n3 - 0.5) * fine);'], ['smoothstep(0.66, 0.7, wgNoise3(sp * 16.0))', 'smoothstep(0.55, 0.78, wgNoise3(sp * 16.0) * 0.6 + n3 * 0.45) * 0.8'], ['(n2 - 0.5) * 0.004 + (n3 - 0.5) * 0.0015 * fine', '(n2 - 0.5) * 0.009 + (n3 - 0.5) * 0.0036 * fine'], ['mix(n, fn, 0.22 * (1.0 - snow))', 'mix(n, fn, 0.05 * (1.0 - snow))'], ['col *= 1.0 - wet * 0.45;', 'col *= 1.0 - wet * 0.32;'], ['mix(0.84, 0.22, wet)', 'mix(0.84, 0.32, wet * smoothstep(rk2.x - 0.012, rk2.x, p.y))']]) { if (!f.includes(a)) console.warn('boulder: not found', a.slice(0, 40)); f = f.replace(a, b); } return f; };
-    wrap(land.mesh.material, (earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d') + soilKey(desc), s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + soil(lifted(s.fragmentShader), desc).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); });
+    wrap(land.mesh.material, (earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d') + soilKey(desc) + (desc.surface?.key || ''), s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + soil(lifted(s.fragmentShader), desc).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); if (desc.surface) s.fragmentShader = s.fragmentShader.replace('TSurf terrainSurface(', `${desc.surface.tier?.(ctx) || ''}${desc.surface.head}\nTSurf terrainSurface(`).replace('terrainSurface(vTPos,', `${desc.surface.call}(vTPos,`).replaceAll('dry > .5', 'false'); });   // a place may bring its own rock, and pictures for it
     wrap(land.skirt.material, desc.rim ? '-d' + desc.rim : '-d', s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = lifted(s.fragmentShader).replace('diffuseColor.rgb = tS.albedo;', `float sn = step(vSSurf + .0005, vSPos.y);\n ${RED('tS.albedo', 'vSPos', 'sn')}\n ${desc.rim ? `{ float gn = smoothstep(.92, 1.12, tS.albedo.g / max(tS.albedo.r, .004)) * (1. - sn); tS.albedo = mix(tS.albedo, (dot(tS.albedo, vec3(.3, .59, .11)) + .02) * vec3(${desc.rim.map(v => v.toFixed(2))}), gn); }` : ''}\n diffuseColor.rgb = tS.albedo;`); });
     wrap(land.rockMesh.material, '-d' + SMALL.toFixed(2), s => { Object.assign(s.uniforms, U); s.fragmentShader = HEAD + boulder(s.fragmentShader).replace('diffuseColor.rgb = tR.albedo;', `float sn = snowCover(vRPos.xz, normalize(vRNrm));\n ${RED('tR.albedo', 'vRPos', 'sn')}\n diffuseColor.rgb = tR.albedo;`); });
     // plants
@@ -305,7 +309,7 @@ export class Diorama {
     this.solid = this.solidMaterial();
     const add = m => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
     if (desc.solids?.p.length) add(new T.Mesh(desc.solids.geometry(), this.solid));
-    for (const { solid, at } of desc.props || []) this.repeat(solid, at, add);
+    for (const { solid, at, shade = true } of desc.props || []) { const o = this.repeat(solid, at, add); if (o && !shade) o.castShadow = false; }
     if (desc.homes?.length) raiseHomes(this, desc.homes, add);
     if (desc.roads?.length) this.traffic(desc, add);
     this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
@@ -351,7 +355,7 @@ export class Diorama {
   }
   lightSheet(desc) {
     const l = this.sheet(1024, 683); l.fillStyle = '#000'; l.fillRect(0, 0, 1024, 683); l.globalCompositeOperation = 'lighter';
-    for (const [x, z] of this.lamps) { const px = (x / W + .5) * 1024, pz = (z / D + .5) * 683, r = clamp(desc.unit * 17 * 85, 3, 46), q = l.createRadialGradient(px, pz, 0, px, pz, r); q.addColorStop(0, 'rgba(255,190,110,.5)'); q.addColorStop(1, 'rgba(255,150,70,0)'); l.fillStyle = q; l.fillRect(px - r, pz - r, 2 * r, 2 * r); }
+    for (const [x, z, far = 1] of this.lamps) { const px = (x / W + .5) * 1024, pz = (z / D + .5) * 683, r = clamp(desc.unit * 17 * 85, 3, 46) * far, q = l.createRadialGradient(px, pz, 0, px, pz, r); q.addColorStop(0, 'rgba(255,190,110,.5)'); q.addColorStop(1, 'rgba(255,150,70,0)'); l.fillStyle = q; l.fillRect(px - r, pz - r, 2 * r, 2 * r); }
     desc.glow?.(l, 1024, 683); const t = new this.T.CanvasTexture(l.canvas); t.flipY = false; return t;
   }
   crops(list) {                                                       // [x, z, height, dry 0-1]: rows of the original's grass blades
@@ -376,7 +380,7 @@ export class Diorama {
     const fine = (s, tile) => { if (tile > 1) s.fragmentShader = s.fragmentShader.replace('varying vec2 vLeafUv;', `varying vec2 vLeafUv;\nvec2 leafUv() { vec2 c = floor(vLeafUv * 2.) * .5, l = (vLeafUv - c - .005) / .49 * ${tile}.; return c + .005 + (1. - abs(1. - mod(l, 2.))) * .49; }`).replaceAll('texture2D(uLeafAtlas, vLeafUv)', `textureGrad(uLeafAtlas, leafUv(), dFdx(vLeafUv) * ${tile}., dFdy(vLeafUv) * ${tile}.)`).replace('vec2 ts = vLeafUv *', `vec2 ts = vLeafUv * ${tile}. *`); };
     const placed = tile => s => { fine(s, tile);  s.vertexShader = `attribute vec4 iTree;\nattribute vec2 iRot;\nvec3 wgR(vec3 v) { return vec3(v.x * iRot.x - v.z * iRot.y, v.y, v.x * iRot.y + v.z * iRot.x); }\nvec3 wgPos() { return wgR(position) * iTree.w + iTree.xyz; }\nvec3 wgNrm() { return wgR(normal); }\n` + s.vertexShader.replace('void main() {', '#define position wgPos()\n#define normal wgNrm()\nvoid main() {').replace('attribute vec4 aTree;', '#define aTree iTree\n').replace('attribute vec3 aOff;', 'attribute vec3 aOff0;\n#define aOff (wgR(aOff0) * iTree.w)\n'); };
     for (const [k, trees] of kinds) {
-      const code = k >> 1, keep = Math.min(1, share * (code ? 1 : 1.8)), tile = Math.max(1, Math.round(Math.min(1 / Math.sqrt(keep), 3.4) * .95)), rad = [.3, .5, .27, .56, .95, .95][code];
+      const code = k >> 1, keep = Math.min(1, share * (code ? 1 : 1.8)), tile = Math.max(1, Math.round(Math.min(1 / Math.sqrt(keep), 3.4) * .95)), rad = ([.3, .5, .27, .56, .95, .95][code] ?? .95);
       const f = K.eR(ctx, [{ x: 0, y: 0, z: 0, height: 1, radius: rad, code, kind: 'broad', seed: 100 + k * 7919, lean: k, canopyY: .6 }], uniforms);
       const at = new Float32Array(trees.length * 4), rot = new Float32Array(trees.length * 2);
       trees.forEach(([x, z, h, , r], i) => { at.set([x, this.height(x, z) - h * .012, z, h], i * 4); rot.set([Math.cos(r * 6.28), Math.sin(r * 6.28)], i * 2); });
@@ -440,7 +444,7 @@ export class Diorama {
     return add(m);
   }
   lampSpots(desc) {
-    if (desc.lampsAt) return desc.lampsAt.map(p => [p[0], p[1]]);
+    if (desc.lampsAt) return desc.lampsAt.map(p => [p[0], p[1], desc.lampReach ? p[2] || 1 : 1]);
     const out = [], gap = Math.max(34 * desc.unit, .16), others = (desc.roads || []).filter(r => r.pts && r.w);
     // near a junction the kerb of one road lies on the next one: no lamp there
     const onRoad = (x, z, own) => others.some(r => r !== own && r.pts.some((b, i) => { if (!i) return false; const a = r.pts[i - 1], X = b[0] - a[0], Z = b[1] - a[1], f = clamp(((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1), 0, 1); return Math.hypot(x - a[0] - X * f, z - a[1] - Z * f) < r.w * .55; }));

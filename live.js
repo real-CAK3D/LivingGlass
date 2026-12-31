@@ -204,7 +204,7 @@ function tend(dt) {
   mine.slice(want.length).forEach(c => { if (!c.grabbed) c.dissolving = true; });
   want.forEach((p, i) => {
     const c = mine[i];
-    if (!c) return void clouds.spawn({ x: SPOTS[i][0], z: SPOTS[i][1], y: 5.2 + (i * .37 % 1.1), size: p.size, water: p.water, squeeze: p.squeeze, storm: p.storm, charge: p.storm * .5, fadeIn: true });
+    if (!c) { const S = glass.desc?.skySpots || SPOTS; return void clouds.spawn({ x: S[i][0], z: S[i][1], y: S[i][2] ?? 5.2 + (i * .37 % 1.1), size: p.size, water: p.water, squeeze: p.squeeze, storm: p.storm, charge: p.storm * .5, fadeIn: true }); }
     if (c.grabbed) return;
     c.size += (p.size - c.size) * .15; c.water += (p.water - c.water) * .3;
     c.heldSqueeze = p.squeeze; c.stormTarget = p.storm; if (!p.storm) c.storm *= .8;
