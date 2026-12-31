@@ -251,12 +251,14 @@ export async function myArea(place, size, quality, tell = () => {}) {
     for (const l of lots) { const o = rect(l), c = Math.cos(o.turn), q = Math.sin(o.turn); for (let b = -o.d / 2 + 3 * m, n = 0; b < o.d / 2 - 2 * m; b += (n++ % 2 ? 5.2 : 11.5) * m) for (let a = -o.w / 2 + 2 * m; a < o.w / 2; a += 2.75 * m) { if (rnd() > .55 || parked.length > most * 1.5) continue; const x = o.x + a * c - b * q, z = o.z + a * q + b * c; if (inside([x, z], l) && fits(x, z, o.turn + Math.PI / 2)) parked.push([x, z, o.turn + (rnd() < .5 ? 1 : -1) * Math.PI / 2]); } }
   }
 
+  if (garages.length) for (let i = trees.length; i--;) if (garages.some(w => Shop.bare(w, trees[i][0], trees[i][1]))) trees.splice(i, 1);
   if (garages.length) for (let i = parked.length; i--;) if (garages.some(w => Shop.clears(w, parked[i][0], parked[i][1]))) parked.splice(i, 1);
 
   // ---------- names: businesses, landmarks, streets ----------
   const index = new Index(blocks), points = (set, name) => fn => { for (const t of set || []) reader(t)(name, (f, r) => { if (f.type === 1 && r[0]?.[0]) fn(f, r[0][0]); }); };
-  const stale = new Set(garages.flatMap(g => g.h.hides || [])), places = findPlaces({ shops: points(shops, 'place'), osm: points(tiles, 'poi'), blocks, index, ground, m }).filter(p => !stale.has(p.name) && !/^area codes?\b/i.test(p.name)), called = [];
+  const stale = garages.flatMap(g => g.h.hides || []).map(n => n.toLowerCase()), places = findPlaces({ shops: points(shops, 'place'), osm: points(tiles, 'poi'), blocks, index, ground, m }).filter(p => !stale.some(n => p.name.toLowerCase().includes(n)) && !/^area codes?\b/i.test(p.name)), called = [];
   for (const t of tiles) reader(t)('transportation_name', (f, r) => { if (f.type === 2) r.filter(near).forEach(pts => called.push({ name: f.props['name:en'] || f.props.name || (f.props.ref && f.props.class === 'motorway' ? f.props.ref : ''), c: f.props.class, pts })); });
+  for (const g of garages) if (g.h.name) for (const p of places) if (p.name.toLowerCase().includes(g.h.name) && Math.hypot(p.x - g.x, p.z - g.z) < 90 * m) { p.board = false; [p.x, p.z] = g.at(...g.h.label); p.y = g.base + (g.h.front + 1) * up; }   // it has its own signs on the front
   if (S?.spell) for (const p of places) p.name = S.spell[p.name] || p.name;
   const shown = S ? (() => { const big = /museum|monument|landmark|attraction|historic|theat|gallery|palace|cathedral|basilica|worship|church|mosque|temple|tower|castle|stadium|arena|opera|\bpark\b|garden|square|bridge|beach|fort|lighthouse|university|memorial|volcano|peak|glacier/i; return places.filter(p => S.only ? S.only.test(p.name) : big.test(`${p.tags} ${p.kind}`) && /\p{Script=Latin}/u.test(p.name)).sort((a, b) => b.rank - a.rank).slice(0, S.names); })() : places;
   const named = findStreets(called, ground, m), signs = close && places.length ? hangSigns({ places: Q.bare ? places.filter(p => Math.hypot(p.x - Q.bare[0], p.z - Q.bare[1]) > Q.bare[2]) : places, nearest: (x, z) => nearest(x, z, drivable), solids, ground, m, big: size === 'block' }) : null;

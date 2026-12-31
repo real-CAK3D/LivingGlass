@@ -86,7 +86,7 @@ const BOARD = { food: ['#7a2015', '#fff3dc'], shop: ['#173a5e', '#f4f8ff'], stay
 export function hangSigns({ places, nearest, solids, ground, m, big, W2 = 2048 }) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), R = 64, out = [], used = new Map(); c.width = W2; c.height = 2048; let X = 0, Y = 0;
   for (const p of places) {
-    const b = p.block; if (!b || p.quiet || b.house && !/food|shop|stay|learn|civic/.test(p.group) || out.length > 260) continue;
+    const b = p.block; if (!b || p.quiet || p.board === false || b.house && !/food|shop|stay|learn|civic/.test(p.group) || out.length > 260) continue;
     if (!b.fronts) {                                                  // the walls, best street-facing one first
       const turn = area(b.ring) > 0 ? 1 : -1; b.fronts = b.ring.map((a, i) => { const q = b.ring[(i + 1) % b.ring.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 3 * m) return null; const n = [(q[1] - a[1]) / l * turn, -(q[0] - a[0]) / l * turn], x = (a[0] + q[0]) / 2, z = (a[1] + q[1]) / 2, r = nearest(x, z); if (!r) return null; const d = Math.max(r.d, 1e-6); return { a, q, l, n, busy: [], cost: d - ((r.x - x) * n[0] + (r.z - z) * n[1]) / d * 14 * m - Math.min(l, 25 * m) * .25 }; }).filter(Boolean).sort((a, b) => a.cost - b.cost).slice(0, 2);
     }
