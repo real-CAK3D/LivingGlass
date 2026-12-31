@@ -1,6 +1,6 @@
 // An island in a warm, clear sea: palms, a hut and a jetty on top; a sunken ship, a coral reef, fish and dolphins below. The models are baked by bake_city.mjs --only=sea.
 import { figure } from './throng.js';
-import { thatch } from './thatch.js';
+import { hutPlan, buildHut } from './hut.js';
 import { W, D, Solid, clamp, lerp, smooth, random, fbm, noise, hex } from './diorama.js';
 import { models, outdoors } from './wild.js';
 import { fleet } from './boats.js';
@@ -8,27 +8,26 @@ import { Lure } from './finger.js';
 import { wetness, spray } from './wet.js';
 const SEA = .1, MID = [.75, -.95], FLOOR = -1.55, WRECK = [-2.75, 2.72], REEF = [3.55, 2.3];
 const far = (x, z) => Math.hypot((x - MID[0]) / 1.2, z - MID[1]) + (noise(x * 1.1 + 3, z * 1.1) - .5) * .55;
-const SHORE = 1.62;
+const SHORE = 1.62, HUT = [.5, -.03], YARD = .27;                    // the hut stands on a levelled spot just above the beach
 export function island() {
   const rnd = random(17), U = .06, solids = new Solid(), blocks = [], rocks = [], at = (x, z, r) => Math.hypot(x - REEF[0], (z - REEF[1]) * 1.15) / r;
   const ground = (x, z) => {
     const r = far(x, z), up = SHORE - r; let y;
     if (up > 0) y = SEA + smooth(0, .5, up) * .12 + up * .1 + smooth(.55, 1.5, up) * (.42 + fbm(x * 1.4, z * 1.4, 3) * .35);
     else { const o = -up; y = SEA - o * .32 - smooth(.35, 1.5, o) * 1.25; y += (fbm(x * .8 + 9, z * .8, 4) - .5) * .3 * smooth(.4, 1.6, o); y = Math.max(y, lerp(FLOOR, -.62, smooth(1, .25, at(x, z, 1.75))) + noise(x * 2.6, z * 2.6) * .14); y += Math.sin((x * .5 + z) * 21 + noise(x * 2, z * 2) * 5) * .006 * smooth(.2, .8, o); }
+    if (up > 0) y = lerp(y, YARD, smooth(.46, .27, Math.hypot((x - HUT[0]) * .85, z - HUT[1])));
     return clamp(y, -1.62, 3);
   };
   const jut = 2.2, jx = -1.15, jz = MID[1] + .55; // the jetty runs left from the beach
   const wood = hex(0x8a7255), dark = hex(0x5e4b38), x1 = jx + .15, x0 = jx - .95; for (let i = 0; i < 26; i++) solids.box(lerp(x0, x1, i / 25), SEA + .075, jz, .038, .012, .21, i % 3 ? wood : dark, (rnd() - .5) * .05);
   for (const e of [-.09, .09]) { solids.box((x0 + x1) / 2, SEA + .06, jz + e, x1 - x0, .014, .014, dark); for (let i = 0; i < 6; i++) { const x = lerp(x0 + .02, x1 - .1, i / 5), y = ground(x, jz + e) - .05; solids.tube(x, y, jz + e, .013, .012, SEA + .13 - y, dark, 7); } }
-  // a small beach hut on posts, with a thatched roof
-  const hx = MID[0] - .72, hz = MID[1] + .38, hy = ground(hx, hz) + .05, straw = hex(0xa58a55), wall = hex(0xb79a6c); for (const a of [-.15, .15]) for (const b of [-.11, .11]) solids.tube(hx + a, ground(hx + a, hz + b) - .04, hz + b, .01, .01, .4, dark, 6);
-  solids.box(hx, hy, hz, .4, .016, .3, wood); solids.box(hx + .03, hy + .016, hz - .04, .28, .17, .18, wall); solids.box(hx - .02, hy + .016, hz + .053, .06, .13, .006, dark); solids.box(hx + .1, hy + .08, hz + .053, .06, .055, .006, hex(0xffd99a), 0, -2);
-  solids.gable({ x: hx, z: hz, w: .48, d: .4, turn: 0 }, hy + .17, hy + .185, .15, wall, straw, 0, 0); blocks.push({ ring: [[hx - .2, hz - .15], [hx + .2, hz - .15], [hx + .2, hz + .15], [hx - .2, hz + .15]], h: .3 });
+  // a beach hut on posts, with a thatched roof (hut.js)
+  const [hx, hz] = HUT, hut = hutPlan(hx, hz, U, ground); blocks.push({ ring: hut.ring, h: hut.h });
   for (let i = 0; i < 1500 && rocks.length < 80; i++) { const x = (rnd() - .5) * 11.6, z = (rnd() - .5) * 7.6, r = far(x, z) - SHORE, a = Math.atan2(z - MID[1], x - MID[0]); if (Math.abs(r) < .16 && noise(a * 2 + 8, 1) > .56 && Math.hypot(x - jx, z - jz) > .8) rocks.push([x, z, .04 + rnd() * .11, .15]); else if (r > 1 && rnd() < .06) rocks.push([x, z, .04 + rnd() * .13, 0]); }
   const inland = (x, z) => smooth(.36, .62, SHORE - far(x, z));
   return { name: 'island', unit: U, tall: 1, clear: true, sand: [1.45, 1.5, 1.62], ground, solids, blocks, rocks, trees: [], reeds: false, shoreW: .35, blade: .62, flowers: .5, grass: inland, bare: (x, z) => 1 - inland(x, z), view: { theta: .16, phi: 1.36, radius: 13.6, target: [0, .1, .6] },
     paint: (g, w, h) => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const q = c.getContext('2d'), m = q.createImageData(600, 400); for (let j = 0; j < 400; j++) for (let i = 0; i < 600; i++) { const x = ((i + .5) / 600 - .5) * W, z = ((j + .5) / 400 - .5) * D, k = (j * 600 + i) * 4; m.data.set([214, 192, 146, 255 * smooth(.62, .3, inland(x, z) + (noise(x * 9, z * 9) - .5) * .5)], k); } q.putImageData(m, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, w, h); },
-    extras: (group, d) => { thatch(d, group, { x: hx, z: hz, low: hy + .165, high: hy + .345, w: .52, deep: .46 }); const g = models('sea'), people = models('crowd'); if (models('ocean')) fisher(models('ocean'), group, d, x0 + .03, SEA + .087, jz - .03); else if (people) angler(people, group, d, x0 + .03, SEA + .087, jz - .03); fleet(group, d, null, null, BOATS(jz, x0)); if (g) { plant(g, group, d, ground, [hx, hz]); below(g, group, d, ground, rocks); } } };
+    extras: (group, d) => { buildHut(d, group, hut); const g = models('sea'), people = models('crowd'); if (models('ocean')) fisher(models('ocean'), group, d, x0 + .03, SEA + .087, jz - .03); else if (people) angler(people, group, d, x0 + .03, SEA + .087, jz - .03); fleet(group, d, null, null, BOATS(jz, x0)); if (g) { plant(g, group, d, ground, [hx, hz]); below(g, group, d, ground, rocks); } } };
 }
 const BOATS = (jz, x0) => [
   { name: 'fisher', say: 'Fishing boat', L: .82, sink: .11, loop: [.2, -.55, 4.95, 2.8, .15, 2.6] },
@@ -58,16 +57,17 @@ function angler(people, group, d, x, y, z) {
 export function palms(g, group, d, spots) {
   const T = d.T, [, m0] = g.shapes('palm1')[0], blow = { value: 0 }, time = { value: 0 }, skin = outdoors(d.ctx)(m0), was = skin.onBeforeCompile; skin.roughness = .55; skin.color.setRGB(1.75, 1.7, 1.45); skin.alphaToCoverage = true;
   skin.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { blow, palmTime: time }); s.vertexShader = 'uniform float blow, palmTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    { float ph = instanceMatrix[3].x * 3. + instanceMatrix[3].z * 5., h = max(transformed.y, 0.), away = length(transformed.xz); transformed.x += h * h * (blow * .22 + sin(palmTime * 1.3 + ph) * (.008 + blow * .05)); transformed.y += sin(palmTime * 2.6 + ph + transformed.x * 9. + transformed.z * 7.) * away * h * (.02 + blow * .09) - away * h * blow * .12; }`); }; skin.customProgramCacheKey = () => 'wg-palm';
+    { float ph = instanceMatrix[3].x * 3. + instanceMatrix[3].z * 5., h = max(transformed.y, 0.), away = length(transformed.xz); transformed.x += h * h * (blow * .22 + sin(palmTime * 1.3 + ph) * (.008 + blow * .05)); transformed.y += sin(palmTime * 2.6 + ph + transformed.x * 9. + transformed.z * 7.) * away * h * (.02 + blow * .09) - away * h * blow * .12; }`); const f = s.fragmentShader; s.fragmentShader = f.replace('#include <color_fragment>', `#include <color_fragment>
+    { float grey = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(grey), .16), grey * vec3(.62, .74, .66), .8 * uNight); }   // by moonlight the eye sees hardly any green`); }; skin.customProgramCacheKey = () => 'wg-palm2';
   for (const n in spots) if (spots[n].length) copies(T, group, [g.shapes(n)[0][0], skin], spots[n]);
   d.tickers.push((dt, t) => { time.value = t; blow.value += (clamp(d.ctx.world.windEnergy || 0, 0, 1.4) - blow.value) * Math.min(1, dt); });
 }
 function plant(g, group, d, ground, hut) {
   const rnd = random(5);
   const spots = { palm1: [], palm2: [], palm3: [], seabanana1: [], seabanana2: [], seafern: [] }, put = [];
-  const clear = (x, z, r) => Math.hypot(x - hut[0], z - hut[1]) > .32 && put.every(p => Math.hypot(p[0] - x, p[1] - z) > r);
+  const clear = (x, z, r) => Math.hypot(x - hut[0], z - hut[1]) > .42 && put.every(p => Math.hypot(p[0] - x, p[1] - z) > r);
   for (let i = 0; i < 4000 && put.length < 34; i++) { const x = MID[0] + (rnd() - .5) * 4.2, z = MID[1] + (rnd() - .5) * 3.4, up = SHORE - far(x, z); if (up < .2 || up > .9 && rnd() < .45 || !clear(x, z, .23)) continue; put.push([x, z]); const out = Math.atan2(x - MID[0], z - MID[1]), s = .62 + rnd() * .42; spots['palm' + (1 + i % 3)].push([x, ground(x, z) - .02, z, s, out + (rnd() - .5), up < .5 ? .1 + rnd() * .2 : rnd() * .08]); }
-  for (let i = 0, n = 0; i < 5000 && n < 90; i++) { const x = MID[0] + (rnd() - .5) * 3.8, z = MID[1] + (rnd() - .5) * 3, up = SHORE - far(x, z); if (up < .5 || Math.hypot(x - hut[0], z - hut[1]) < .34) continue; n++; const k = n % 3; spots[['seabanana1', 'seabanana2', 'seafern'][k]].push([x, ground(x, z) - .01, z, k === 2 ? .07 + rnd() * .06 : .16 + rnd() * .14, rnd() * 6.28]); }
+  for (let i = 0, n = 0; i < 5000 && n < 90; i++) { const x = MID[0] + (rnd() - .5) * 3.8, z = MID[1] + (rnd() - .5) * 3, up = SHORE - far(x, z); if (up < .5 || Math.hypot(x - hut[0], z - hut[1]) < .42) continue; n++; const k = n % 3; spots[['seabanana1', 'seabanana2', 'seafern'][k]].push([x, ground(x, z) - .01, z, k === 2 ? .07 + rnd() * .06 : .16 + rnd() * .14, rnd() * 6.28]); }
   palms(g, group, d, spots);
 }
 

@@ -56,9 +56,11 @@ vec3 cliffOf(vec3 c, vec3 p, inout vec3 n) {
 const swap = (f, a, b) => { if (!f.includes(a)) console.warn('soil: not found', a.slice(0, 50)); return f.replace(a, b); };
 /** the original's ground, with everything in it brought to size */
 export function soil(f, desc) {
-  const m = metreOf(desc), cell = .1 * m, k = cell * 26;                // stones of 2 to 8 cm, one to every 10 cm at most
+  const l = lies(desc), m = metreOf(desc), cell = .1 * m, k = cell * 26;                // stones of 2 to 8 cm, one to every 10 cm at most
   f = swap(f, 'struct TSurf {', head(desc) + 'struct TSurf {'); if (desc.cliff) f = swap(swap(f, 'void main() {', cliff(desc) + 'void main() {'), 'float roughnessFactor = tS.rough;', 'diffuseColor.rgb = mix(cliffOf(diffuseColor.rgb, vTPos, tS.n), diffuseColor.rgb, snowCover(vTPos.xz, normalize(vTNrm))); float roughnessFactor = tS.rough;');
   f = swap(f, 'peb = tPebbles(p.xz, 26.0);', `{ float s = soilSee(fw, ${F(cell * .5)}); if (s > .01) { peb = soilStones(p.xz * ${F(1 / cell)}); peb.x *= s; } }`);
+  // stones lie in drifts and take on the colour of the ground round them; strewn evenly in slate grey they looked like punched paper
+  f = swap(f, 'pebCol = tPebbleColor(peb.z, nD);', `{ vec2 q = p.xz / WG_M; peb.x *= smoothstep(${l.gravel >= .5 ? '.2, .4' : '.46, .62'}, wgNoise(q * .55 + 21.) * .65 + wgNoise(q * 2.3 + 3.) * .35 + .16 * (fract(peb.z * 41.) - .5)); pebCol = mix(tPebbleColor(peb.z, nD), vec3(.40, .33, .235) * (.62 + .62 * fract(peb.z * 9.1)), .72) * (.74 + .34 * peb.y); }`);
   f = f.replace(/peb\.y \* 0\.00(\d)/g, (_, d) => `peb.y * ${F(d / 1000 * k)}`);
   f = swap(f, '* 70.0 + nB * 6.0) * fine;', `* ${F(6.28 / (.14 * m))} + nB * 6.0) * soilSee(fw, ${F(.05 * m)});`);
   f = swap(f, 'rock *= 1.0 - crack * 0.22;', 'crack *= 0.5 * smoothstep(0.42, 0.62, r1); rock *= 1.0 - crack * 0.22;');   // cracks that break off, not drawn lines
