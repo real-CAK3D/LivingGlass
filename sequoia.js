@@ -29,7 +29,7 @@ function trunk(P, C, I, [X, Z, R, H, scar], y0, seed) {
 export function sequoia() {
   const rnd = random(84); ways ||= { road: off(ROAD), trail: off(TRAIL), walk: off(WALK), creek: off(CREEK) };
   const meadow = (x, z) => smooth(1.25, .75, hyp((x - 3.35) / 2.1, (z - 2.15) / 1.15)) * smooth(.35, .7, z - .3), hills = (x, z) => .2 + smooth(2.6, -3.9, z) * .5 + (fbm(x * .5 + 3, z * .5 + 8, 4) - .45) * .5 * smooth(3, .6, z) + (noise(x * 3, z * 3) - .5) * .05;
-  const shape = (x, z) => { let y = lerp(hills(x, z), .135 + (noise(x * 4, z * 4) - .5) * .012, meadow(x, z)); y = Math.max(y, .118); const c = ways.creek(x, z); y = lerp(y, .128, smooth(.4, .16, c)); y -= smooth(.085, .03, c) * .075; for (const [a, b, r] of GIANTS) y += .035 * smooth(r * 3.4, r, hyp(x - a, z - b)); return y; };
+  const shape = (x, z) => { let y = lerp(hills(x, z), .135 + (noise(x * 4, z * 4) - .5) * .012, meadow(x, z)); y = Math.max(y, .118); const c = ways.creek(x, z); y = lerp(y, .128, smooth(.4, .16, c)); y -= smooth(.125, 0, c) * .06; for (const [a, b, r] of GIANTS) y += .035 * smooth(r * 3.4, r, hyp(x - a, z - b)); return y; };
   // roads and paths are cut level across the slope
   const rows = 401, cols = 601, G = new Float32Array(rows * cols), sample = (x, z) => { const u = clamp((x / 12.2 + .5) * (cols - 1), 0, cols - 1.001), v = clamp((z / 8.2 + .5) * (rows - 1), 0, rows - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * cols + i; return (G[k] * (1 - f) + G[k + 1] * f) * (1 - g) + (G[k + cols] * (1 - f) + G[k + cols + 1] * f) * g; };
   const bed = ROAD.map(([x, z]) => shape(clamp(x, -5.9, 5.9), clamp(z, -3.9, 3.9))); for (let r = 0; r < 12; r++) for (let i = 1; i < bed.length - 1; i++) bed[i] = (bed[i - 1] + bed[i] * 2 + bed[i + 1]) / 4;

@@ -21,9 +21,18 @@ for old, new in [
     ('function PC(r,t){', 'function PC(r,t){if(SH)return 9;'),
     ('function kC(r,t){', 'function kC(r,t){if(SH)return SH.plants();'),
     ('function VE(r){', 'function VE(r){if(SH)return SH.rocks();'),
-    ('return{root:n,shape:o,tint:a,count:l}', 'if(SH)SH.blades(o);return{root:n,shape:o,tint:a,count:l}'),
-    ('return{root:n,shape:o,count:a}', 'if(SH)SH.blades(o);return{root:n,shape:o,count:a}'),
-    ('return{root:s,shape:n,tint:o,count:l}', 'if(SH)SH.blades(n);return{root:s,shape:n,tint:o,count:l}'),
+    ('return{root:n,shape:o,tint:a,count:l}', 'if(SH)SH.blades(o,"grass");return{root:n,shape:o,tint:a,count:l}'),
+    ('return{root:n,shape:o,count:a}', 'if(SH)SH.blades(o,"flower");return{root:n,shape:o,count:a}'),
+    ('return{root:s,shape:n,tint:o,count:l}', 'if(SH)SH.blades(n,"reed");return{root:s,shape:n,tint:o,count:l}'),
+    # stems, leaves and flower heads have fixed widths made for the valley: in another scene they follow its scale
+    ('key:t?"veg-reed":"veg-grass",', 'key:(t?"veg-reed":"veg-grass")+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:iR,', 'vertex:{beginnormal_vertex:SH?SH.small(iR):iR,'),
+    ('key:"veg-cattail",', 'key:"veg-cattail"+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:cR,', 'vertex:{beginnormal_vertex:SH?SH.small(cR):cR,'),
+    ('key:"veg-flowers",', 'key:"veg-flowers"+(SH?SH.key:""),'), ('vertex:{beginnormal_vertex:gR,', 'vertex:{beginnormal_vertex:SH?SH.small(gR):gR,'),
+    # soft shadows were scattered by a full random turn at every dot, first to ask whether a spot is near an edge and again to soften it, so neighbours gave different answers: a coarse dotted weave close up.
+    # Now the asking is the same for all dots, the answer changes smoothly, and only a small turn is left, which hides the eight samples just as well.
+    ('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;\n\t\t\tfloat rWide', 'float phi = 0.6;\n\t\t\tfloat rWide'),
+    ('float phi2 = phi + 0.7;', 'float phi2 = interleavedGradientNoise( gl_FragCoord.xy ) * 0.8;'),
+    ('for ( int i = 0; i < ${r}; i ++ ) s += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${r}, phi2 ) * r, shadowCoord.z ) );\n\t\t\treturn mix( 1.0, s * ${(1/r).toFixed(5)}, shadowIntensity );', 'for ( int i = 0; i < ${r}; i ++ ) s += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, ${r}, phi2 ) * r, shadowCoord.z ) );\n\t\t\ts *= ${(1/r).toFixed(5)}; s = mix( s, 1.0, smoothstep( 3.5, 4.0, lit ) ); s *= smoothstep( 0.0, 0.5, lit );\n\t\t\treturn mix( 1.0, s, shadowIntensity );'),
     ('let u,d;if(i()<.62)', 'let u,d;if(SH){const q=SH.shore(i);if(!q)break;u=q[0];d=q[1]}else if(i()<.62)'),
     ('p=.022*e', 'p=.008*e'),  # wiped glass stays clear about two minutes
     # A broken or negative brightness in one dot can turn the whole picture black on some phones, through the glow effect. Clean it first.

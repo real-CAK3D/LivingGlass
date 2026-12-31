@@ -2,6 +2,7 @@
 // The ground, soil, grass, flowers, trees, rocks and water are the original's own code, stood on a different shape.
 // The original weather keeps working because rain, snow, fog and lightning all read ctx.terrain, which is updated here.
 import { lawn } from './lawn.js';
+import { metreOf, soil, soilKey } from './soil.js';
 import { raiseHomes } from './homes.js';
 import { EARTH_HEAD, earthOf, earthy } from './earth.js';
 import { realForest, treesReady } from './trees.js';
@@ -142,14 +143,14 @@ const RED = (c, p, sn) => `if (dry > .5) { float L = dot(${c}, vec3(.3,.59,.11))
     float g1_ = wgNoise(vec2(s_ * 420., ${p}.y * 520. + ${p}.x * 90.)), g2_ = wgNoise(${p}.xz * 900. + ${p}.y * 300.), cr_ = 1. - smoothstep(0., .07, abs(wgNoise(vec2(s_ * 150., ${p}.y * 46.)) - .5)); hue *= (.74 + .3 * g1_ + .22 * g2_) * (1. - .3 * cr_); }
   ${c} = mix(mix((L * 1.5 + .035) * hue, ${c}, gr_), ${c}, ${sn}); }`;
 const PAINT = `
-  vec2 uvw = vTPos.xz / vec2(${W}., ${D}.) + .5; vec4 pc = texture2D(paintTex, uvw); float pa = pc.a, sn = snowCover(vTPos.xz, normalize(vTNrm));
+  float fwm = length(fwidth(vTPos)) / WG_M; vec2 uvw = vTPos.xz / vec2(${W}., ${D}.) + .5; vec4 pc = texture2D(paintTex, uvw); float pa = pc.a, sn = snowCover(vTPos.xz, normalize(vTNrm));
   ${RED('tS.albedo', 'vTPos', 'sn')}
   if (dry > .5) { vec3 n0 = normalize(vTNrm); tS.n = normalize(mix(n0, tS.n, smoothstep(.72, .95, dot(n0, tS.n)))); }   // no black seams where rock meets soil
   if (pa > .003) {
     float g1 = wgNoise(vTPos.xz * 95.), g2 = wgFbm(vTPos.xz * 5.), wetp = clamp(groundAt(vTPos.xz).y, 0., 1.), pond = smoothstep(.25, .5, pc.b - max(pc.r, pc.g));
     float pool = step(.75, pc.b) * step(pc.r, .3) * step(.6, pc.g);
     vec3 pcl = pow(pc.rgb, vec3(2.2)) * (.72 + .28 * g1 + .3 * g2) * (1. - .42 * wetp);
-    float crack = 1. - smoothstep(.0, .035, abs(wgNoise(vTPos.xz * 11. + 3.) - .5)); pcl *= 1. - .25 * crack * step(.55, g2 + .15);
+    float crack = 0.; pcl = soilOf(pcl, vTPos.xz, fwm);
     pcl = mix(pcl, vec3(.012,.05,.055) + .02 * g2, pond);
     pcl = mix(pcl, ${SNOW}, sn * (1. - plow * (1. - pond) * (.35 + .4 * wgNoise(vTPos.xz * 30.))));
     tS.albedo = mix(tS.albedo, pcl, pa); tS.rough = mix(tS.rough, mix(mix(.93, .42, wetp), .08, max(pond, pool) * (1. - sn)), pa);
@@ -248,7 +249,7 @@ export class Diorama {
     if (this.name === 'valley') this.leave(); else this.drop();
     this.name = desc.name; this.desc = desc; (window.__wgBird ||= { value: 1 }).value = clamp((desc.unit || .3) / .1, .22, 1); this.cars = []; this.tickers = []; this.trash = []; this.undo = [];
     this.lift = desc.lift ?? clamp(desc.unit * 1.2, .012, .05);       // how deep snow gets, in proportion to the scene
-    const group = this.group = new T.Group(); group.name = 'diorama'; S.add(group);
+    const group = this.group = new T.Group(); group.name = 'diorama'; group.userData.d = this; S.add(group);
     const had = new Map([...ctx.events.map].map(([k, v]) => [k, new Set(v)])), hands = new Set(ctx.input.handlers);
     this.undo.push(() => { for (const [k, v] of ctx.events.map) for (const f of [...v]) if (!had.get(k)?.has(f)) v.delete(f); ctx.input.handlers = ctx.input.handlers.filter(h => hands.has(h)); });
 
@@ -260,23 +261,24 @@ export class Diorama {
     const slope = (x, z) => { const a = height(x + .04, z) - height(x - .04, z), b = height(x, z + .04) - height(x, z - .04); return 1 - .08 / Math.hypot(a, .08, b); };
     const plant = (x, z, h, code, r) => { const rad = h * [.3, .5, .27, .56, .95, .95][code], y = height(x, z) - .012; return { x, y, z, height: h, radius: rad, kind: ['pine', 'broad', 'broad', 'blossom', 'bush', 'bush'][code], code, seed: Math.floor(r * 1e9), lean: r * 6.28, canopyY: y + h * (code ? .65 : .5) }; };
     const real = treesReady() && (desc.trees?.length || 0) < this.forestBudget / 170, own = real ? [] : desc.heroes || desc.trees?.slice(0, desc.unit > .015 ? 10 : 1) || [], rest = real ? [...(desc.heroes || []).filter(t => t[2] > .05), ...(desc.trees || [])] : desc.heroes ? desc.trees : desc.trees?.slice(own.length), heroes = (own.length ? own : [[0, 0, .02, 4, .5]]).map(t => plant(...t));   // these few bend and can be pulled one by one
-    K.shape = {
+    const m = metreOf(desc); K.shape = {
       height, ell: (x, z) => wetAt(x, z) ? .7 : 1 + far(x, z) / shoreW * .5, dry: far, plants: () => heroes, shore: r => desc.reeds === false || !edge.length ? null : edge[Math.floor(r() * edge.length)],
       rocks: () => (desc.rocks?.length ? desc.rocks : [[0, 0, .001]]).map(([x, z, r, moss = .3]) => ({ x, z, r, kind: 'rock', squash: .9, align: .4, waterY: wetAt(x, z) ? .1 : -10, moss })),
-      blades: s => { const k = desc.blade ?? 1; if (k !== 1) for (let i = 0; i < s.length; i += 4) { s[i] *= k; s[i + 1] *= Math.sqrt(k) * .9; } },
-      suit: (x, z, kind) => { if (kind !== 'grass' && kind !== 'flower' || Math.abs(x) > 5.95 || Math.abs(z) > 3.95 || far(x, z) < .03 || desc.turf !== undefined) return 0; const g = (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1) * smooth(.4, .14, slope(x, z)); return kind === 'grass' ? g : g * (desc.flowers ?? .5) * smooth(.2, .05, slope(x, z)); },
+      // flowers .2 to .45 m high with heads of 4 to 6 cm, reeds 1.1 to 2.6 m; grass itself is lawn.js's work
+      blades: (s, kind) => { const [h, w] = { flower: [4.2 * m, 1.1 * m], reed: [8 * m, 1.3 * m] }[kind] || [m, m]; for (let i = 0; i < s.length; i += 4) { s[i] *= h; s[i + 1] *= w; } },
+      key: '-' + m, small: f => f.replaceAll('aShape.y *', 'max(aShape.y, .00055 * distance(cameraPosition, aRoot.xyz)) *').replace('position.x * 0.0035', `position.x * max(${(m * .005).toFixed(6)}, .0005 * distance(cameraPosition, aRoot.xyz))`).replace('position.x * 0.009', `position.x * ${(m * .012).toFixed(6)}`).replace('float rad = 0.0105', `float rad = max(${(m * .014).toFixed(6)}, .0005 * distance(cameraPosition, aRoot.xyz))`).replace('float len = 0.06', `float len = ${(m * .15).toFixed(6)}`),
+      suit: (x, z, kind) => { if (kind !== 'grass' && kind !== 'flower' || Math.abs(x) > 5.95 || Math.abs(z) > 3.95 || far(x, z) < .03 || desc.turf !== undefined || kind === 'grass') return 0; const g = (1 - sheet.cover(x, z)) * (desc.grass ? desc.grass(x, z) : 1) * smooth(.4, .14, slope(x, z)); return g * (desc.flowers ?? .5) * smooth(.2, .05, slope(x, z)); },
     };
     this.bake(desc, H, false);
     // ground, soil and stones
     const land = new K.XE(ctx); ctx.modules.terrain = land; if (desc.finer) this.refine(land.mesh.geometry, desc); group.add(land.mesh, land.skirt, land.rockMesh); this.trash.push(land.masks.texture);
     if (desc.bare) { const m = land.masks; for (let j = 0; j < m.resZ; j++) for (let i = 0; i < m.resX; i++) { const q = j * m.resX + i; m.staticBare[q] = Math.max(m.staticBare[q], desc.bare(m._x(i), m._z(j))); } m.bare.set(m.staticBare); m._pack(); }
     this.lamps = this.lampSpots(desc); const light = this.lightSheet(desc);
-    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light); if (desc.turf) lawn(this, group, desc, sheet.texture, land.masks.texture);
+    const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
     const earth = earthOf(desc.name); if (earth) Object.assign(U, { earthTex: { value: earth.texture }, earthTile: { value: earth.tile } });
     // boulders seen close: hairline cracks that wander and fade in place of drawn lines, a rougher grain, and speckled lichen in place of patches
     const boulder = f => { for (const [a, b] of [['float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * step(0.35, fract(seed * 11.3));', 'float crack = (1.0 - smoothstep(0.0, 0.012, cr + abs(n2 - 0.5) * 0.05)) * step(0.55, fract(seed * 11.3)) * 0.5 * fine;'], ['vec3 col = base * (0.76 + 0.34 * n1 + 0.14 * (n2 - 0.5));', 'vec3 col = base * (0.62 + 0.44 * n1 + 0.34 * (n2 - 0.5) + 0.3 * (n3 - 0.5) * fine);'], ['smoothstep(0.66, 0.7, wgNoise3(sp * 16.0))', 'smoothstep(0.55, 0.78, wgNoise3(sp * 16.0) * 0.6 + n3 * 0.45) * 0.8'], ['(n2 - 0.5) * 0.004 + (n3 - 0.5) * 0.0015 * fine', '(n2 - 0.5) * 0.009 + (n3 - 0.5) * 0.0036 * fine']]) { if (!f.includes(a)) console.warn('boulder: not found', a.slice(0, 40)); f = f.replace(a, b); } return f; };
-    const plain = f => desc.fine ? f.replace('peb = tPebbles(p.xz, 26.0);', 'peb = vec3(0.);') : f;   // large pebbles look like craters when a scene is seen this close
-    wrap(land.mesh.material, earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d', s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + plain(lifted(s.fragmentShader)).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); });
+    wrap(land.mesh.material, (earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d') + soilKey(desc), s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + soil(lifted(s.fragmentShader), desc).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); });
     wrap(land.skirt.material, desc.rim ? '-d' + desc.rim : '-d', s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = lifted(s.fragmentShader).replace('diffuseColor.rgb = tS.albedo;', `float sn = step(vSSurf + .0005, vSPos.y);\n ${RED('tS.albedo', 'vSPos', 'sn')}\n ${desc.rim ? `{ float gn = smoothstep(.92, 1.12, tS.albedo.g / max(tS.albedo.r, .004)) * (1. - sn); tS.albedo = mix(tS.albedo, (dot(tS.albedo, vec3(.3, .59, .11)) + .02) * vec3(${desc.rim.map(v => v.toFixed(2))}), gn); }` : ''}\n diffuseColor.rgb = tS.albedo;`); });
     wrap(land.rockMesh.material, '-d', s => { Object.assign(s.uniforms, U); s.fragmentShader = HEAD + boulder(s.fragmentShader).replace('diffuseColor.rgb = tR.albedo;', `float sn = snowCover(vRPos.xz, normalize(vRNrm));\n ${RED('tR.albedo', 'vRPos', 'sn')}\n diffuseColor.rgb = tR.albedo;`); });
     // plants
@@ -296,7 +298,7 @@ export class Diorama {
     if (desc.homes?.length) raiseHomes(this, desc.homes, add);
     if (desc.roads?.length) this.traffic(desc, add);
     this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
-    desc.extras?.(group, this, add);
+    desc.extras?.(group, this, add); lawn(this, group, desc, sheet.texture, land.masks.texture);
     if (desc.inside) S.traverse(o => { if (/^life-(birds|insects|glow)/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // nothing flies about in somebody's room
     if (desc.unit < .06) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
     ctx.fields.clear();
@@ -343,7 +345,7 @@ export class Diorama {
   }
   crops(list) {                                                       // [x, z, height, dry 0-1]: rows of the original's grass blades
     const n = list.length, root = new Float32Array(n * 4), shape = new Float32Array(n * 4), tint = new Float32Array(n * 4), r = random(77);
-    list.forEach(([x, z, h, dryness], i) => { root.set([x, this.height(x, z) - .004, z, r()], i * 4); shape.set([h * (.8 + r() * .4), .016 + r() * .008, r() * 6.28, .1 + r() * .22], i * 4); tint.set([dryness, 0, 0, dryness ? .1 : .5], i * 4); });
+    list.forEach(([x, z, h, dryness], i) => { root.set([x, this.height(x, z) - .004, z, r()], i * 4); shape.set([h * (.8 + r() * .4), Math.min(.016 + r() * .008, h * (.05 + r() * .03)), r() * 6.28, .1 + r() * .22], i * 4); tint.set([dryness, 0, 0, dryness ? .1 : .5], i * 4); });
     const m = kit().aR(this.ctx, { root, shape, tint, count: n }, this.ctx.quality.pick(3, 4, 5)); m.frustumCulled = false; return m;
   }
   get forestBudget() { return this.ctx.quality.pick(420e3, 800e3, 1400e3); }
