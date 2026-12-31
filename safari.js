@@ -3,6 +3,7 @@
 import { Solid, clamp, hex } from './diorama.js';
 import { Throng, POSES } from './throng.js';
 import { outdoors } from './wild.js';
+import { pride } from './pride.js';
 
 const { sin, cos, PI, hypot, abs, atan2, max, min } = Math, TAU = PI * 2, DEG = 180 / PI, FLAT = [0, 0, 0];
 const FRONT = 1.65, REAR = -1.55, TRACK = .82, R = .41;                       // axles, half the distance between the wheels, tyre radius
@@ -121,6 +122,7 @@ const CREW = [
 
 /** the truck, driving up and down the trail. way(q): the point q along it; m: glass units for each metre; animals(): what there is to see */
 export function safari(d, group, { way, m, inside }) {
+  pride(d, group, { m, way });
   const T = d.T, truck = new T.Group(), pos = truck.position; truck.name = 'safari truck'; truck.scale.setScalar(m); group.add(truck);
   const e = { angle: CREW.map(() => 0), snap: CREW.map(() => 0) }, tall = 1.75, list = CREW.map((c, i) => {
     const act = 'safari' + i;
@@ -145,10 +147,10 @@ export function safari(d, group, { way, m, inside }) {
     const o = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { uNight: night }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uNight; varying vec2 vU; void main() { float a = 0.; for (int i = -1; i < 2; i += 2) { float z = vU.y * (.35 + vU.x) - float(i) * .22; a += exp(-z * z * 9.); } a *= smoothstep(0., .06, vU.x) * pow(1. - vU.x, 1.6) * smoothstep(1., .75, abs(vU.y)); gl_FragColor = vec4(vec3(1., .86, .6) * a * .16 * uNight, 1.); }', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.frustumCulled = false; o.renderOrder = 2; o.visible = false; group.add(o); return o; })();
 
   const M = new T.Matrix4(), W = new T.Matrix4(), Q = new T.Quaternion(), F = new T.Vector3(), U = new T.Vector3(), S = new T.Vector3(), E = new T.Euler(0, 0, 0, 'YXZ'), P = new T.Vector3(), ONE = new T.Vector3(1, 1, 1), eye = d.ctx.camera?.position, y = (x, z) => d.height(clamp(x, -5.95, 5.95), clamp(z, -3.95, 3.95));
-  let q = 3, v = 0, roll = 0, rest = 0, since = 20, clock = 0, look = 0, stale = 9, herd = null, was = null; const target = CREW.map(() => null), corners = [[FRONT, TRACK], [FRONT, -TRACK], [REAR, TRACK], [REAR, -TRACK]], lift = [0, 0, 0, 0];
+  let q = 3, v = 0, roll = 0, rest = 0, since = 20, clock = 0, look = 0, stale = 9, herd = null, known = -1, was = null; const target = CREW.map(() => null), corners = [[FRONT, TRACK], [FRONT, -TRACK], [REAR, TRACK], [REAR, -TRACK]], lift = [0, 0, 0, 0];
   M.makeRotationFromEuler(E.set(0, PI / 2, 0)); M.setPosition(-2.36 - .13, 1.02, .34); wheels.setMatrixAt(4, M);
   /** what each of them is looking at: one of the nearest animals, not all the same one */
-  const choose = () => { herd ||= d.cars.filter(a => a.h !== undefined && a.pos && a.pos !== pos); const near = herd.map(a => [hypot(a.x - pos.x, a.z - pos.z), a]).filter(a => a[0] < 3.4).sort((a, b) => a[0] - b[0]); CREW.forEach((c, i) => { target[i] = near[min(near.length - 1, Math.floor(Math.random() * min(4, near.length)))]?.[1] || null; e.snap[i] = i > 1 && target[i] && near[0][0] < 2.6 && Math.random() < (v < .05 ? .72 : .25) && night.value < .5 ? 1 : 0; }); return near[0]?.[0] ?? 9; };
+  const choose = () => { if (known !== d.cars.length) { known = d.cars.length; herd = d.cars.filter(a => a.h !== undefined && a.pos && a.pos !== pos); } const near = herd.map(a => [hypot(a.x - pos.x, a.z - pos.z), a]).filter(a => a[0] < 3.4).sort((a, b) => a[0] - b[0]); CREW.forEach((c, i) => { target[i] = near[min(near.length - 1, Math.floor(Math.random() * min(4, near.length)))]?.[1] || null; e.snap[i] = i > 1 && target[i] && near[0][0] < 2.6 && Math.random() < (v < .05 ? .72 : .25) && night.value < .5 ? 1 : 0; }); return near[0]?.[0] ?? 9; };
   let close = 9;
   const drive = dt => {
     dt = min(dt, .1); clock += dt; since += dt; if ((look -= dt) < 0) { look = 3.5 + Math.random() * 3; close = choose(); }
