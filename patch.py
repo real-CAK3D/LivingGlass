@@ -66,6 +66,18 @@ for old, new in [
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
+# Butterflies, dragonflies and fireflies too: window.__wgBug holds how big they are drawn.
+for old, new in [
+    ('\n  transformed *= iBug.w;', '\n  transformed *= iBug.w * uBug;'),
+    ('attribute vec4 iBug;', 'uniform float uBug;\nattribute vec4 iBug;'),
+    ('e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace(', 'e.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace('),
+    ('g.vertexShader=nw+g.vertexShader.replace(', 'g.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),g.vertexShader=nw+g.vertexShader.replace('),
+    ('uniform float uFireflies;', 'uniform float uFireflies;uniform float uBug;'),
+    ('size = 0.1 * (0.7 + aSeed.w * 0.6)', 'size = 0.1 * max(uBug, .12) * (0.7 + aSeed.w * 0.6)'),
+    ('uMotes:{value:0},uPointScale', 'uMotes:{value:0},uBug:window.__wgBug||(window.__wgBug={value:1}),uPointScale'),
+]:
+    assert s.count(old) == 1, (s.count(old), old)
+    s = s.replace(old, new)
 # The random pattern under the ground, snow, frost and leaves multiplied rounding errors. Phone chips round differently, so squares showed on lawns and glass there.
 # Whole numbers come out the same on every chip.
 MIX = 'n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }'
