@@ -93,8 +93,8 @@ export class Season {
     const { st } = this; if (!st.lanes.length) return;
     st.ride(schoolBus(), { key: 'school', name: 'School bus', say: 'On the morning or afternoon run', v: 7, n: 2, flash: [[2, .1, .05]], stop: [9, 4], up: 3.2 });
     st.ride(iceCreamTruck(), { key: 'icecream', name: 'Ice cream truck', say: 'You can almost hear the music', v: 3.6, n: 1, stop: [7, 7], up: 4 });
-    st.ride(st.model('garbage_truck', 7.6, bucketTruck), { key: 'trash', name: 'Garbage truck', say: 'Collecting the bins', v: 4, n: 1, flash: [[1.5, .7, .1]], stop: [5, 4], up: 3.1 });
-    st.ride(bucketTruck(), { key: 'utility', name: 'Power repair truck', say: 'Out fixing lines after the storm', v: 6, n: 1, flash: [[1.8, .9, .1]], stop: [8, 14], up: 2.7 });
+    st.ride(st.model('garbage_truck', 7.6, bucketTruck), { key: 'trash', name: 'Garbage truck', say: 'Collecting the bins', v: 4, n: 1, flash: [[1.5, .7, .1]], stop: [5, 4], lamp: 2.9, up: 2.45 });
+    st.ride(bucketTruck(), { key: 'utility', name: 'Power repair truck', say: 'Out fixing lines after the storm', v: 6, n: 1, flash: [[1.8, .9, .1]], stop: [8, 14], lamp: 1.2, up: 2.7 });
   }
   update(dt) {
     const { st, cal, o, k } = this, d = st.d, on = key => cal.on(key), t = st.clock, night = d.ctx.uniforms.uNight.value; if (!this.glow) return; const P = this.glow.geometry.attributes.position, C = this.glow.geometry.attributes.color; let n = 0; const dot = (x, y, z, r, g, b) => { if (n < this.most) { P.setXYZ(n, x, y, z); C.setXYZ(n++, r, g, b); } };
@@ -102,7 +102,7 @@ export class Season {
     for (const [key, list, mesh] of this.tools) { mesh.visible = list.some(p => p.size > .01); if (!mesh.visible) continue; list.forEach((p, i) => { const h = st.H * p.tall * Math.max(p.size, 1e-4), c = Math.cos(p.turn), s = Math.sin(p.turn), a = key === 'treat' ? 0 : key === 'mow' ? .42 : .34 + Math.sin(p.phase * 2) * .12; o.position.set(p.x + c * a * h, p.y + (key === 'treat' ? Math.abs(Math.sin(p.phase)) * 0 : key === 'shovel' ? Math.max(0, Math.sin(p.phase * 2 + 1)) * .12 * h : 0), p.z + s * a * h); o.rotation.set(0, -p.turn, key === 'treat' || key === 'mow' ? 0 : .32, 'YZX'); o.scale.setScalar(h); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); if (key === 'treat' && p.size > .5) dot(p.x + c * .2 * h - s * .16 * h, p.y + h * .36, p.z + s * .2 * h + c * .16 * h, .5 + night * .5, .24 + night * .2, .03); }); mesh.instanceMatrix.needsUpdate = true; }
     if (this.lamps && on('pumpkins') && night > .1) for (const [x, z, s] of this.lamps) { const f = night * (.75 + .25 * Math.sin(t * 9 + x * 40)); dot(x, d.height(x, z) + .3 * k * s, z, f, f * .5, f * .1); }
     if (on('sprinkler')) this.yards.slice(0, 14).forEach(([x, z, r]) => { const a = t * .8 + r * 6; for (let i = 0; i < 22; i++) { const u = (i / 22 + t * .9) % 1, R = u * 3.4 * k; dot(x + Math.cos(a - u * .35) * R, d.height(x, z) + (.15 + 5 * u * (1 - u)) * k * .9, z + Math.sin(a - u * .35) * R, .5, .62, .7); } });
-    for (const r of st.rides) if (r.live && r.flash && (!r.stop || r.hold > 0 || r.key !== 'school')) for (const f of r.flash) { const b = (t * 1.7 + r.s) % 1 < .5 ? 1 : .12; dot(r.pos.x, r.pos.y + (r.up - 1.5) * r.L * r.size, r.pos.z, f[0] * b, f[1] * b, f[2] * b); }
+    for (const r of st.rides) if (r.live && r.flash && (!r.stop || r.hold > 0 || r.key !== 'school')) for (const f of r.flash) { const b = (t * 1.7 + r.s) % 1 < .5 ? 1 : .12; const far = (r.lamp || 0) * r.L * r.size, way = r.drive.b; dot(r.pos.x + way.dx * far, r.pos.y + (r.up - 1.5) * r.L * r.size, r.pos.z + way.dz * far, f[0] * b, f[1] * b, f[2] * b); }
     this.glow.geometry.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true; this.glow.material.uniforms.high.value = d.ctx.renderer.getDrawingBufferSize(this.size).y;
   }
 }
