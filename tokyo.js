@@ -3,7 +3,7 @@ import { stored } from './stored.js';
 // Every shop and brand is made up. 1 unit is 20 metres.
 import { models } from './wild.js';
 import { W, D, Solid, clamp, lerp, smooth, random, hex, pick } from './diorama.js';
-import { board, measure, crowdKit, dressed, withKind, raise, traffic, folk, screenWall, streetLamps } from './times.js';
+import { board, measure, crowdKit, dressed, withKind, raise, traffic, folk, screenWall, streetLamps, foot } from './times.js';
 const U = .05, Y = .16, XN = -.4, ZA = .55, HN = .3, HA = .35, WALK = .24, RAIL = 3.7, DECK = Y + .42;
 const HALL = [-3.35, 1.72], GATE = [-3.35, 3.3], POND = [-1.95, 2.75];
 const FENCE = { x0: -5.94, x1: XN - HN - WALK, z0: ZA + HA + WALK, z1: 3.96 };
@@ -177,7 +177,7 @@ function alive(group, d, add, { towers, screens, props, posts, wires, signals, w
   }
   if (crowd) {
     const n = ZA - HA - .1, s = ZA + HA + .1, w = XN - HN - .1, e = XN + HN + .1;
-    const thick = { poster: .95, vending: .5, machine: .5, sakura: .45, lantern: 0, jfront: 0, jback: 0, torii: 0 }, piers = [-1, 1].flatMap(s => Array.from({ length: 19 }, (_, i) => -3.8 + i * .42).filter(z => Math.abs(z - ZA) >= HA + .1).map(z => [RAIL + s * .19, z, .72 * U])), inWay = [...piers, ...[...signals, ...walkers, ...posts].map(p => [p[0], p[1], .2 * U]), ...[-1, 1].map(k => [GATE[0] + k * .13, GATE[1], .25 * U]), ...Object.entries(props).flatMap(([n, l]) => thick[n] === 0 ? [] : l.map(p => [p[0], p[1], (thick[n] || .25) * U]))];
+    const thick = { poster: .95, vending: .5, machine: .5, sakura: .45, lantern: 0, jfront: 0, jback: 0, torii: 0 }, piers = [-1, 1].flatMap(s => Array.from({ length: 19 }, (_, i) => -3.8 + i * .42).filter(z => Math.abs(z - ZA) >= HA + .1).map(z => [RAIL + s * .19, z, .72 * U])), inWay = [...piers, ...signals.map(p => foot(p, .2, .1, .25)), ...posts.map(p => foot(p, 0, -.72, .25)), ...walkers.map(p => [p[0], p[1], .2 * U]), ...[-1, 1].map(k => [GATE[0] + k * .13, GATE[1], .25 * U]), ...Object.entries(props).flatMap(([n, l]) => thick[n] === 0 ? [] : l.map(p => [p[0], p[1], (thick[n] || .25) * U]))];
     const town = { U, Y, crossing, green, may: () => 'walk', left: 10, stay: .2, posts: inWay, paths: [[[[-6.1, n], [6.1, n]], 5, .07], [[[-6.1, s], [6.1, s]], 4, .07], [[[w, -4.1], [w, 4.1]], 3, .07], [[[e, -4.1], [e, 4.1]], 3, .07], [[[-6.1, n], [w, n], [e, s], [e, 4.1]], 5, .08], [[[6.1, n], [e, n], [w, s], [w, 4.1]], 5, .08], [[[.2, 3.7], [6.1, 3.7]], 2.5, .13], [[[GATE[0], 4.1], [GATE[0], HALL[1] + .48]], .9, .07], [[[-6.1, -1.18], [-1.06, -1.18], [-.9, -1.5], [6.1, -1.5]], 1.2, .15]],
       stand: (q, i, list, r, again) => { const p = [[w - .1, n - .06], [e + .1, n - .06], [w - .1, s + .06], [e + .1, s + .06]][i % 4]; if (i % 6 === 5) { q.x = GATE[0] + (r() - .5) * (.3 + again * .01); q.z = HALL[1] + .46 + r() * (.12 + again * .006); q.turn = Math.PI; } else if (i % 6 === 4) { q.x = .4 + r() * 2.8; q.z = 3.53 + r() * .06; q.turn = r() * 6; } else { q.x = p[0] + (r() - .5) * (.3 + again * .01); q.z = p[1] + (r() - .5) * .14; q.turn = Math.atan2(XN - q.x, ZA - q.z) + (r() - .5); } } };
     people = folk(d, crowd, glow, many, set, rnd, town);
