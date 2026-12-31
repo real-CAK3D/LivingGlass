@@ -18,6 +18,9 @@ function deep(a, ahl, ahw, b, bhl, bhw) {
   return Math.min(p, q, r, t);
 }
 
+/** units per metre for vehicles: the scale the scene draws its people in (desc.metre, where it is larger than the map scale), but never so large that a bus of 2.55 m no longer fits the narrowest lane */
+export const carMetre = (desc, roads) => { const u = desc.unit; if (!(desc.metre > u)) return u; const lane = Math.min(...roads.filter(r => r.w).map(r => r.w / 2)); return Math.max(u, Math.min(desc.metre, lane / 2.7)); };
+
 /** how deep two boxes { x, z, turn, w, d } on the ground are in each other. turn is a model's own turn */
 const A = {}, B = {}, boxed = (o, q) => { o.x = q.x; o.z = q.z; o.dx = Math.cos(q.turn); o.dz = -Math.sin(q.turn); return o; };
 export const within = (p, q) => deep(boxed(A, p), p.w / 2, p.d / 2, boxed(B, q), q.w / 2, q.d / 2);

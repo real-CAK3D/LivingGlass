@@ -7,7 +7,7 @@ import { EARTH_HEAD, earthOf, earthy } from './earth.js';
 import { realForest, treesReady } from './trees.js';
 import { lily } from './pond.js';
 import { Prints } from './prints.js';
-import { Wanderer } from './road.js';
+import { Wanderer, carMetre } from './road.js';
 export const W = 12, D = 8, SEA = .1;
 const RX = 384, RZ = 256, GX = 481, GZ = 321;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, f) => a + (b - a) * f;
@@ -434,10 +434,10 @@ export class Diorama {
   }
   traffic(desc, add) {
     if (desc.ownTraffic) return;
-    const T = this.T, m = desc.unit, rnd = random(7), ways = desc.roads.filter(r => r.cars).map(r => { let n = 0; const s = r.pts.map((p, i) => i ? n += Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0); return { ...r, s, len: n }; }).filter(r => r.len > .5);
-    if (m > .006 && this.lamps.length) { const post = new Solid(), k = m > .025 ? .4 : m > .012 ? .65 : 1; post.tube(0, 0, 0, .035 * k, .025 * k, 1, hex(0x3a3d40), 7); post.tube(0, .985, 0, .075 * k, .03 * k, .035 * k, hex(0x3a3d40), 8); post.tube(0, 1 - .07 * k, 0, .045 * k, .06 * k, .055 * k, hex(0xffcf8a), 8, -2); this.repeat(post, this.lamps.slice(0, 500).map(([x, z]) => [x, this.height(x, z), z, (m > .025 ? 5.2 : 6.5) * m * (desc.tall || 1)]), add); }
+    const T = this.T, rnd = random(7), ways = desc.roads.filter(r => r.cars).map(r => { let n = 0; const s = r.pts.map((p, i) => i ? n += Math.hypot(p[0] - r.pts[i - 1][0], p[1] - r.pts[i - 1][1]) : 0); return { ...r, s, len: n }; }).filter(r => r.len > .5);
+    let m = desc.unit; if (m > .006 && this.lamps.length) { const post = new Solid(), k = m > .025 ? .4 : m > .012 ? .65 : 1; post.tube(0, 0, 0, .035 * k, .025 * k, 1, hex(0x3a3d40), 7); post.tube(0, .985, 0, .075 * k, .03 * k, .035 * k, hex(0x3a3d40), 8); post.tube(0, 1 - .07 * k, 0, .045 * k, .06 * k, .055 * k, hex(0xffcf8a), 8, -2); this.repeat(post, this.lamps.slice(0, 500).map(([x, z]) => [x, this.height(x, z), z, (m > .025 ? 5.2 : 6.5) * m * (desc.tall || 1)]), add); }
     if (!ways.length && !desc.parked?.length) return;
-    const total = ways.reduce((n, r) => n + r.len, 0), count = ways.length ? Math.round(clamp(total * .8, 4, 60)) : 0, L = Math.max(4.6 * m, .055);
+    m = carMetre(desc, ways); const total = ways.reduce((n, r) => n + r.len, 0), count = ways.length ? Math.round(clamp(total * .8, 4, 60)) : 0, L = Math.max(4.6 * m, .055);
     const car = new Solid(), dark = hex(0x14181b), Q = (x0, x1, y0, X0, X1, y1, b, B, col, top) => { const P = (x, y, z) => [x, y, z]; car.quad(P(x0, y0, b), P(x1, y0, b), P(X1, y1, B), P(X0, y1, B), col); car.quad(P(x1, y0, -b), P(x0, y0, -b), P(X0, y1, -B), P(X1, y1, -B), col); car.quad(P(x1, y0, b), P(x1, y0, -b), P(X1, y1, -B), P(X1, y1, B), col); car.quad(P(x0, y0, -b), P(x0, y0, b), P(X0, y1, B), P(X0, y1, -B), col); car.quad(P(X0, y1, B), P(X1, y1, B), P(X1, y1, -B), P(X0, y1, -B), top); };
     Q(-.5, .5, .06, -.49, .49, .2, .19, .2, [1, 1, 1], [1, 1, 1]); Q(-.49, .49, .2, -.46, .45, .25, .2, .18, [1, 1, 1], [1, 1, 1]); Q(-.36, .24, .25, -.24, .08, .37, .175, .145, dark, [1, 1, 1]);
     for (const x of [-.31, .31]) for (const z of [-.17, .17]) car.box(x, 0, z, .17, .15, .07, hex(0x0c0c0d));

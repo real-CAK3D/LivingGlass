@@ -5,7 +5,7 @@ import { Lives } from './lives.js';
 import { Solid, clamp, lerp, hex, pick, random, joint } from './diorama.js';
 import { Calendar, Season } from './events.js';
 import { GAITS } from './prints.js';
-import { Wanderer, roadOf } from './road.js';
+import { Wanderer, roadOf, carMetre } from './road.js';
 
 const SHIRTS = [0x8c2f28, 0x2f4f78, 0xd9d4c8, 0x3c5a40, 0xc79a3a, 0x5b4470, 0x2b2e33, 0xb85c38, 0x6f8fa8, 0xe0b8a8].map(hex), PANTS = [0x2c3a52, 0x23262b, 0x6a5b46, 0x4a5560, 0x8b8272].map(hex), SKIN = [0xf0c8a4, 0xd9a276, 0xa8713f, 0x7a4a28, 0x563018].map(hex), COATS = [0x1f2f4a, 0x3a3d42, 0x5e2a28, 0x2f4638, 0x6b563a, 0x8a8f96].map(hex);
 const DOGS = [0x8a5a2c, 0x2a2420, 0xd8c39a, 0xe8e4da, 0x6a4a34].map(hex), WHITE = [1, 1, 1];
@@ -63,7 +63,7 @@ export class Streets {
   }
   snowmen(yards) { if (!yards.length || !this.skin) return; const s = new Solid(), snow = [.86, .9, .96], coal = [.02, .02, .02], ball = (y, r) => { s.tube(0, y - r, 0, r * .55, r, r * .75, snow, 10); s.tube(0, y - r * .25, 0, r, r * .92, r * .5, snow, 10); s.tube(0, y + r * .25, 0, r * .92, r * .45, r * .7, snow, 10); }; ball(.25, .27); ball(.63, .19); ball(.92, .13); s.tube(0, 1.02, 0, .15, .15, .02, coal, 10); s.tube(0, 1.04, 0, .1, .1, .13, coal, 10); s.box(.16, .91, 0, .12, .025, .025, hex(0xe8742a)); for (const z of [-.05, .05]) s.box(.12, .96, z, .02, .025, .025, coal); for (const z of [-1, 1]) s.box(0, .68, z * .3, .02, .02, .28, hex(0x4a3421)); this.yards = yards; this.men = new this.T.InstancedMesh(s.geometry(), this.skin, yards.length); this.men.castShadow = true; this.men.frustumCulled = false; this.men.visible = false; this.group.add(this.men); }
   vehicles() {
-    const m = this.desc.unit, d = this.d, dark = hex(0x12161a), wheel = (s, x, z, r = .1) => s.tube(x, 0, z, r, r, r * 1.7, hex(0x0c0c0d), 8), L = Math.max(m, .012), add = s => { const o = new this.T.Mesh(s.geometry(), d.solid); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; this.group.add(o); return o; };
+    const m = carMetre(this.desc, this.lanes), d = this.d, dark = hex(0x12161a), wheel = (s, x, z, r = .1) => s.tube(x, 0, z, r, r, r * 1.7, hex(0x0c0c0d), 8), L = Math.max(m, .012), add = s => { const o = new this.T.Mesh(s.geometry(), d.solid); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; this.group.add(o); return o; };
     const lights = (s, x, h, w) => { for (const z of [-w, w]) { s.box(x, h, z, .06, .18, .22, hex(0xfff2d0), 0, -2); s.box(-x, h, z, .06, .18, .18, hex(0xc01810), 0, -2); } };
     if (this.lanes.length) {
       const bus = new Solid(); bus.box(0, .45, 0, 11, 2.6, 2.5, hex(0xdfe3e4)); bus.box(0, 1.5, 0, 10.8, 1, 2.54, dark); bus.box(0, .6, 0, 11.04, .4, 2.55, hex(0x1d6a8c)); lights(bus, 5.52, .8, .9); for (const x of [-3.4, 3.4]) for (const z of [-1.05, 1.05]) wheel(bus, x, z, .45);
