@@ -121,6 +121,8 @@ export class Road {
       if (g0 <= b.hw + r && f0 >= -b.hl - r && f0 <= reach && (g >= g0 || f0 > b.hl + r && f >= f0)) continue; this.blocker = b; return false;
     } return true;
   }
+  /** is there a vehicle at (x, z), or closer to it than r? */
+  over(x, z, r) { for (const b of this.list) { if (!b.on) continue; const X = x - b.x, Z = z - b.z; if (Math.abs(X * b.dx + Z * b.dz) < b.hl + r && Math.abs(X * b.dz - Z * b.dx) < b.hw + r) return true; } return false; }
   /** someone who cannot go on because of a vehicle that stands there steps aside, out of its way */
   aside(q, far) { const b = this.blocker; if (!b || b.v > .1 * b.top) return false; const s = (q.x - b.x) * b.dz - (q.z - b.z) * b.dx < 0 ? -far : far; q.x += b.dz * s; q.z -= b.dx * s; return true; }
 }
