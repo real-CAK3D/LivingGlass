@@ -54,16 +54,20 @@ export class Crossings {
 /** Corners without lights: a car drives in only when nobody else's way through it crosses its own, and when there is room to leave again. So nobody ever gets stuck in the middle, and nobody has to be taken away */
 export class Junctions {
   /** spots: [x, z, half the size of the corner] */
-  constructor(spots, zebra) { this.zebra = zebra; this.list = spots.map(([x, z, r]) => ({ x, z, rect: { x, z, turn: 0, w: r * 2, d: r * 2 }, inside: new Map() })); this.meets = new Map(); this.p = {}; }
+  constructor(spots, zebra) { this.patience = 8; this.zebra = zebra; this.list = spots.map(([x, z, r]) => ({ x, z, rect: { x, z, turn: 0, w: r * 2, d: r * 2 }, inside: new Map() })); this.meets = new Map(); this.p = {}; }
   loop(l, c) {
     const key = c.hl.toFixed(3); l.turns ||= {}; if (l.turns[key]) return; const L = l.L, zebra = l.zebra[key];
     // whoever waits for a corner waits in front of the crossing before it, if there is one; and a crossing right behind the corner belongs to the way through
     l.turns[key] = passes(l, c, this.list).map(([i, s0, long]) => { const q = { i, s0, long, key: `${i}/${s0.toFixed(2)}/${key}/${l.L.toFixed(3)}`, before: 0, behind: [], l, hl: c.hl, hw: c.hw }; for (const [k, z0, zl] of zebra) { const lead = (s0 - z0 + L) % L, after = (z0 - s0 + L) % L; if (lead < .6 && lead > 0 && zl > lead - .08) q.before = Math.max(q.before, lead); else if (after < long + .08) { q.behind.push(k); q.long = Math.max(q.long, after + zl); } } return q; });
   }
-  /** do two ways through the same corner touch? */
-  cross(a, b) {
-    if (a.l === b.l && a.s0 === b.s0) return false; const key = a.key < b.key ? a.key + '|' + b.key : b.key + '|' + a.key; let v = this.meets.get(key); if (v !== undefined) return v;
-    const sweep = q => { const out = []; for (let s = 0; s <= q.long; s += .03) { const o = {}; q.l.pose((q.s0 + s) % q.l.L, o); out.push(boxed(o, { hl: q.hl + .03, hw: q.hw + .01 })); } return out; }, A = sweep(a), B = sweep(b); v = A.some(p => B.some(o => Math.hypot(p.x - o.x, p.z - o.z) < a.hl + b.hl + .1 && within(p, o) > 0)); this.meets.set(key, v); return v;
+  /** do two ways through the same corner touch? With c, the car that is on way b already: does it still have a part of that before it? Once its tail is past the other way, that way is free */
+  cross(a, b, c) {
+    if (a.l === b.l && a.s0 === b.s0) return false; const first = a.key < b.key, key = first ? a.key + '|' + b.key : b.key + '|' + a.key; let v = this.meets.get(key);
+    if (v === undefined) {
+      const sweep = q => { const out = []; for (let s = 0; s <= q.long; s += .03) { const o = {}; q.l.pose((q.s0 + s) % q.l.L, o); out.push(boxed(o, { hl: q.hl + .03, hw: q.hw + .01 })); } return out; }, A = sweep(a), B = sweep(b), last = [-1, -1];
+      A.forEach((p, i) => B.forEach((o, j) => { if ((i > last[0] || j > last[1]) && Math.hypot(p.x - o.x, p.z - o.z) < a.hl + b.hl + .1 && within(p, o) > 0) { last[0] = Math.max(last[0], i); last[1] = Math.max(last[1], j); } })); v = last[0] < 0 ? false : (first ? last : last.reverse()).map(k => (k + 1) * .03); this.meets.set(key, v);
+    }
+    if (!v || !c) return !!v; const L = c.l.L, into = (c.s - b.s0 + L) % L; return into > b.long || into <= v[first ? 1 : 0];   // not in it yet, or not past it yet
   }
   ways(c) { return c.way_ ||= c.l.turns[c.hl.toFixed(3)]; }
   /** the corner a car is in, or the next one and how far it still is to the line */
@@ -72,13 +76,13 @@ export class Junctions {
   after(c, q) { if (q.next === undefined) { const L = c.l.L; q.next = null; for (const p of this.ways(c)) { const to = (p.s0 - q.s0 + L) % L; if (p !== q && to > 0 && to < q.long) q.next = p; } } return q.next; }
   /** is there room behind the corner? A car that stands there leaves none */
   room(c, q, cars) { const p = this.p, L = c.l.L; for (const f of [.04, .5]) { c.l.pose((q.s0 + q.long + f * c.hl) % L, p); const b = boxed(p, { hl: c.hl + .03, hw: c.hw }); for (const o of cars) if (o !== c && o.on && o.v < .35 * o.top && Math.abs(o.x - b.x) < 1 && Math.abs(o.z - b.z) < 1 && within(b, boxed(o, o)) > 0) return false; } return q.behind.every(k => { const z = this.zebra.list[k]; return z.state === OPEN && !(z.want && z.t > (z.due ? 19 : 8)); }); }
-  tick(cars) {
+  tick(cars, dt = .016) {
     for (const c of cars) { c.hold = 1e9; if (!c.on) { if (c.turn) { this.list[c.turn.i].inside.delete(c); c.turn = null; } if (c.then) { this.list[c.then.i].inside.delete(c); c.then = null; } continue; } const [q, far, inside] = this.next(c); c.near_ = q; c.far_ = far; if (c.turn && c.turn !== q) { this.list[c.turn.i].inside.delete(c); c.turn = null; } if (c.then && c.then === q && !c.turn) { c.turn = q; c.then = null; } if (inside && !c.turn) { c.turn = q; this.list[q.i].inside.set(c, q); } }
     // first come, first served; whoever has waited long keeps the later ones out
     for (const J of this.list) J.claim = null;
     for (const c of [...cars].sort((a, b) => (b.queue || 0) - (a.queue || 0))) {
-      if (!c.on || c.turn) { c.queue = 0; continue; } const q = c.near_, far = c.far_, need = c.v * c.v / (2 * c.brake) * 1.4 + .09; if (far > need) { c.queue = 0; c.hold = far - .012; continue; } c.queue = (c.queue || 0) + 1;
-      const J = this.list[q.i]; const next = this.after(c, q); let free = true; for (const w of J.inside.values()) if (this.cross(q, w)) { free = false; break; } if (free && next) for (const w of this.list[next.i].inside.values()) if (this.cross(next, w)) { free = false; break; } if (free && J.claim && this.cross(q, J.claim)) free = false; const long = c.queue > 120; if (long) for (const k of q.behind) this.zebra.list[k].due = true; if (free && this.room(c, next || q, cars)) { c.turn = q; J.inside.set(c, q); if (next) { c.then = next; this.list[next.i].inside.set(c, next); } c.queue = 0; } else { c.hold = Math.max(0, far - .012); if (long) J.claim ||= q; }
+      if (!c.on || c.turn) { c.queue = 0; continue; } const q = c.near_, far = c.far_, need = c.v * c.v / (2 * c.brake) * 1.4 + .09; if (far > need) { c.queue = 0; c.hold = far - .012; continue; } c.queue = (c.queue || 0) + dt;
+      const J = this.list[q.i]; const next = this.after(c, q); let free = true; for (const [o, w] of J.inside) if (this.cross(q, w, o)) { free = false; break; } if (free && next) for (const [o, w] of this.list[next.i].inside) if (this.cross(next, w, o)) { free = false; break; } if (free && J.claim && this.cross(q, J.claim)) free = false; const long = c.queue > this.patience; if (long) for (const k of q.behind) this.zebra.list[k].due = true; if (free && this.room(c, next || q, cars)) { c.turn = q; J.inside.set(c, q); if (next) { c.then = next; this.list[next.i].inside.set(c, next); } c.queue = 0; } else { c.hold = Math.max(0, far - .012); if (long) J.claim ||= q; }
     }
   }
   cap(c) { return c.hold < 1.2 ? c.hold : 1e9; }

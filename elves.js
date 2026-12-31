@@ -52,8 +52,8 @@ vec3 spin(vec3 p, vec3 o, float a, bool dir) { if (!dir) p -= o; float c = cos(a
 vec3 tilt(vec3 p, vec3 o, float a, bool dir) { if (!dir) p -= o; float c = cos(a), s = sin(a); p.xy = vec2(p.x * c - p.y * s, p.x * s + p.y * c); return dir ? p : p + o; }
 vec3 yaw(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
 // beat: the clock of the steps, how fast (0 to 1), the pose, a slow clock
-vec3 pose(vec3 p, vec3 rest, bool dir) {
-  float L = part.x, k = beat.z, t = beat.w, go = beat.y, side = rest.x < 0. ? -1. : 1., st = beat.x + (side < 0. ? 3.14159 : 0.);
+vec3 posed(vec3 p, vec3 rest, bool dir, float k) {
+  float L = part.x, t = beat.w, go = beat.y, side = rest.x < 0. ? -1. : 1., st = beat.x + (side < 0. ? 3.14159 : 0.);
   if (L > .5 && L < 2.5) { vec3 hip = vec3(side * .066, .3, 0.); float a = -sin(st) * .62 * go; float knee = max(0., -cos(st)) * .8 * go; if (k > 3.5 && k < 4.5) { float u = smoothstep(-.1, .9, sin(st)); a = mix(-.46, .62, u); knee = mix(.78, .22, u); } if (k > 6.5 && k < 7.5) { a = -1.45; knee = 1.3; } if (rest.y < .17) p = spin(p, vec3(side * .066, .17, 0.), knee, dir); p = spin(p, hip, a, dir); }
   else if (L > 2.5 && L < 4.5) { vec3 sh = vec3(side * .11, .58, 0.); float a = sin(st) * .6 * go + .04 * sin(t * 1.3), out_ = side * .1, el = -.25 - .3 * go;
     if (k > .5 && k < 1.5 && side > 0.) { a = 0.; out_ = 2.45 + .32 * sin(t * 7.); el = 0.; }
@@ -68,6 +68,8 @@ vec3 pose(vec3 p, vec3 rest, bool dir) {
   float lean = .07 * go + (k > 3.5 && k < 4.5 ? .34 : 0.) + (k > 5.5 && k < 6.5 ? .22 + .12 * sin(t * 2.6) : 0.); if (L < .5 || L > 2.5) p = spin(p, vec3(0., .3, 0.), lean, dir);
   if (!dir) { p.y += abs(sin(beat.x)) * .022 * go * (k > 3.5 && k < 4.5 ? 0. : 1.); if (k > 4.5 && k < 5.5) p.y += .09 * abs(sin(t * 5.)); if (k > 6.5 && k < 7.5) p.y -= .16; if (k > 3.5 && k < 4.5) p.y += .006; if (part.z > 8.5) { if (k < 3.5 || k > 4.5) p = vec3(0., .5, 0.); } else if (part.z > .5 && abs(part.z - 1. - floor(capC.w + .5)) > .5) p = vec3(0., .5, 0.); }
   return p; }
+// from one pose into the next: beat.z holds the new pose, ten times the old one, and how far it is, in fiftieths
+vec3 pose(vec3 p, vec3 rest, bool dir) { float z = beat.z + .01, w = floor(z / 100.) / 50.; z = mod(z, 100.); float to = floor(mod(z, 10.)); vec3 b = posed(p, rest, dir, to); return w > .985 ? b : mix(posed(p, rest, dir, floor(z / 10.)), b, w); }
 `;
 const TINT = `#include <color_vertex>
  vColor.rgb = color; { float w = part.y; if (w > .5) vColor.rgb *= w < 1.5 ? coatC.rgb : w < 2.5 ? capC.rgb : w < 3.5 ? skinC : hairC; }`;
@@ -77,7 +79,7 @@ export class Elves {
   constructor(group, d, list, light) {
     const { T } = d, n = list.length, rnd = random(77), near = elfBody(T), g = elfBody(T, true), A = (name, k) => { const a = new T.InstancedBufferAttribute(new Float32Array(n * k), k); g.setAttribute(name, a); near.setAttribute(name, a); return a; };
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: T.DoubleSide }), lift = s => { s.vertexShader = MOVE + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pose(normal, position, true);').replace('#include <begin_vertex>', 'vec3 transformed = pose(position, position, false);').replace('#include <color_vertex>', TINT); };
-    m.onBeforeCompile = lift; m.customProgramCacheKey = () => 'elves1'; lamplit(d, m, light); const deep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); deep.onBeforeCompile = s => { s.vertexShader = MOVE + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = pose(position, position, false);'); }; deep.customProgramCacheKey = () => 'elves1deep';
+    m.onBeforeCompile = lift; m.customProgramCacheKey = () => 'elves2'; lamplit(d, m, light); const deep = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); deep.onBeforeCompile = s => { s.vertexShader = MOVE + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = pose(position, position, false);'); }; deep.customProgramCacheKey = () => 'elves2deep';
     const o = new T.InstancedMesh(g, m, n); o.customDepthMaterial = deep; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.instanceMatrix.setUsage(35048); o.name = 'elves'; group.add(o);
     const coat = A('coatC', 4), cap = A('capC', 4), skin = A('skinC', 3), hair = A('hairC', 3); this.beat = A('beat', 4); this.beat.setUsage(35048); o.addEventListener('dispose', () => { g.dispose(); near.dispose(); }); Object.assign(this, { list, o, time: 0, far: g, near, eye: d.ctx?.camera });
     list.forEach((q, i) => { const c = q.coat ?? (i * 5 + (rnd() * 2 | 0)) % COATS.length, look = q.look ?? [0, 1, 3, 1, 0, 3, 2][i % 7]; let old = look === 0 && rnd() < .6; coat.setXYZW(i, ...COATS[c], rnd()); cap.setXYZW(i, ...CAPS[c], look); skin.setXYZ(i, ...SKIN[(i * 7 + (rnd() * 3 | 0)) % SKIN.length]); hair.setXYZ(i, ...HAIR[old ? 4 : (i * 3 + (rnd() * 2 | 0)) % 4]); q.beat = rnd() * TAU; q.slow = rnd() * 40; q.tall ??= .166 * (.9 + rnd() * .18); q.pose ??= 0; q.go ??= 0; q.pace = 0; });
@@ -85,7 +87,7 @@ export class Elves {
   /** after everybody has been moved */
   tick(dt) {
     const M = this.o.instanceMatrix.array, B = this.beat.array, L = this.list, e = this.eye?.position; let close = 99; this.time += dt;
-    for (let i = 0; i < L.length; i++) { const q = L[i]; if (e) close = Math.min(close, (q.x - e.x) ** 2 + (q.y - e.y) ** 2 + (q.z - e.z) ** 2); const k = q.tall, c = cos(q.turn) * k, s = sin(q.turn) * k, j = i * 16; q.pace += ((q.go ? 1 : 0) - q.pace) * Math.min(1, dt * 7); q.beat += dt * (q.pose === POSE.skate ? 3.2 : 9.5) * (q.quick || 1) * q.pace; q.slow += dt; M[j] = c; M[j + 1] = 0; M[j + 2] = -s; M[j + 3] = 0; M[j + 4] = 0; M[j + 5] = k; M[j + 6] = 0; M[j + 7] = 0; M[j + 8] = s; M[j + 9] = 0; M[j + 10] = c; M[j + 11] = 0; M[j + 12] = q.x; M[j + 13] = q.y; M[j + 14] = q.z; M[j + 15] = 1; B[i * 4] = q.beat; B[i * 4 + 1] = q.pace; B[i * 4 + 2] = q.pose; B[i * 4 + 3] = q.slow; }
+    for (let i = 0; i < L.length; i++) { const q = L[i]; if (e) close = Math.min(close, (q.x - e.x) ** 2 + (q.y - e.y) ** 2 + (q.z - e.z) ** 2); const k = q.tall, c = cos(q.turn) * k, s = sin(q.turn) * k, j = i * 16; q.pace += ((q.go ? 1 : 0) - q.pace) * Math.min(1, dt * 7); q.beat += dt * (q.pose === POSE.skate ? 3.2 : 9.5) * (q.quick || 1) * q.pace; q.slow += dt; M[j] = c; M[j + 1] = 0; M[j + 2] = -s; M[j + 3] = 0; M[j + 4] = 0; M[j + 5] = k; M[j + 6] = 0; M[j + 7] = 0; M[j + 8] = s; M[j + 9] = 0; M[j + 10] = c; M[j + 11] = 0; M[j + 12] = q.x; M[j + 13] = q.y; M[j + 14] = q.z; M[j + 15] = 1; B[i * 4] = q.beat; B[i * 4 + 1] = q.pace; if (q.pose !== q.posed) { q.was = q.posed ?? q.pose; q.posed = q.pose; q.turned = 0; } q.turned = Math.min(1, (q.turned ?? 1) + dt * 3.6); B[i * 4 + 2] = q.pose + q.was * 10 + Math.round(q.turned * q.turned * (3 - 2 * q.turned) * 50) * 100; B[i * 4 + 3] = q.slow; }
     this.o.geometry = close < (this.o.geometry === this.near ? 4 : 3.2) ? this.near : this.far; this.o.instanceMatrix.needsUpdate = this.beat.needsUpdate = true;
   }
 }
