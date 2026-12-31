@@ -166,7 +166,7 @@ const relight = () => {                                               // overcas
 let held = 0, heldAt = 0;
 const skyTime = () => { if (at === null) return Date.now(); if (held !== target.t) { held = target.t; heldAt = performance.now(); } return target.t * 1000 + performance.now() - heldAt; };
 const sky3 = new Sky(ctx, { at: () => live() ? place : null, time: skyTime, cover: () => live() ? target.cover / 100 : 0 });
-const planes = new Planes(ctx, { at: () => live() && at === null ? place : null }); planes.on = store.get('planes', true);
+const planes = new Planes(ctx, { at: () => live() && at === null ? place : null, summit: () => glass.desc?.summit || 0, unit: () => glass.desc?.name === 'area' ? glass.desc.unit : 0 }); planes.on = store.get('planes', true);
 const lampLight = () => { world.timeOfDay = .5; relight(); const lamp = glass.desc?.lamp; if (lamp) { world.lightColor.setRGB(...lamp.tint); } world.sunDir.set(.3, .6, .75).normalize(); world.moonDir.set(-.2, .95, .24).normalize(); world.sunPosition.set(0, 900, 0); world.moonPosition.set(0, 900, 0); world.golden = 0; world.lightIntensity *= .8; if (lamp) { world.lightDir.set(...lamp.dir).normalize(); world.lightIntensity *= lamp.bright; world.ambientIntensity *= lamp.fill; } const deep = glass.desc?.deep; if (deep) { world.lightIntensity *= deep; world.ambientIntensity *= deep * 1.6; world.skyColor.setRGB(.25, .5, .75); world.groundColor.setRGB(.05, .1, .14); } };
 world._updateLight = () => terra ? terra.light(world, relight) : indoor ? lampLight() : sky3.light(world, relight);                // the sun and moon stand where they really are
 wind.update = dt => {

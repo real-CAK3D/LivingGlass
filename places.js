@@ -30,7 +30,7 @@ export function strokeRoads(g, w, h, roads) {
   for (const r of roads) if (r.walk) line(r, r.w * 1.45, '#aaa69c');
   for (const r of roads) if (r.curb) line(r, r.w * 1.07, '#a5a198');
   for (const r of roads) line(r, r.w, r.color || '#4b4c4e');
-  for (const r of roads) if (r.stripe && r.w * w / W > 7) line(r, r.w * .035, '#d9b24a', [r.w * w / W * .7, r.w * w / W * .5]);
+  for (const r of roads) if (r.stripe && r.w * w / W > 7) for (const pts of r.marks || [r.pts]) line({ pts }, r.w * .035, r.line || '#d9b24a', [r.w * w / W * .7, r.w * w / W * .5]);
 }
 export function house(s, o, y, h, m, rnd, homes, like = {}) { const real = homes && homeFor(o, y - .012, m, rnd, { loose: true, ...like }); if (real) return homes.push(real); const rise = Math.min(o.d * .36, h * .55); s.gable(o, y - .03, y + h - rise, rise, pick(WALLS, rnd()), pick(ROOFS, rnd()), m * 1.25, 1 + rnd() * 90, rnd() < .7 ? (rnd() < .5 ? 1 : -1) : 0); }
 export const box = (x, z, w, d, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + (a * c - b * s) / 2, z + (a * s + b * c) / 2]); };

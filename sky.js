@@ -139,7 +139,7 @@ export class Sky {
 
 // ---------- aircraft ----------
 const KM = .228, REACH = 24;                                         // glass units per km: the sky in the glass is about 50 km across
-const spot = (e, n) => [e * KM, -n * KM], high = m => 1.35 + 4.75 * clamp(m / 12800, 0, 1) ** .7;
+const spot = (e, n) => [e * KM, -n * KM], high = (m, top = 0) => { const low = Math.max(1.35, top + .35); return low + Math.max(.4, 6.1 - low) * clamp(m / 12800, 0, 1) ** .7; };   // always over the highest thing in the glass
 export class Planes {
   /** hooks: at() or null when planes should not show (Live off, or a later hour is on show) */
   constructor(ctx, hooks) {
@@ -192,6 +192,8 @@ export class Planes {
     p.route = r; p.name = this.title(p); return r;
   }
   async routeNext() { const near = [...this.list.values()].filter(p => p.route === undefined && /^[A-Z]{3}\d/.test(p.call)).sort((a, b) => Math.hypot(a.e, a.n) - Math.hypot(b.e, b.n)).slice(0, 5); for (const p of near) await this.route(p); }
+  /** how big an aircraft is drawn here. Over a real place it has its true length against the houses, but it is never too small to see nor too big for the glass. Its shape is made for an airliner of .34 */
+  fit(p) { const u = this.hooks.unit?.() || 0, metres = p.craft?.metres || { heavy: 60, prop: 8.5, heli: 12 }[p.kind] || 37.6, small = p.kind === 'prop' || p.kind === 'heli', now = p.shape.long; return p.fit = !u ? 1 : clamp(metres * u, small ? .12 : metres > 50 ? .22 : .19, metres > 50 ? .62 : u > .02 ? .34 : .48) / now; }
   far(p) { return Math.hypot(p.e, p.n); }
   /** The aircraft itself: its maker, owner and a photo. */
   async airframe(p) { const k = p.info.hex; if (!/^[0-9a-f]{6}$/i.test(k)) return null; const kept = this.frames ||= new Map(); if (!kept.has(k)) kept.set(k, json('https://api.adsbdb.com/v0/aircraft/' + k).then(r => r.response?.aircraft || null).catch(() => null)); return p.frame = await kept.get(k); }
@@ -203,10 +205,10 @@ export class Planes {
       if (now - p.last > 60) { this.drop(id); continue; }
       const f = 1 - Math.exp(-dt * .9), a = p.de * f, b = p.dn * f, h = p.dm * f; p.de -= a; p.dn -= b; p.dm -= h; p.e += Math.sin(p.track) * p.v * dt + a; p.n += Math.cos(p.track) * p.v * dt + b; p.m = Math.max(60, p.m + p.climb * dt + h);
       const d = ((p.track - p.turn + 9.4248) % 6.2832) - 3.1416, step = d * (1 - Math.exp(-dt * 1.2)); p.turn += step; p.bank = (p.bank || 0) + (clamp(step / Math.max(dt, .001) * 2.2, -.5, .5) - (p.bank || 0)) * Math.min(1, dt * 2);
-      const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1); p.o.visible = edge > 0; p.o.position.set(x, high(p.m), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; if (!p.o.visible) continue;
+      const [x, z] = spot(p.e, p.n), edge = Math.min(5.75 - Math.abs(x), 3.75 - Math.abs(z)), size = clamp(edge / .3, .001, 1) * clamp((performance.now() - p.born) / 900, .001, 1) * this.fit(p); p.o.visible = edge > 0; p.o.position.set(x, high(p.m, this.hooks.summit?.()), z); p.o.rotation.set(p.bank, Math.PI / 2 - p.turn, clamp(p.climb / 60, -.2, .2), 'YZX'); p.o.scale.setScalar(size); p.inside = edge > .12; const lit = clamp(size / p.fit, 0, 1); if (!p.o.visible) continue;
       if (p.craft) p.craft.step(dt, p.o.position.distanceTo(this.ctx.camera.position) < p.shape.long * 9); if (p.rotor) p.rotor.rotation.y += dt * 24;
       if (p.trail) { const l = p.m > 8000 ? clamp(2.2 * (p.m - 8000) / 1500, 0, 2.2) : 0; p.trail.visible = l > .1 && look.trails; const back = Math.min(l, clamp(Math.min((x + 5.85 * Math.sign(Math.sin(p.turn) || 1)) / (Math.sin(p.turn) || 1e-6), (-z + 3.85 * Math.sign(Math.cos(p.turn) || 1)) / (Math.cos(p.turn) || 1e-6)), .05, 9)); p.trail.scale.set(back, 1, .05); }
-      if (k < 590) { const s = Math.sin(p.turn), q = Math.cos(p.turn), put = (along, side, r, g, b_) => { P.setXYZ(k, x + s * along + q * side, p.o.position.y + .004, z - q * along + s * side); c.setXYZ(k++, r * night * size, g * night * size, b_ * night * size); }, blink = (t * .9 + p.r) % 1 < .07 ? 3 : 0, red = (t * .7 + p.r) % 1 < .14 ? 2.2 : 0; put(p.shape.at, -p.shape.tip, .9, .05, .03); put(p.shape.at, p.shape.tip, .05, .8, .2); put(p.shape.tail, 0, blink, blink, blink); put(0, 0, red, red * .08, red * .04); if (p.m < 3000 && p.kind !== 'heli') put(p.shape.long * .4, 0, 1.6, 1.5, 1.25); }
+      if (k < 590) { const s = Math.sin(p.turn), q = Math.cos(p.turn), put = (along, side, r, g, b_) => { P.setXYZ(k, x + s * along + q * side, p.o.position.y + .004, z - q * along + s * side); c.setXYZ(k++, r * night * lit, g * night * lit, b_ * night * lit); }, blink = (t * .9 + p.r) % 1 < .07 ? 3 : 0, red = (t * .7 + p.r) % 1 < .14 ? 2.2 : 0; put(p.shape.at * p.fit, -p.shape.tip * p.fit, .9, .05, .03); put(p.shape.at * p.fit, p.shape.tip * p.fit, .05, .8, .2); put(p.shape.tail * p.fit, 0, blink, blink, blink); put(0, 0, red, red * .08, red * .04); if (p.m < 3000 && p.kind !== 'heli') put(p.shape.long * .4 * p.fit, 0, 1.6, 1.5, 1.25); }
     }
     this.lamps.geometry.setDrawRange(0, k); P.needsUpdate = c.needsUpdate = true; this.lamps.material.uniforms.high.value = this.ctx.renderer.getDrawingBufferSize(this.size).y;
   }
