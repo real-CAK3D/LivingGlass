@@ -10,9 +10,17 @@ const DATA = 'https://cdn.jsdelivr.net/npm/d3-celestial@0.7.35/data/';
 const json = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('no answer from ' + url.slice(0, 40)); return r.json(); };
 const file = async n => JSON.parse(new TextDecoder().decode(await get(DATA + n)));
 const DOME = [5.7, 6.15, 3.7], BASE = .75;                           // the sky is a dome just inside the glass
-export const onDome = ([x, y, z], k = 1) => [x * DOME[0] * k, BASE + y * DOME[1] * k, z * DOME[2] * k];
+export const onDome = ([x, y, z], k = 1) => Object.assign([x * DOME[0] * k, BASE + y * DOME[1] * k, z * DOME[2] * k], { dome: true });
+// The dome is closed, so seen from outside its near half would hang in front of the houses. Only the half behind the scene is shown, fading out at the rim,
+// and its lights lie as deep as the far side of the glass box, so whatever stands in a corner outside the dome still covers them.
+const FAR = `const vec3 dome_ = vec3(${DOME.map(v => v.toFixed(3))});
+  float behind_(vec3 p) { vec3 n = normalize((p - vec3(0., ${BASE.toFixed(3)}, 0.)) / (dome_ * dome_)); return 1. - smoothstep(-.14, 0., dot(n, normalize(cameraPosition - p))); }
+  float deep_(vec3 p) { vec3 d = p - cameraPosition, k = (sign(d) * vec3(5.99, 6.95, 3.99) - cameraPosition) / (d + (step(vec3(0.), d) - .5) * 1e-5); k.y = d.y > 0. ? k.y : 1e4; vec4 q = projectionMatrix * viewMatrix * vec4(cameraPosition + d * max(1., min(k.x, min(k.y, k.z))), 1.); return min(q.z / q.w, .9999); }
+`;
+/** is this spot of the sky on the half of the dome nearest the camera? */
+const ahead = ([x, y, z], c) => { const a = x / DOME[0] ** 2, b = (y - BASE) / DOME[1] ** 2, e = z / DOME[2] ** 2; return a * (c.x - x) + b * (c.y - y) + e * (c.z - z) > 0; };
 const TINT = { Mercury: .55, Venus: .35, Mars: 1.5, Jupiter: .6, Saturn: .85 };
-const POINT = 'attribute vec2 a; uniform float high, night; varying vec2 vA; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = clamp(a.x * projectionMatrix[1][1] * high * .5 / -p.z, 2.5, 22.); vA = vec2(a.y * night, a.y); }';
+const POINT = FAR + 'attribute vec2 a; uniform float high, night; varying vec2 vA; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_Position.z = deep_(position) * gl_Position.w; gl_PointSize = clamp(a.x * projectionMatrix[1][1] * high * .5 / -p.z, 2.5, 22.); vA = vec2(a.y * night * behind_(position), a.y); }';
 const NAMES = { 'ISS (ZARYA)': 'Space Station', 'CSS (TIANHE)': 'Chinese space station', HST: 'Hubble telescope' };
 const LINES = { AAL: 'American', DAL: 'Delta', UAL: 'United', SWA: 'Southwest', AAY: 'Allegiant', ASA: 'Alaska', JBU: 'JetBlue', FFT: 'Frontier', NKS: 'Spirit', SKW: 'SkyWest', ENY: 'Envoy', RPA: 'Republic', EDV: 'Endeavor', JIA: 'PSA', FDX: 'FedEx', UPS: 'UPS', GTI: 'Atlas Air', EJA: 'NetJets', ACA: 'Air Canada', WJA: 'WestJet', BAW: 'British Airways', RYR: 'Ryanair', EZY: 'easyJet', AFR: 'Air France', DLH: 'Lufthansa', KLM: 'KLM' };
 const nice = n => NAMES[n] || (/^STARLINK/.test(n) ? n.replace('STARLINK', 'Starlink') : / R\/B/.test(n) ? `Rocket stage (${n.replace(/ R\/B.*/, '')})` : n.replace(/\s*\(.*\)/, ''));
@@ -27,7 +35,10 @@ export class Sky {
     const stars = sky.stars, update = stars.update.bind(stars); stars.update = dt => { update(dt); if (this.indoors) stars.material.uniforms.uVis.value = 0; if (this.on) stars.material.uniforms.uVis.value *= 1 - clamp((hooks.cover() - .45) / .45, 0, 1); };
     // northern lights only when the measured space weather is strong enough to reach this far from the pole
     const aurora = sky.aurora; if (aurora) { const go = aurora.update.bind(aurora), meshes = Object.values(aurora).filter(o => o?.isObject3D); aurora.update = (...a) => { go(...a); if (this.indoors || this.on && !this.polar) for (const o of meshes) o.visible = false; }; }
-    const lines = new T.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }); this.lines = new T.LineSegments(new T.BufferGeometry(), lines); this.lines.frustumCulled = false; this.lines.renderOrder = 2.1; this.lines.userData.noReflect = true; this.group.add(this.lines); this.linesOn = true;
+    stars.material.uniforms.uDome = { value: 0 }; stars.material.vertexShader = 'uniform float uDome;\n' + FAR + stars.material.vertexShader.replace('gl_Position = projectionMatrix * mv;', 'gl_Position = projectionMatrix * mv; if (uDome > .5) { vA *= behind_(p); gl_Position.z = deep_(p) * gl_Position.w; }'); stars.material.needsUpdate = true;
+    const lines = new T.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+    lines.onBeforeCompile = s => { s.vertexShader = FAR + 'varying float vBehind;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBehind = behind_(position); gl_Position.z = deep_(position) * gl_Position.w;'); s.fragmentShader = 'varying float vBehind;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vBehind;'); }; lines.customProgramCacheKey = () => 'sky-lines';
+    this.lines = new T.LineSegments(new T.BufferGeometry(), lines); this.lines.frustumCulled = false; this.lines.renderOrder = 2.1; this.lines.userData.noReflect = true; this.group.add(this.lines); this.linesOn = true;
     const g = new T.BufferGeometry(); this.most = 700; g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.most * 3), 3)); g.setAttribute('a', new T.BufferAttribute(new Float32Array(this.most * 2), 2)); g.setDrawRange(0, 0);
     this.dots = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { high: { value: 800 }, night: { value: 0 } }, vertexShader: POINT, fragmentShader: 'varying vec2 vA; void main() { float r = length(gl_PointCoord - .5) * 2.; float c = smoothstep(.42, .1, r), h = pow(max(0., 1. - r), 3.); gl_FragColor = vec4(vec3(1., .97, .9) * (c * 2.4 + h * .7) * vA.x, 1.); }' }));
     this.dots.frustumCulled = false; this.dots.renderOrder = 2.3; this.dots.userData.noReflect = true; this.group.add(this.dots); this.size = new T.Vector2();
@@ -85,7 +96,7 @@ export class Sky {
   }
   update(dt) {
     const at = this.hooks.at(); this.ease = 1 - Math.exp(-dt * 7);
-    if (!at) { if (this.on) { this.on = false; this.shown = null; this.group.visible = false; this.sky.stars.points.geometry = this.own; } return; }
+    if (!at) { if (this.on) { this.on = false; this.shown = null; this.group.visible = false; this.sky.stars.points.geometry = this.own; this.sky.stars.material.uniforms.uDome.value = 0; } return; }
     if (!this.on) { this.on = true; this.group.visible = true; this.load(); } if (this.shown === null) return;
     this.space(); this.lights(); const ms = this.shown, night = this.night = this.sky.stars.material.uniforms.uVis.value, moving = Math.abs(ms - (this.lastMs ?? ms)) > 5000 * Math.max(dt, .016); this.lastMs = ms;
     if (this.stars && (!this.drawn || Math.abs(ms - this.drawn) > 15000)) this.draw(ms, at);
@@ -108,7 +119,7 @@ export class Sky {
     const put = (i, dir, alt, mag, tint) => { const fade = clamp((lim - mag) / .9 + .15, 0, 1); if (alt < 0 || !fade) { pos.set([0, -900, 0], i * 3); return; } pos.set(onDome(dir), i * 3); star.set([(i * .61803) % 1, clamp(((6 - mag) / 5.4) ** .8, .2, 1.9) * clamp(alt / 9, .25, 1) * (.35 + .65 * fade), tint], i * 3); };
     list.forEach((s, i) => { const q = A.look(A.toDate(s.at, ms), ms, at); s.alt = q[0]; s.dir = A.aim(q); s.pos = onDome(s.dir); put(i, s.dir, s.alt, s.mag, s.tint); }); this.visible = list.reduce((n, s) => n + (s.alt > 5 && s.mag < lim), 0); pl.forEach((q, i) => put(list.length + i, q.dir, q.alt, q.mag, TINT[q.name]));
     const g = this.real; if (g.attributes.position?.count === n) { g.attributes.position.array.set(pos); g.attributes.aStar.array.set(star); g.attributes.position.needsUpdate = g.attributes.aStar.needsUpdate = true; } else { g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aStar', new T.BufferAttribute(star, 3)); }
-    this.sky.stars.points.geometry = g;
+    this.sky.stars.points.geometry = g; this.sky.stars.material.uniforms.uDome.value = 1;
     const v = [], P = c => { const q = A.look(A.toDate(c, ms), ms, at); return q[0] < 1 ? null : onDome(A.aim(q)); }; for (const [a, b] of this.lineList) { const p = P(a), q = p && P(b); if (q) v.push(...p, ...q); } this.lines.geometry.setAttribute('position', new T.Float32BufferAttribute(v, 3));
     this.figures = this.figureList.map(f => { const q = A.look(A.toDate(f.at, ms), ms, at); return { ...f, alt: q[0], az: q[1], pos: onDome(A.aim(q)) }; }).filter(f => f.alt > 12);
   }
@@ -205,7 +216,7 @@ export class Planes {
 const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
 export class Tags {
   constructor(ctx, layer) { Object.assign(this, { ctx, layer, shown: new Map(), clock: 0, v: new ctx.THREE.Vector3(), picked: null, pen: document.createElement('canvas').getContext('2d') }); this.solid = new Solids(ctx); this.pen.font = '600 12px "Segoe UI",Roboto,Arial,sans-serif'; }
-  spot(q) { const v = this.v.set(...(Array.isArray(q) ? q : [q.x, q.y, q.z])).project(this.ctx.camera); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+  spot(q) { if (q.dome && ahead(q, this.ctx.camera.position)) return null; const v = this.v.set(...(Array.isArray(q) ? q : [q.x, q.y, q.z])).project(this.ctx.camera); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
   /** does a house, a hill or a tree stand in front of it, or of any part of its name just above it? w: how wide the name is, in pixels */
   behind({ pos: q, thing }, w = 0) {
     const v = this.v.set(...(Array.isArray(q) ? q : [q.x, q.y, q.z])), cam = this.ctx.camera; if (this.solid.between(v, !thing)) return true; const { x, y, z } = v.project(cam), n = Math.max(1, Math.ceil(w / 60));

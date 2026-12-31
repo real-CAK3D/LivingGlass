@@ -120,7 +120,7 @@ for old, new in [
       }
       gl_FragColor = sum / all;"""),
     # The layers of earth under a scene went nearly black at night: the lamp in the room now reaches them a little, less towards the bottom.
-    ('reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);`)},e.customProgramCacheKey=()=>"wg-terrain-soil"', 'reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);\n        totalEmissiveRadiance += min(diffuseColor.rgb, vec3(0.3)) * vec3(1.0, 0.74, 0.5) * 0.28 * uNight * tS.ao * mix(0.6, 1.0, smoothstep(T_BOTTOM_Y, 0.2, vSPos.y));`)},e.customProgramCacheKey=()=>"wg-terrain-soil"'),
+    ('reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);`)},e.customProgramCacheKey=()=>"wg-terrain-soil"', 'reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);\n        totalEmissiveRadiance += min(diffuseColor.rgb, vec3(0.3)) * vec3(1.0, 0.74, 0.5) * 0.12 * uNight * tS.ao * mix(0.6, 1.0, smoothstep(T_BOTTOM_Y, 0.2, vSPos.y));`)},e.customProgramCacheKey=()=>"wg-terrain-soil"'),
     # Boulders seen close had the outline of a cut gem: three times as many triangles on each.
     ('=UE(t.pick(1,2,3))', '=UE(t.pick(4,5,6))'),
     # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
