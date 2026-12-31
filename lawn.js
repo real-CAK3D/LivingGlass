@@ -39,6 +39,8 @@ function sward(d, desc) {
   const { T } = d, map = new Uint8Array(GW * GH * 4), built = new Uint8Array(GW * GH), at = (i, j) => [((i + .5) / GW - .5) * 12, ((j + .5) / GH - .5) * 8];
   const homes = (desc.homes || []).map(h => h.at || h.o || h).filter(h => Number.isFinite(h.x) && Number.isFinite(h.z)), yard = 14 * desc.unit; let any = 0;
   if (desc.top) for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const [x, z] = at(i, j); if (desc.top(x, z) > desc.ground(x, z) + .1 * desc.unit) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < GW && j + b >= 0 && j + b < GH) built[(j + b) * GW + i + a] = 1; }
+  // the height the blades are given has the roofs in it, for the rain: no turf on the ramp round a house, or it hangs in the air
+  const air = d.ctx.terrain; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const [x, z] = at(i, j); if (Math.abs(x) < 5.9 && Math.abs(z) < 3.9 && air.height(x, z) > d.height(x, z) + .02) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < GW && j + b >= 0 && j + b < GH) built[(j + b) * GW + i + a] = 1; }
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const k = j * GW + i, [x, z] = at(i, j), e = .03; if (built[k] || Math.abs(x) > 5.95 || Math.abs(z) > 3.95) continue;
     let much = clamp(d.grassy(x, z), 0, 1); if (much <= .02) continue;

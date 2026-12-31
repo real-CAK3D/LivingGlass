@@ -58,7 +58,7 @@ function body(hands) {
   const side = [[2.37, .7], [2.39, 1.1], [2.33, 1.17], [1.02, 1.24], [.98, waist], [-.96, waist], [-1.06, back], [-2.32, back], [-2.36, 1.38], [-2.36, low + .06], ...arc(REAR, A, PI - a, a, 14), ...arc(FRONT, A, PI - a, a, 14)];
   for (const e of [-1, 1]) {
     plate(s, side, min(e * .9, e * .95), max(e * .9, e * .95), PAINT);
-    for (const x of [FRONT, REAR]) { plate(s, lip(x, A - .02, A + .035, -.1, PI + .1), min(e * .9, e), max(e * .9, e), BLACK); const q = arc(x, A, -.05, PI + .05, 12); for (let i = 1; i < q.length; i++) away(s, [...q[i - 1], e * .62], [...q[i], e * .62], [...q[i], e * .9], [...q[i - 1], e * .9], [q[i][0] * 3 - x * 2, q[i][1] * 3 - R * 2, e * .76], BLACK); }
+    for (const x of [FRONT, REAR]) { plate(s, arc(x, A, 0, PI, 12), min(e * .6, e * .625), max(e * .6, e * .625), BLACK); plate(s, lip(x, A - .02, A + .035, -.1, PI + .1), min(e * .9, e), max(e * .9, e), BLACK); const q = arc(x, A, -.05, PI + .05, 12); for (let i = 1; i < q.length; i++) away(s, [...q[i - 1], e * .62], [...q[i], e * .62], [...q[i], e * .9], [...q[i - 1], e * .9], [q[i][0] * 3 - x * 2, q[i][1] * 3 - R * 2, e * .76], BLACK); }
     // two doors: the gaps round them, hinges and handles; then a rail along the top of the side, and the step
     const out = e * .952, gap = (x0, y0, x1, y1) => s.box((x0 + x1) / 2, min(y0, y1), out, max(abs(x1 - x0), .012), max(abs(y1 - y0), .012), .008, BLACK);
     gap(.93, low, .93, waist); gap(.02, low, .02, waist); gap(.02, low + .02, .93, low + .02); gap(-.1, low, -.1, waist); gap(-.98, .93, -.98, waist); gap(-.1, low + .02, -1, low + .02);
@@ -86,7 +86,7 @@ function body(hands) {
   // underneath: rails, axles, gearbox, tank
   for (const e of [-1, 1]) s.box(.02, .5, e * .45, 4.8, .12, .08, BLACK); for (const x of [FRONT, REAR]) { rod(s, [x, R, -.7], [x, R, .7], .045, BLACK, 8); s.box(x, .3, x > 0 ? .2 : 0, .24, .24, .26, BLACK); for (const e of [-1, 1]) { rod(s, [x - .5, .5, e * .5], [x, .34, e * .5], .018, STEEL, 5); rod(s, [x, .34, e * .5], [x + .5, .5, e * .5], .018, STEEL, 5); } } rod(s, [FRONT, .42, .15], [REAR, .42, 0], .03, STEEL, 7); s.box(.2, .4, 0, .7, .24, .3, BLACK); s.box(1.68, .5, 0, 1.3, .55, 1.2, BLACK); rod(s, [.3, .38, -.55], [-2.3, .42, -.55], .025, STEEL, 6);
   // floors, each row a step higher than the one in front, the wall behind the engine, and the back
-  s.box(.48, .6, 0, 1.06, .1, 1.8, INSIDE); s.box(-.57, .6, 0, 1.06, .26, 1.8, INSIDE); s.box(-1.7, .6, 0, 1.24, .34, 1.2, BLACK); s.box(-1.7, .94, 0, 1.24, .02, 1.8, BLACK); s.box(-1.7, .96, 0, 1.24, .04, 1.8, INSIDE); s.box(.985, .66, 0, .04, .6, 1.8, PAINT); s.box(-2.33, low + .06, 0, .05, back - low - .06, 1.86, PAINT); s.box(-2.36, .5, 0, .1, .13, 1.7, BLACK);
+  s.box(.48, .6, 0, 1.06, .1, 1.8, INSIDE); s.box(-.53, .6, 0, .98, .26, 1.8, INSIDE); s.box(-1.06, .75, 0, .08, .11, 1.8, INSIDE); s.box(-1.7, .6, 0, 1.24, .34, 1.2, BLACK); s.box(-1.7, .94, 0, 1.24, .02, 1.8, BLACK); s.box(-1.7, .96, 0, 1.24, .04, 1.8, INSIDE); s.box(.985, .66, 0, .04, .6, 1.8, PAINT); s.box(-2.33, low + .06, 0, .05, back - low - .06, 1.86, PAINT); s.box(-2.36, .5, 0, .1, .13, 1.7, BLACK);
   s.box(.9, 1.06, 0, .17, .2, 1.76, BLACK); s.box(.812, 1.12, .43, .012, .09, .26, hex(0x2c3a3c)); for (const z of [.36, .5]) rod(s, [.82, 1.165, z], [.8, 1.165, z], .036, hex(0xe6e0cc), 14); s.box(.806, 1.1, -.4, .012, .09, .34, DARK);
   // seats: frame, cushion, back that leans, head rest
   ROWS.forEach(({ x, floor }, r) => { for (const z of [-.44, .44]) {
@@ -127,7 +127,7 @@ export function safari(d, group, { way, m, inside }) {
     POSES[act] = (p, t, a) => { const g = e.angle[i], idle = sin(t * .4 + a);
       if (c.drives) { bend(p, 0, clamp(g, -60, 60) * .55 + 4 * idle, 2); arms(p, 43 + sin(t * 1.3 + a), 7, 47, 0); }
       else if (e.snap[i] > .5) { const w = clamp(g * .85, -52, 52); bend(p, w, clamp(g - w, -14, 14), 1); arms(p, 56, 14, 110, 17); }
-      else if (c.guide && sin(t * .5 + a) > .1 && abs(g) > 8) { const w = clamp(g * .5, -34, 34); bend(p, w, clamp(g - w, -55, 55), 0); arms(p, 16, 8, 66, 28); const far = clamp(g - w, -30, 30); p[g > 0 ? 7 : 11] = 82; p[g > 0 ? 8 : 12] = 8; p[g > 0 ? 9 : 13] = 5; p[g > 0 ? 10 : 14] = g > 0 ? -far : far; }
+      else if (c.guide && sin(t * .5 + a) > .1 && g < -12) { const w = clamp(g * .5, -34, 0); bend(p, w, clamp(g - w, -55, 0), 0); arms(p, 16, 8, 66, 28); p[11] = 82; p[12] = 8; p[13] = 5; p[14] = clamp(g - w, -30, 0); }   // points things out, on the open side: the driver sits on the other
       else { const w = clamp(g * .45, -32, 32); bend(p, w, clamp(g - w, -58, 58), 3 + 2 * idle); arms(p, 16 + 2 * idle, 8, 66, 28); } };
     const row = ROWS[c.row]; return { kind: c.kind, x: row.x, z: c.z, y: row.floor + CUSHION - .4455, turn: PI / 2, tall, act, seed: 700 + i * 37, dress: c.dress };
   });
