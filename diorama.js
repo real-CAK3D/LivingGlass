@@ -39,6 +39,13 @@ export function clip(ring, x0, y0, x1, y1) {                          // cut a p
 }
 export const area = r => { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return s / 2; };
 
+// Birds and butterflies are the size of the place they fly over: gulls (1.2 m from wing tip to wing tip) by the sea, crows and pigeons inland.
+const SEASIDE = new Set(['bay', 'island', 'hawaii', 'cape', 'venice', 'moai', 'rapanui', 'antarctica']);
+function airborne(desc) {
+  const m = metreOf(desc), was = clamp((desc.unit || .3) / .1, .22, 1);
+  (window.__wgBird ||= { value: 1 }).value = Math.min(was, (desc.wings || (SEASIDE.has(desc.name) ? 1.2 : .75)) * m / .124);
+  (window.__wgBug ||= { value: 1 }).value = Math.min(1, .08 * m / .042);
+}
 /** Collects triangles. aw = metres along the wall, metres up, kind: >0 wall with windows (seed), 0 plain, -2 glows at night. */
 export class Solid {
   constructor() { this.p = []; this.n = []; this.c = []; this.w = []; }
@@ -212,7 +219,7 @@ export class Diorama {
   valley() {
     if (this.name === 'valley') return;
     const { ctx, home } = this, K = kit();
-    this.drop(); this.clean(); this.name = 'valley'; if (window.__wgBird) window.__wgBird.value = 1; K.shape = null;
+    this.drop(); this.clean(); this.name = 'valley'; if (window.__wgBird) window.__wgBird.value = 1; if (window.__wgBug) window.__wgBug.value = 1; K.shape = null;
     K.Va.push(...home.paths); K.Ki.push(...home.river); [K.le.x, K.le.z] = home.cabin; Object.assign(K.Ne, home.box);
     ctx.terrain.data.set(home.data); ctx.terrain.shape = home.shape; ctx.fields.height.set(home.height); ctx.fields.water.set(home.water); this.upload();
     for (const n of this.names) { ctx.modules[n] = home.mods[n]; this.see(n, true); }
@@ -247,7 +254,7 @@ export class Diorama {
   show(desc) {
     const { ctx, T } = this, K = kit(), S = ctx.scene;
     if (this.name === 'valley') this.leave(); else this.drop();
-    this.name = desc.name; this.desc = desc; (window.__wgBird ||= { value: 1 }).value = clamp((desc.unit || .3) / .1, .22, 1); this.cars = []; this.tickers = []; this.trash = []; this.undo = [];
+    this.name = desc.name; this.desc = desc; airborne(desc); this.cars = []; this.tickers = []; this.trash = []; this.undo = [];
     this.lift = desc.lift ?? clamp(desc.unit * 1.2, .012, .05);       // how deep snow gets, in proportion to the scene
     const group = this.group = new T.Group(); group.name = 'diorama'; group.userData.d = this; S.add(group);
     const had = new Map([...ctx.events.map].map(([k, v]) => [k, new Set(v)])), hands = new Set(ctx.input.handlers);
@@ -260,7 +267,7 @@ export class Diorama {
     if (anyWater) for (let j = 0; j < 160; j++) for (let i = 0; i < 240; i++) { const x = (i / 240 - .5) * 11.8, z = (j / 160 - .5) * 7.8, d = far(x, z); if (Math.abs(height(x, z) - .1) < .06 && d < .15) edge.push([x, z]); }
     const slope = (x, z) => { const a = height(x + .04, z) - height(x - .04, z), b = height(x, z + .04) - height(x, z - .04); return 1 - .08 / Math.hypot(a, .08, b); };
     const plant = (x, z, h, code, r) => { const rad = h * [.3, .5, .27, .56, .95, .95][code], y = height(x, z) - .012; return { x, y, z, height: h, radius: rad, kind: ['pine', 'broad', 'broad', 'blossom', 'bush', 'bush'][code], code, seed: Math.floor(r * 1e9), lean: r * 6.28, canopyY: y + h * (code ? .65 : .5) }; };
-    const real = treesReady() && (desc.trees?.length || 0) < this.forestBudget / 170, own = real ? [] : desc.heroes || desc.trees?.slice(0, desc.unit > .015 ? 10 : 1) || [], rest = real ? [...(desc.heroes || []).filter(t => t[2] > .05), ...(desc.trees || [])] : desc.heroes ? desc.trees : desc.trees?.slice(own.length), heroes = (own.length ? own : [[0, 0, .02, 4, .5]]).map(t => plant(...t));   // these few bend and can be pulled one by one
+    const real = treesReady() && (desc.trees?.length || 0) < this.forestBudget / 170, own = real ? [] : desc.heroes || desc.trees?.slice(0, desc.unit > .015 ? 10 : 1) || [], rest = real ? [...(desc.heroes || []).filter(t => t[2] > .05), ...(desc.trees || [])] : desc.heroes ? desc.trees : desc.trees?.slice(own.length), heroes = own.length ? own.map(t => plant(...t)) : [{ ...plant(-5.9, -3.9, .001, 4, .5), y: -.05, canopyY: -.05 }];   // these few bend and can be pulled one by one
     const m = metreOf(desc); K.shape = {
       height, ell: (x, z) => wetAt(x, z) ? .7 : 1 + far(x, z) / shoreW * .5, dry: far, plants: () => heroes, shore: r => desc.reeds === false || !edge.length ? null : edge[Math.floor(r() * edge.length)],
       rocks: () => (desc.rocks?.length ? desc.rocks : [[0, 0, .001]]).map(([x, z, r, moss = .3]) => ({ x, z, r, kind: 'rock', squash: .9, align: .4, waterY: wetAt(x, z) ? .1 : -10, moss })),
@@ -277,7 +284,7 @@ export class Diorama {
     const U = { uLift: { value: this.lift }, paintTex: { value: sheet.texture }, lampTex: { value: light }, plow: { value: desc.plow ? 1 : 0 }, dry: { value: +desc.strata || 0 } }; this.lampSheet = light; this.trash.push(sheet.texture, light);
     const earth = earthOf(desc.name); if (earth) Object.assign(U, { earthTex: { value: earth.texture }, earthTile: { value: earth.tile } });
     // boulders seen close: hairline cracks that wander and fade in place of drawn lines, a rougher grain, and speckled lichen in place of patches
-    const boulder = f => { for (const [a, b] of [['float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * step(0.35, fract(seed * 11.3));', 'float crack = (1.0 - smoothstep(0.0, 0.012, cr + abs(n2 - 0.5) * 0.05)) * step(0.55, fract(seed * 11.3)) * 0.5 * fine;'], ['vec3 col = base * (0.76 + 0.34 * n1 + 0.14 * (n2 - 0.5));', 'vec3 col = base * (0.62 + 0.44 * n1 + 0.34 * (n2 - 0.5) + 0.3 * (n3 - 0.5) * fine);'], ['smoothstep(0.66, 0.7, wgNoise3(sp * 16.0))', 'smoothstep(0.55, 0.78, wgNoise3(sp * 16.0) * 0.6 + n3 * 0.45) * 0.8'], ['(n2 - 0.5) * 0.004 + (n3 - 0.5) * 0.0015 * fine', '(n2 - 0.5) * 0.009 + (n3 - 0.5) * 0.0036 * fine']]) { if (!f.includes(a)) console.warn('boulder: not found', a.slice(0, 40)); f = f.replace(a, b); } return f; };
+    const boulder = f => { for (const [a, b] of [['float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * step(0.35, fract(seed * 11.3));', 'float crack = (1.0 - smoothstep(0.0, 0.012, cr + abs(n2 - 0.5) * 0.05)) * step(0.55, fract(seed * 11.3)) * 0.5 * fine;'], ['vec3 col = base * (0.76 + 0.34 * n1 + 0.14 * (n2 - 0.5));', 'vec3 col = base * (0.62 + 0.44 * n1 + 0.34 * (n2 - 0.5) + 0.3 * (n3 - 0.5) * fine);'], ['smoothstep(0.66, 0.7, wgNoise3(sp * 16.0))', 'smoothstep(0.55, 0.78, wgNoise3(sp * 16.0) * 0.6 + n3 * 0.45) * 0.8'], ['(n2 - 0.5) * 0.004 + (n3 - 0.5) * 0.0015 * fine', '(n2 - 0.5) * 0.009 + (n3 - 0.5) * 0.0036 * fine'], ['mix(n, fn, 0.22 * (1.0 - snow))', 'mix(n, fn, 0.05 * (1.0 - snow))'], ['col *= 1.0 - wet * 0.45;', 'col *= 1.0 - wet * 0.32;'], ['mix(0.84, 0.22, wet)', 'mix(0.84, 0.32, wet * smoothstep(rk2.x - 0.012, rk2.x, p.y))']]) { if (!f.includes(a)) console.warn('boulder: not found', a.slice(0, 40)); f = f.replace(a, b); } return f; };
     wrap(land.mesh.material, (earth ? desc.sand || desc.tinted ? '-des' + desc.name : '-de' : '-d') + soilKey(desc), s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = (earth ? EARTH_HEAD : '') + soil(lifted(s.fragmentShader), desc).replace('diffuseColor.rgb = tS.albedo;', earth ? earthy(PAINT).replace('sn = snowCover(vTPos.xz, normalize(vTNrm))', desc.clear ? 'sn = snowCover(vTPos.xz, normalize(vTNrm)) * smoothstep(uWaterLevel - .02, uWaterLevel + .01, vTPos.y)' : '$&').replace('* (.85 + .3 * g2)', `* (.85 + .3 * g2) * ${desc.tinted ? `pow(pc.rgb, vec3(2.2)) / vec3(${desc.tinted.map(v => v.toFixed(3))})` : `vec3(${(desc.sand || [1, 1, 1]).map(v => v.toFixed(2))})`}`) : PAINT).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += texture2D(lampTex, vTPos.xz / vec2(${W}., ${D}.) + .5).rgb * uNight * .6 * (diffuseColor.rgb + .05);`); });
     wrap(land.skirt.material, desc.rim ? '-d' + desc.rim : '-d', s => { Object.assign(s.uniforms, U); s.vertexShader = lifted(s.vertexShader); s.fragmentShader = lifted(s.fragmentShader).replace('diffuseColor.rgb = tS.albedo;', `float sn = step(vSSurf + .0005, vSPos.y);\n ${RED('tS.albedo', 'vSPos', 'sn')}\n ${desc.rim ? `{ float gn = smoothstep(.92, 1.12, tS.albedo.g / max(tS.albedo.r, .004)) * (1. - sn); tS.albedo = mix(tS.albedo, (dot(tS.albedo, vec3(.3, .59, .11)) + .02) * vec3(${desc.rim.map(v => v.toFixed(2))}), gn); }` : ''}\n diffuseColor.rgb = tS.albedo;`); });
     wrap(land.rockMesh.material, '-d', s => { Object.assign(s.uniforms, U); s.fragmentShader = HEAD + boulder(s.fragmentShader).replace('diffuseColor.rgb = tR.albedo;', `float sn = snowCover(vRPos.xz, normalize(vRNrm));\n ${RED('tR.albedo', 'vRPos', 'sn')}\n diffuseColor.rgb = tR.albedo;`); });
@@ -300,7 +307,7 @@ export class Diorama {
     this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
     desc.extras?.(group, this, add); lawn(this, group, desc, sheet.texture, land.masks.texture);
     if (desc.inside) S.traverse(o => { if (/^life-(birds|insects|glow)/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // nothing flies about in somebody's room
-    if (desc.unit < .06 || desc.sand) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
+    if (desc.unit < .06 || metreOf(desc) < .06 || desc.sand) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
     ctx.fields.clear();
   }
   /** Prepares the graphics programs in the background and shows each part as soon as it can be drawn, the ground first, so the glass never stands empty. */
@@ -444,13 +451,14 @@ export class Diorama {
     Q(-.5, .5, .06, -.49, .49, .2, .19, .2, [1, 1, 1], [1, 1, 1]); Q(-.49, .49, .2, -.46, .45, .25, .2, .18, [1, 1, 1], [1, 1, 1]); Q(-.36, .24, .25, -.24, .08, .37, .175, .145, dark, [1, 1, 1]);
     for (const x of [-.31, .31]) for (const z of [-.17, .17]) car.box(x, 0, z, .17, .15, .07, hex(0x0c0c0d));
     for (const z of [-.13, .13]) { car.box(.495, .15, z, .02, .05, .08, hex(0xfff2d0), 0, -2); car.box(-.495, .16, z, .02, .045, .08, hex(0xc01810), 0, -2); }
+    const shell = () => car.geometry().scale(1, .855, 1);       // 1.45 m to the roof
     const COLORS = [0xb8bcc0, 0xe8e8e4, 0x26292d, 0x8c1f1a, 0x24466e, 0x4e5a50, 0xc9b48a, 0x6b7075, 0xf0f0ee, 0x15171a];
     // real cars where the scene brings them: the parked ones nearest the middle, and all that drive
     const kit = desc.realCars?.(this), names = kit ? Object.keys(kit.long) : [], fleet = list => { const by = new Map(), one = new T.Object3D(), put = new Map(); list.forEach((q, i) => { const n = names[Math.floor(rnd() * names.length)]; by.set(n, [...(by.get(n) || []), i]); }); for (const [n, l] of by) { const k = add(new T.InstancedMesh(kit.shape(n), kit.skin, l.length)); k.frustumCulled = false; k.castShadow = k.receiveShadow = true; if (!k.geometry.boundingBox) k.geometry.computeBoundingBox(); const e = k.geometry.boundingBox; l.forEach((i, j) => { put.set(i, [k, j, kit.long[n] * m]); list[i].hl = (e.max.x - e.min.x) / 2 * kit.long[n] * m; list[i].hw = (e.max.z - e.min.z) / 2 * kit.long[n] * m; }); } return (i, x, y, z, t, on = 1) => { const [k, j, long] = put.get(i); one.position.set(x, y, z); one.rotation.set(0, t, 0); one.scale.setScalar(Math.max(long * on, 1e-5)); one.updateMatrix(); k.setMatrixAt(j, one.matrix); k.instanceMatrix.needsUpdate = true; }; };
     let boxes = desc.parked || []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(20, 40, 70), real = near.slice(0, most), put = fleet(real); boxes = near.slice(most); real.forEach(([x, z, t], i) => put(i, x, this.height(x, z) + .003, z, -t)); }
-    if (boxes.length) { const p = add(new T.InstancedMesh(car.geometry(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { o.position.set(x, this.height(x, z) + .003, z); o.rotation.set(0, -t, 0); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
+    if (boxes.length) { const p = add(new T.InstancedMesh(shell(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { o.position.set(x, this.height(x, z) + .003, z); o.rotation.set(0, -t, 0); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
     if (!count) return;
-    const mesh = add(new T.InstancedMesh(car.geometry(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
+    const mesh = add(new T.InstancedMesh(shell(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
     for (let i = 0; i < count; i++) { cars.push({ car: true, pos: new T.Vector3(), hl: L * .505, hw: L * .2, v: Math.max(9 * m, .09) * (.8 + rnd() * .5) }); mesh.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }
     const steer = kit && fleet(cars), next = (w, end) => joint(ways, w, end, .12, rnd); if (steer) mesh.visible = false; for (const q of cars) q.drive = new Wanderer(this, ways, rnd, { hl: q.hl, hw: q.hw, top: q.v, name: 'Car' }, next);   // road.js keeps them apart
     this.cars = cars; this.tickers.push(dt => { cars.forEach((q, i) => {

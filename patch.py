@@ -66,6 +66,18 @@ for old, new in [
 ]:
     assert s.count(old) == 1, old
     s = s.replace(old, new)
+# Butterflies, dragonflies and fireflies too: window.__wgBug holds how big they are drawn.
+for old, new in [
+    ('\n  transformed *= iBug.w;', '\n  transformed *= iBug.w * uBug;'),
+    ('attribute vec4 iBug;', 'uniform float uBug;\nattribute vec4 iBug;'),
+    ('e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace(', 'e.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),e.vertexShader=r.GLSL_COMMON+nw+e.vertexShader.replace('),
+    ('g.vertexShader=nw+g.vertexShader.replace(', 'g.uniforms.uBug=window.__wgBug||(window.__wgBug={value:1}),g.vertexShader=nw+g.vertexShader.replace('),
+    ('uniform float uFireflies;', 'uniform float uFireflies;uniform float uBug;'),
+    ('size = 0.1 * (0.7 + aSeed.w * 0.6)', 'size = 0.1 * max(uBug, .12) * (0.7 + aSeed.w * 0.6)'),
+    ('uMotes:{value:0},uPointScale', 'uMotes:{value:0},uBug:window.__wgBug||(window.__wgBug={value:1}),uPointScale'),
+]:
+    assert s.count(old) == 1, (s.count(old), old)
+    s = s.replace(old, new)
 # The random pattern under the ground, snow, frost and leaves multiplied rounding errors. Phone chips round differently, so squares showed on lawns and glass there.
 # Whole numbers come out the same on every chip.
 MIX = 'n = (n ^ (n >> 15u)) * 2246822519u; n = (n ^ (n >> 13u)) * 3266489917u; return float((n ^ (n >> 16u)) >> 8u) / 16777216.0; }'
@@ -107,6 +119,14 @@ for old, new in [
         sum += (texture2D(tDiffuse, vUv + st * o) + texture2D(tDiffuse, vUv - st * o)) * w; all += 2.0 * w;
       }
       gl_FragColor = sum / all;"""),
+    # The layers of earth under a scene went nearly black at night: the lamp in the room now reaches them a little, less towards the bottom.
+    ('reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);`)},e.customProgramCacheKey=()=>"wg-terrain-soil"', 'reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);\n        totalEmissiveRadiance += min(diffuseColor.rgb, vec3(0.3)) * vec3(1.0, 0.74, 0.5) * 0.28 * uNight * tS.ao * mix(0.6, 1.0, smoothstep(T_BOTTOM_Y, 0.2, vSPos.y));`)},e.customProgramCacheKey=()=>"wg-terrain-soil"'),
+    # Boulders seen close had the outline of a cut gem: three times as many triangles on each.
+    ('=UE(t.pick(1,2,3))', '=UE(t.pick(4,5,6))'),
+    # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
+    ('this.panes.ring(n.k,n.u,n.v,1)', 'this.panes.ring(n.k,n.u,n.v,window.__wgTap??1)'),
+    # Shadows start a little away from what casts them, so that surfaces do not shade themselves; close to small figures that gap shows, and a scene can make it smaller.
+    ('e.shadow.normalBias=b*Xn(', 'e.shadow.normalBias=(window.__wgSole??1)*b*Xn('),
     # The ring that shows where the glass is wiped goes away when the finger is lifted.
     ('this.wiping=null},onHover', 'this.wiping=null,this.panes.brush(-1)},onHover'),
     ('  grad += wRippleGrad(p);', '  grad += wRippleGrad(p) + uSlosh;'),

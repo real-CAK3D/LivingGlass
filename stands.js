@@ -89,7 +89,7 @@ function snowy(d, m, shape) {
 }
 
 // ---------- the building ----------
-const STAIRS = [-1.7, -1.34, -.98, -.62, -.28, .28, .62, .98, 1.34, 1.7].map(k => BACK + k), DOORS = [-1.52, -1.16, -.8, -.44, 0, .44, .8, 1.16, 1.52].map(k => BACK + k), GATES = [[-PI, .15], [0, .15], [BACK - .62, .13], [BACK + .62, .13]];
+const STAIRS = [-1.7, -1.34, -.98, -.62, -.28, .28, .62, .98, 1.34, 1.7].map(k => BACK + k), DOORS = [-1.52, -1.16, -.8, -.44, 0, .44, .8, 1.16, 1.52].map(k => BACK + k), GATES = [[-PI, .24, .53], [0, .24, .53], [BACK - .62, .17, .43], [BACK + .62, .17, .43]];   // where, half the width, the height of the crown
 const near = (u, list, w) => list.some(g => abs(atan2(sin(u - g), cos(u - g))) < w);
 /** the ring from u0 to u1 in short pieces that stop at the sides of every opening */
 function pieces(u0, u1, holes, step = TAU / 168) { const n = Math.ceil((u1 - u0) / step), cuts = Array.from({ length: n + 1 }, (_, i) => lerp(u0, u1, i / n)); for (const h of holes) cuts.push(h[0], h[1]); cuts.sort((a, b) => a - b); const out = []; for (let i = 0; i < cuts.length - 1; i++) { const m = (cuts[i] + cuts[i + 1]) / 2; if (cuts[i + 1] - cuts[i] > 1e-6 && !holes.some(h => m > h[0] && m < h[1])) out.push([cuts[i], cuts[i + 1]]); } return out; }
@@ -124,16 +124,27 @@ function section(s, T, u, side) {
   // the stone facing along the edge, a slab thick
   for (let i = 1; i < out.length - 1; i++) { const a = out[i], b = out[i + 1], w = i > out.length - 4 ? .07 : .035, l = hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; const n = [(b[1] - a[1]) / l * w, -(b[0] - a[0]) / l * w], f = side * .006, Q = (q, e) => P(u + f, q[0] + n[0] * e, q[1] + n[1] * e); s.lay(Q(a, 0), Q(b, 0), Q(b, 1), Q(a, 1), away, shade(TRAV, 1.05), BLOCKS, [[0, 0], [l, 0], [l, w], [0, w]]); s.lay(P(u, ...a), P(u, ...b), P(u + f, ...b), P(u + f, ...a), P(u, a[0] + n[0] * 9, a[1] + n[1] * 9), TRAV); }
 }
+/** the stone over a tall gate: it stands as high as the parapet and hides the vault under it from those who walk behind. Gives back the angles it covers */
+function portal(s, [u, half, top]) {
+  const w = (half + .075) / pace(u, 0), a = u - w, b = u + w, high = PODIUM + PARAPET, front = P(u, 9, .3), up = [0, -99, 0], jamb = half / pace(u, 0);
+  for (const [p, q] of [[a, u - jamb], [u + jamb, b]]) s.strip(p, q, 0, -.02, 0, top + .035, front, RED, PAINT);
+  for (const [p, q] of pieces(a, b, [])) {
+    s.strip(p, q, -.016, top + .035, -.016, high, front, MARBLE); s.strip(p, q, -.016, top + .035, 0, top + .035, [0, 99, 0], shade(MARBLE, .7));
+    s.strip(p, q, -.016, high, FIRST + .004, high, up, MARBLE); s.strip(p, q, FIRST + .004, PODIUM, FIRST + .004, high, [0, F, ZC], TRAV, BLOCKS);
+  }
+  for (const e of [a, b]) s.lay(P(e, -.016, PODIUM - .03), P(e, FIRST + .004, PODIUM - .03), P(e, FIRST + .004, high), P(e, -.016, high), P(u, .1, .5), TRAV, BLOCKS, [[0, PODIUM], [FIRST, PODIUM], [FIRST, high], [0, high]]);
+  return [a, b];
+}
 /** rows of seats, the stairs between them, the walk half-way up with its doors, and the gallery */
 function seating(s, inBox, trim) {
   const u0 = BACK - REACH, u1 = BACK + REACH, up = [0, -99, 0], front = (u, y) => P(u, 9, y), lower = u => abs(at(u, .3)[0]) < inBox && sin(u) < 0, rnd = random(9);
   const boxed = Math.asin((inBox - .02) / A), holes = [[BACK - boxed, BACK + boxed]], slim = Math.asin(inBox / (A + GANG)), behind = [[BACK - slim, BACK + slim]], walk = Math.asin(inBox / (A + FIRST)), aside = [[BACK - walk, BACK + walk]];
   // the wall round the sand: red plaster between marble, a base, a coping and the parapet above
-  const gates = GATES.map(([u, half]) => arch(s, { u, half, s0: 0, deep: .3, y0: -.01, spring: .43 - half, y1: PODIUM - .03, wall: RED, kind: PAINT, ring: .035, inner: TRAV })); const wide = [...gates, holes[0]];
+  const tall = GATES.filter(g => g[2] > .5).map(g => portal(s, g)); holes.push(...tall); aside.push(...tall); const gates = GATES.map(([u, half, top]) => arch(s, { u, half, s0: 0, deep: top > .5 ? .255 : .3, y0: -.01, spring: top - half, y1: top > .5 ? top + .035 : PODIUM - .03, wall: RED, kind: PAINT, ring: .035, inner: TRAV })); const wide = [...gates, holes[0]];
   for (const [a, b] of pieces(u0, u1, wide)) { const m = (a + b) / 2; s.strip(a, b, 0, -.02, 0, PODIUM - .03, front(m, .2), RED, PAINT); s.strip(a, b, -.012, -.02, -.012, .05, front(m, 0), MARBLE); s.strip(a, b, -.012, .05, 0, .05, up, MARBLE); }
   for (const [a, b] of pieces(u0, u1, holes)) { const m = (a + b) / 2; for (const [y0, y1, o] of [[PODIUM - .03, PODIUM + .005, -.02], [PODIUM + PARAPET - .025, PODIUM + PARAPET, -.014]]) { trim.strip(a, b, o, y0, o, y1, front(m, y1), MARBLE); trim.strip(a, b, o, y1, .0, y1, up, MARBLE); trim.strip(a, b, o, y0, 0, y0, [0, 99, 0], shade(MARBLE, .7)); } s.strip(a, b, 0, PODIUM, 0, PODIUM + PARAPET, front(m, .5), TRAV, BLOCKS); s.strip(a, b, 0, PODIUM + PARAPET, .05, PODIUM + PARAPET, up, MARBLE); s.strip(a, b, .05, PODIUM, .05, PODIUM + PARAPET, [0, F, ZC], TRAV, BLOCKS); }
   for (const [a, b] of pieces(u0, u1, aside)) s.strip(a, b, .05, PODIUM, FIRST, PODIUM, up, [shade(TRAV, .6), shade(TRAV, .6), TRAV, TRAV], SLABS);
-  for (const g of GATES) for (const e of [-1, 1]) { const u = g[0] + e * (g[1] + .045) / pace(g[0], 0), [x, z] = at(u, -.004); s.block(x, F - .02, z, .05, PODIUM - .01, .04, MARBLE, { turn: atan2(cos(u) * B, -sin(u) * A) }); }
+  for (const g of GATES) for (const e of [-1, 1]) { const u = g[0] + e * (g[1] + .045) / pace(g[0], 0), [x, z] = at(u, -.004); s.block(x, F - .02, z, .05, g[2] > .5 ? g[2] + .055 : PODIUM - .01, .04, MARBLE, { turn: atan2(cos(u) * B, -sin(u) * A) }); }
   const n = Math.round((u1 - u0) / (TAU / 40)); for (let i = 1; i < n; i++) { const u = lerp(u0, u1, i / n); if (wide.some(h => u > h[0] - .05 && u < h[1] + .05)) continue; const [x, z] = at(u, -.001); s.block(x, F - .02, z, .06, PODIUM - .01, .016, MARBLE, { turn: atan2(cos(u) * B, -sin(u) * A) }); }
   const row = (a, b, s0, y, r, deep = TREAD) => { const m = (a + b) / 2, t = .92 + rnd() * .12, c = shade(TRAV, t), dark = shade(c, .55); s.strip(a, b, s0, y - RISE, s0, y - .022, front(m, y), [dark, dark, shade(c, .82), shade(c, .82)], BLOCKS); s.strip(a, b, s0 - .008, y - .022, s0 - .008, y, front(m, y), shade(c, 1.12), SLABS); s.strip(a, b, s0 - .008, y - .022, s0, y - .022, [0, 99, 0], dark); s.strip(a, b, s0 - .008, y, s0 + deep * .55, y, up, shade(c, 1.1), SLABS); s.strip(a, b, s0 + deep * .55, y, s0 + deep, y, up, [shade(c, 1.1), shade(c, 1.1), dark, dark], SLABS); };
   for (const [a, b] of pieces(u0, u1, behind)) for (let r = 0; r < LOW; r++) row(a, b, FIRST + r * TREAD, PODIUM + (r + 1) * RISE, r); for (const [a, b] of pieces(u0, u1, [])) { for (let r = 0; r < HIGH; r++) row(a, b, UPPER + r * TREAD, SECOND + (r + 1) * RISE, r); s.strip(a, b, GANG, TIER, WALL, TIER, up, [shade(TRAV, 1.05), shade(TRAV, 1.05), shade(TRAV, .6), shade(TRAV, .6)], SLABS); s.strip(a, b, WALL, SECOND, UPPER, SECOND, up, [MARBLE, MARBLE, shade(TRAV, .6), shade(TRAV, .6)], SLABS); s.strip(a, b, GALLERY, TOP, OUT - .07, TOP, up, shade(TRAV, .9), SLABS); for (const [y0, y1, o] of [[SECOND - .035, SECOND, -.02], [TIER, TIER + .045, -.012]]) { const m = (a + b) / 2; if (y0 > TIER + .1 || !near(m, DOORS, .11 / pace(m, WALL))) { trim.strip(a, b, WALL + o, y0, WALL + o, y1, front(m, y1), MARBLE); trim.strip(a, b, WALL + o, y1, WALL, y1, up, MARBLE); trim.strip(a, b, WALL + o, y0, WALL + .001, y0, [0, 99, 0], shade(MARBLE, .7)); } } }

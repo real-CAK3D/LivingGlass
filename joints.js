@@ -17,6 +17,8 @@ const spin = (m, a, b, r) => { const c = cos(r), s = sin(r); for (let i = 0; i <
 export const rx = (m, d) => spin(m, 3, 6, d * RAD), ry = (m, d) => spin(m, 6, 0, d * RAD), rz = (m, d) => spin(m, 0, 3, d * RAD);
 /** a part of the way from one frame to another */
 export const between = (o, a, b, k) => { const y = unit(v3(lerp(a[3], b[3], k), lerp(a[4], b[4], k), lerp(a[5], b[5], k))), z = unit(off(v3(lerp(a[6], b[6], k), lerp(a[7], b[7], k), lerp(a[8], b[8], k)), y)); return axes(o, cross(y, z), y, z); };
+/** turns a frame by the shortest way that takes direction a to direction b (both of length 1) */
+export function aim(m, a, b) { const x = cross(a, b), c = dot(a, b), k = 1 / max(.02, 1 + c); for (let i = 0; i < 9; i += 3) { const p = v3(m[i], m[i + 1], m[i + 2]), d = dot(x, p) * k, q = cross(x, p); for (let e = 0; e < 3; e++) m[i + e] = p[e] * c + q[e] + x[e] * d; } return m; }
 export const wrap = a => atan2(sin(a), cos(a));
 
 /** the middle joint (JOINT) and the end (END) of two bones of length a and b from p towards q, bending towards pole. Returns how far short they fall */
