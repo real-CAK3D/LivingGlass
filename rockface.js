@@ -2,6 +2,12 @@
 // whatever size fits the distance, so the rock stays crisp from the far side of the room down to a hand's breadth away.
 // It takes the place of the usual ground (see desc.surface in diorama.js). One unit is 800 m; e is how far a point lies below the rim, in metres.
 const ROCK = `
+// smooth noise in space. All eight corners are worked out together, which takes about half the work of wgNoise3
+float rfNoise(vec3 x) {
+  vec3 f = fract(x); f = f * f * (3. - 2. * f); ivec3 k = ivec3(floor(x)); uvec3 a = uvec3(k) * uvec3(1597334677u, 3812015801u, 2798796415u), b = a + uvec3(1597334677u, 3812015801u, 2798796415u);
+  uvec4 n = uvec4(a.x ^ a.y, b.x ^ a.y, a.x ^ b.y, b.x ^ b.y); n = (n ^ (n >> 15u)) * 2246822519u; uvec4 p = n ^ a.z, q = n ^ b.z; p = (p ^ (p >> 13u)) * 3266489917u; q = (q ^ (q >> 13u)) * 3266489917u;
+  vec4 m = mix(vec4(p >> 8u), vec4(q >> 8u), f.z) / 16777216.; vec2 r = mix(m.xz, m.yw, f.x); return mix(r.x, r.y, f.y);
+}
 // cracks between cells: x is the distance to the nearest crack, y a number for the cell, zw where in the cell this is
 vec4 rfCells(vec2 q) {
   vec2 i = floor(q), f = fract(q), best = vec2(9.), at = vec2(0.); float id = 0.;
@@ -26,10 +32,10 @@ vec3 rfLayer(float e, float v, out float hard) {
 }
 TSurf rockFace(vec3 p, vec3 g, float lift) {
   TSurf s; vec3 q = p * 800.; q.y -= lift * 800.; float fw = max(length(dFdx(q)), length(dFdy(q))) * .72 + 1e-4;   // metres, and metres to a pixel
-  float broad = wgNoise(p.xz * 3.), v3 = wgNoise3(q * vec3(.055, .009, .055)), wob = wgNoise3(q * vec3(.021, .004, .021));
+  float broad = wgNoise(p.xz * 3.), v3 = rfNoise(q * vec3(.055, .009, .055)), wob = rfNoise(q * vec3(.021, .004, .021));
   float e = 1523. - q.y - 9.6 * p.x + (broad - .5) * 20. + (wob - .5) * 5., hard, deep = smoothstep(1088., 1094., e);
   vec3 col = rfLayer(e, v3, hard);
-  col *= .84 + .32 * wgNoise(vec2(e * .11, broad * 3.)) ; float grit = 0.; { float g_ = exp(-1.2238 * floor(max(log(fw * 3.) / 1.2238, -2.2))), b_ = fract(max(log(fw * 3.) / 1.2238, -2.2)); grit = mix(wgNoise3(q * g_ * .8), wgNoise3(q * g_ * .2353), b_) - .5; col *= 1. + grit * .55; }   // grain just above the size of a dot, at every distance
+  col *= .84 + .32 * wgNoise(vec2(e * .11, broad * 3.)) ; float grit = 0.; { float g_ = exp(-1.2238 * floor(max(log(fw * 3.) / 1.2238, -2.2))), b_ = fract(max(log(fw * 3.) / 1.2238, -2.2)); grit = mix(rfNoise(q * g_ * .8), rfNoise(q * g_ * .2353), b_) - .5; col *= 1. + grit * .55; }   // grain just above the size of a dot, at every distance
   float wall = 1. - smoothstep(.60, .84, g.y + (wob - .5) * .1), bench = smoothstep(.86, .97, g.y);
   vec3 n = g; float cut = 0., tone = 0., up = 0., crack = 0.; vec2 push = vec2(0.);
 
@@ -39,7 +45,7 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
   if (rock > .01) {
     float T = exp(1.2238 * at), w = 1. - blend;
     for (int i = 0; i < 3; i++) {
-      float k = (e + (wgNoise3(q * vec3(.30, .05, .30) / T + 3.) - .5) * T * .5) / T; k += .55 * sin(k * 1.7) * .5; float bi = floor(k), f = fract(k), h = wgHash(vec2(bi, T)), px = fw / T * 1.2;
+      float k = (e + (rfNoise(q * vec3(.30, .05, .30) / T + 3.) - .5) * T * .5) / T; k += .55 * sin(k * 1.7) * .5; float bi = floor(k), f = fract(k), h = wgHash(vec2(bi, T)), px = fw / T * 1.2;
       float level_ = smoothstep(.55, .76, g.y), thin = mix(1., smoothstep(5., 40., T), level_), big = smoothstep(60., 26., T) * thin, fine_ = smoothstep(34., 9., T), soft = mix(.35, 1., hard);
       tone += w * thin * (h - .5) * (T > 20. ? .22 : .34);
       float under = smoothstep(.80 - px, .97, f) * step(.25, h), lip = 1. - smoothstep(.02, .16 + px, f);
@@ -53,15 +59,15 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
     vec2 out2 = normalize(g.xz + 1e-4);
     n = normalize(n + rock * (vec3(0., up * .55, 0.) + vec3(push.x, 0., push.y) - vec3(out2.x, 0., out2.y) * 0.));
     // dark varnish and pale wash run straight down the big walls
-    float run = wgNoise3(q * vec3(.16, .012, .16)), run2 = wgNoise3(q * vec3(.62, .03, .62));
+    float run = rfNoise(q * vec3(.16, .012, .16)), run2 = rfNoise(q * vec3(.62, .03, .62));
     col *= mix(1., (1. + tone * 1.5) * (.66 + .46 * run + .24 * run2 * smoothstep(3., .8, fw)) * (1. - .74 * crack) * (1. - .7 * cut), rock);
   }
 
   // ---- the oldest rock at the bottom: no beds, only upright folia and veins of pink granite
   if (deep > .01) {
-    float T = exp(1.2238 * at) * 1.5, w = 1. - blend, fo = 0., li = 0.; vec2 fold = q.xz + (vec2(wgNoise3(q * .02), wgNoise3(q * .02 + 9.)) - .5) * 60.; float a = fold.x * .82 + fold.y * .57, y = q.y * .16;
-    for (int i = 0; i < 3; i++) { float k = (a + y) / T + wgNoise3(q * .35 / T) * 1.6, f = fract(k), h = wgHash(vec2(floor(k), T)); fo += w * (h - .5) * .42; li += w * (1. - smoothstep(.04, .16 + fw / T, f)) * .5; n = normalize(n + deep * w * (h - .5) * .5 * vec3(.82, .25, .57)); T *= 3.4; w = 1.; }
-    float dyke = (fold.x * .5 - fold.y * .86 + q.y * .22) / 74. + wgNoise3(q * .013) * 1.7, dh = wgHash(vec2(floor(dyke), 4.)), vein = step(.45, dh) * (1. - smoothstep(.03 + .05 * dh, .05 + .06 * dh + fw / 74., abs(fract(dyke) - .5))) * smoothstep(.25, .6, wgNoise3(q * .021 + 7.));
+    float T = exp(1.2238 * at) * 1.5, w = 1. - blend, fo = 0., li = 0.; vec2 fold = q.xz + (vec2(rfNoise(q * .02), rfNoise(q * .02 + 9.)) - .5) * 60.; float a = fold.x * .82 + fold.y * .57, y = q.y * .16;
+    for (int i = 0; i < 3; i++) { float k = (a + y) / T + rfNoise(q * .35 / T) * 1.6, f = fract(k), h = wgHash(vec2(floor(k), T)); fo += w * (h - .5) * .42; li += w * (1. - smoothstep(.04, .16 + fw / T, f)) * .5; n = normalize(n + deep * w * (h - .5) * .5 * vec3(.82, .25, .57)); T *= 3.4; w = 1.; }
+    float dyke = (fold.x * .5 - fold.y * .86 + q.y * .22) / 74. + rfNoise(q * .013) * 1.7, dh = wgHash(vec2(floor(dyke), 4.)), vein = step(.45, dh) * (1. - smoothstep(.03 + .05 * dh, .05 + .06 * dh + fw / 74., abs(fract(dyke) - .5))) * smoothstep(.25, .6, rfNoise(q * .021 + 7.));
     vec3 old = mix(vec3(.15, .128, .12), vec3(.21, .165, .14), v3) * (1. + fo) * (1. - .5 * min(li, 1.)); old = mix(old, vec3(.27, .165, .132) * (1. + fo * .6), vein * .7); col = mix(col, old, deep);
   }
 
@@ -72,13 +78,15 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
     float rim = smoothstep(150., 60., e); dirt = mix(dirt, mix(vec3(.25, .175, .108), vec3(.195, .125, .076), broad), rim * bench); dirt *= (.62 + .5 * wgNoise(q.xz * .035) + .3 * wgNoise(q.xz * .19)) * (1. + grit * .5); { vec2 fall = normalize(g.xz + 1e-4); float ac = dot(q.xz, vec2(-fall.y, fall.x)), rill = wgNoise(vec2(ac * .09, e * .008)) * .6 + wgNoise(vec2(ac * .31, e * .02)) * .4; dirt *= 1. - (1. - bench) * .5 * smoothstep(.55, .3, rill); }
     float T = exp(1.2238 * at) * .62, w = 1. - blend, many = mix(.62, .30, bench); vec3 low = dirt; float shade = 1.;
     for (int i = 0; i < 2; i++) {
-      vec4 c = rfCells(q.xz / T + float(i) * 3.7); float big = smoothstep(9., 3., T), r = .22 + .34 * fract(c.y * 5.3), aa = fw / T, on = step(fract(c.y * 11.7), many) * w * big, st = on * smoothstep(r - aa, r + aa * .5 + .03, c.x); vec2 face_ = vec2(fract(c.y * 23.1), fract(c.y * 41.7)) - .5;
+      float big = smoothstep(9., 3., T); if (w * big < .01) { T *= 3.4; w = 1.; continue; }
+      vec4 c = rfCells(q.xz / T + float(i) * 3.7); float r = .22 + .34 * fract(c.y * 5.3), aa = fw / T, on = step(fract(c.y * 11.7), many) * w * big, st = on * smoothstep(r - aa, r + aa * .5 + .03, c.x); vec2 face_ = vec2(fract(c.y * 23.1), fract(c.y * 41.7)) - .5;
       shade *= 1. - .5 * on * (1. - st / max(on, .01)) * smoothstep(r - .2, r, c.x); low = mix(low, mix(above, vec3(.30, .25, .185), .35 * c.y + .5 * rim) * (.62 + .7 * c.y) * (1. + grit), st); n = normalize(n + loose * st * vec3(face_.x, 0., face_.y) * .9); T *= 3.4; w = 1.;
     }
     low *= shade * (.86 + .28 * wgNoise(q.xz * exp(-1.2238 * lev) * .8));
     // sage and blackbrush, seen from too far to stand up: they are planted for real near the eye
-    float grow = bench * smoothstep(.2, .7, wgNoise(p.xz * 7.) + .25) * (1. - deep) * (rim * .8 + smoothstep(250., 300., e) * .35 + smoothstep(880., 930., e) * .6); vec4 b = rfCells(q.xz / 3.6); float rb = .13 + .16 * b.y, bush = (1. - smoothstep(rb - fw / 3.6, rb + fw / 3.6 + .02, length(b.zw))) * smoothstep(.1, 2.2, fw);
-    float near_ = smoothstep(2.4, 1., fw); low = mix(low, vec3(.095, .105, .058) * (.8 + .5 * b.y), grow * mix(.30, bush, near_));
+    float grow = bench * smoothstep(.2, .7, wgNoise(p.xz * 7.) + .25) * (1. - deep) * (rim * .8 + smoothstep(250., 300., e) * .35 + smoothstep(880., 930., e) * .6); float near_ = smoothstep(2.4, 1., fw); if (grow > .01) {
+      vec4 b = vec4(1., .5, 0., 0.); float bush = 0.; if (near_ > .01) { b = rfCells(q.xz / 3.6); float rb = .13 + .16 * b.y; bush = (1. - smoothstep(rb - fw / 3.6, rb + fw / 3.6 + .02, length(b.zw))) * smoothstep(.1, 2.2, fw); }
+      low = mix(low, vec3(.095, .105, .058) * (.8 + .5 * b.y), grow * mix(.30, bush, near_)); }
     col = mix(col, low, loose);
   }
 
@@ -103,11 +111,11 @@ TSurf graniteFace(vec3 p, vec3 g, float lift) {
     vec4 W = groundAt(p.xz); c *= 1. - .35 * W.y; float sn = smoothstep(.12, .6, snowCover(p.xz, g) * smoothstep(.4, .8, g.y) + (mid_ - .5) * .1 * W.y); t.albedo = mix(c, vec3(.58, .61, .66), sn); t.rough = mix(.92, .6, W.y); t.n = normalize(g + vec3(tuft - .5, 0., fine - .5) * .35 * (1. - sn));
   }
   if (rock_) {
-  vec3 q = p / .034; float fw = max(length(dFdx(q)), length(dFdy(q))) * .72 + 1e-4, broad = wgNoise3(q * .021), m2 = wgNoise3(q * vec3(.11, .05, .11)); vec2 out_ = normalize(g.xz + 1e-4); float along = q.x * .8 + q.z * .6 + (broad - .5) * 26.;
+  vec3 q = p / .034; float fw = max(length(dFdx(q)), length(dFdy(q))) * .72 + 1e-4, broad = rfNoise(q * .021), m2 = rfNoise(q * vec3(.11, .05, .11)); vec2 out_ = normalize(g.xz + 1e-4); float along = q.x * .8 + q.z * .6 + (broad - .5) * 26.;
   vec3 n = g, col = mix(vec3(.235, .222, .20), vec3(.335, .32, .29), broad) * (.78 + .44 * m2); float lev = max(log(fw * 9.) / 1.2238, -1.6), at = floor(lev) + 1., T = exp(1.2238 * at), w = 1. - fract(lev), crack = 0., tone = 0.;
-  for (int i = 0; i < 4; i++) { float big = smoothstep(70., 30., T); vec2 u = vec2(along, q.y * .2 + along * .1) / T + (vec2(wgNoise3(q * .7 / T), wgNoise3(q * .7 / T + 5.)) - .5) * .55; vec4 c = rfCells(u); float px = fw / T; crack = max(crack, w * big * (1. - smoothstep(.004, .022 + px * 1.6, c.x)) * step(.3, c.y)); tone += w * big * (c.y - .5) * .30; vec2 f_ = vec2(fract(c.y * 23.1), fract(c.y * 41.7)) - .5; n = normalize(n + w * big * .42 * vec3(f_.x, f_.y * .8, f_.x * -.7)); T *= 3.4; w = 1.; }
-  float grain = wgNoise3(q * exp(-1.2238 * lev) * .9) - .5, streak = smoothstep(.48, .72, wgNoise3(q * vec3(.24, .012, .24) + 3.)) * smoothstep(.9, .5, g.y); col *= (1. + tone) * (1. + grain * .42) * (1. - .7 * crack); col = mix(col, vec3(.055, .055, .052), streak * .62); col = mix(col, vec3(.36, .27, .13), .28 * smoothstep(.66, .8, wgNoise3(q * .17 + 9.)));
-  float hold = smoothstep(.26, .72, g.y + (wgNoise3(q * vec3(.09, .06, .09) + 2.) - .5) * .75 + crack * .07 + grain * .3); vec3 green = mix(vec3(.052, .078, .022), vec3(.118, .135, .042), wgNoise3(q * .3)) * (.55 + .9 * wgNoise3(q * exp(-1.2238 * lev) * .45)); col = mix(col, green, hold); n = normalize(n + hold * grain * .8 * vec3(1., 0., -1.));
+  for (int i = 0; i < 4; i++) { float big = smoothstep(70., 30., T); vec2 u = vec2(along, q.y * .2 + along * .1) / T + (vec2(rfNoise(q * .7 / T), rfNoise(q * .7 / T + 5.)) - .5) * .55; vec4 c = vec4(1., .5, 0., 0.); if (w * big > .02) c = rfCells(u); float px = fw / T; crack = max(crack, w * big * (1. - smoothstep(.004, .022 + px * 1.6, c.x)) * step(.3, c.y)); tone += w * big * (c.y - .5) * .30; vec2 f_ = vec2(fract(c.y * 23.1), fract(c.y * 41.7)) - .5; n = normalize(n + w * big * .42 * vec3(f_.x, f_.y * .8, f_.x * -.7)); T *= 3.4; w = 1.; }
+  float grain = rfNoise(q * exp(-1.2238 * lev) * .9) - .5, streak = smoothstep(.48, .72, rfNoise(q * vec3(.24, .012, .24) + 3.)) * smoothstep(.9, .5, g.y); col *= (1. + tone) * (1. + grain * .42) * (1. - .7 * crack); col = mix(col, vec3(.055, .055, .052), streak * .62); col = mix(col, vec3(.36, .27, .13), .28 * smoothstep(.66, .8, rfNoise(q * .17 + 9.)));
+  float hold = smoothstep(.26, .72, g.y + (rfNoise(q * vec3(.09, .06, .09) + 2.) - .5) * .75 + crack * .07 + grain * .3); vec3 green = mix(vec3(.052, .078, .022), vec3(.118, .135, .042), rfNoise(q * .3)) * (.55 + .9 * rfNoise(q * exp(-1.2238 * lev) * .45)); col = mix(col, green, hold); n = normalize(n + hold * grain * .8 * vec3(1., 0., -1.));
   vec4 G = groundAt(p.xz); col = mix(col, vec3(.13, .115, .085), smoothstep(.13, .09, p.y)); col *= 1. - .38 * G.y; float sn = snowCover(p.xz, n) * smoothstep(.4, .8, n.y); col = mix(col, vec3(.58, .61, .66), smoothstep(.12, .6, sn));
   s.albedo = max(col, vec3(.01)); s.rough = mix(.9, .45, G.y * (1. - hold)); s.n = n; s.ao = 1. - .3 * crack; }
   if (laid) { if (!rock_) return t; s.albedo = mix(s.albedo, t.albedo, built); s.rough = mix(s.rough, t.rough, built); s.n = normalize(mix(s.n, t.n, built)); s.ao = mix(s.ao, t.ao, built); }

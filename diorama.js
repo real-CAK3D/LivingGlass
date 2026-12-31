@@ -304,7 +304,7 @@ export class Diorama {
     this.solid = this.solidMaterial();
     const add = m => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
     if (desc.solids?.p.length) add(new T.Mesh(desc.solids.geometry(), this.solid));
-    for (const { solid, at } of desc.props || []) this.repeat(solid, at, add);
+    for (const { solid, at, shade = true } of desc.props || []) { const o = this.repeat(solid, at, add); if (o && !shade) o.castShadow = false; }
     if (desc.homes?.length) raiseHomes(this, desc.homes, add);
     if (desc.roads?.length) this.traffic(desc, add);
     this.unit = desc.unit; this.prints = desc.marks === false ? null : new Prints(this, desc.marks); if (this.prints) this.tickers.push(dt => this.prints?.tick(dt));   // tracks in snow, sand and dirt
