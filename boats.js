@@ -6,10 +6,10 @@ import { tug } from './tug.js';
 const SEA = .1;
 // name, length in the glass, how far it sits in the water, and either a loop [middle x, z, width, depth, speed, start] or a mooring [x, z, turn]
 const BOATS = [
-  { name: 'tug', say: 'Harbour tug', L: .95, sink: 0, loop: [-.35, 2.82, 4.35, .78, .055, 2.2] },
-  { name: 'fisher', say: 'Fishing boat', L: .5, sink: .068, loop: [-.35, 2.82, 4.35, .78, .055, 5.1] },
-  { name: 'riva', say: 'Wooden speedboat', L: .4, sink: .026, loop: [-.5, 2.85, 2.5, .3, -.19, 0] },
-  { name: 'fisher', say: 'Fishing boat, tied up', L: .46, sink: .063, dock: 0 }, { name: 'riva', say: 'Speedboat, tied up', L: .38, sink: .025, dock: 1 }, { name: 'fisher', say: 'Fishing boat, tied up', L: .48, sink: .065, dock: 2 }];
+  { name: 'tug', say: 'Harbour tug', L: .54, sink: 0, loop: [-.35, 2.82, 4.35, .78, .055, 2.2] },
+  { name: 'fisher', say: 'Fishing boat', L: .34, sink: .046, loop: [-.35, 2.82, 4.35, .78, .055, 5.1] },
+  { name: 'riva', say: 'Wooden speedboat', L: .17, sink: .011, loop: [-.5, 2.85, 2.5, .3, -.19, 0] },
+  { name: 'fisher', say: 'Fishing boat, tied up', L: .32, sink: .044, dock: 0 }, { name: 'riva', say: 'Speedboat, tied up', L: .16, sink: .0105, dock: 1 }, { name: 'fisher', say: 'Fishing boat, tied up', L: .33, sink: .045, dock: 2 }];
 export function fleet(group, d, coast, sea, list = BOATS) {
   [group, d] = part(group, d, 'boats');
   const f = models('boats'), T = d.T; if (!f) return; const skin = outdoors(d.ctx), night = d.ctx.uniforms.uNight, out = [];
@@ -23,7 +23,7 @@ export function fleet(group, d, coast, sea, list = BOATS) {
     group.add(o); const q = { ...b, o, live: true, car: true, pos: new T.Vector3(), name: b.say, kindName: b.name, roll: Math.random() * 6 };
     if (b.loop) { const fast = b.name === 'riva', w = new T.Mesh(wakeGeo, wake(fast ? 1 : .55)); w.frustumCulled = false; w.renderOrder = 3; w.scale.set(b.L * (fast ? 3.4 : 2.1), 1, b.L * (fast ? 1.7 : 1.05)); w.position.set(b.L * .42, .006, 0); q.wake = w; const flat = q.flat = new T.Group(); flat.add(w); group.add(flat); q.a = b.loop[5]; }
     else if (b.at) [q.x, q.z, q.turn] = b.at;
-    else { const x = -3.6 + b.dock * 1.5 + (b.dock === 1 ? -.17 : .19), z = coast(x) - .15 + .62; q.x = x; q.z = z; q.turn = b.dock === 1 ? -Math.PI / 2 : Math.PI / 2; }
+    else { const x = -3.6 + b.dock * 1.5 + (b.dock === 1 ? -.137 : .165), z = coast(x) - .15 + .62; q.x = x; q.z = z; q.turn = b.dock === 1 ? -Math.PI / 2 : Math.PI / 2; }
     out.push(q);
   }
   d.boats = out; d.cars = [...(d.cars || []), ...out];
