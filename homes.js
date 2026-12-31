@@ -1,6 +1,6 @@
 // The two real house models, drawn many times over: each house gets its own wall and roof colour, lit windows at night, shingles, boards and brick.
 import { models } from './wild.js';
-import { hex, pick } from './diorama.js';
+import { Solid, hex, pick } from './diorama.js';
 const WALLS = [0xe9e5da, 0xcfd3d0, 0xb7c0bf, 0xd8cdb6, 0x9fb0b8, 0xc4b594, 0x8d9a86, 0xf1efe8, 0x7d8a94, 0xa9674e, 0xdcd3c0], ROOFS = [0x3b3c40, 0x4a4541, 0x57534f, 0x2f3338, 0x5c4a3f];
 /** the model that suits a rectangle o (w along the ridge, d, turn) standing at height y, or null. m is glass units per metre */
 export function homeFor(o, y, m, rnd, { h = 0, loose = false, wall, roof, toward } = {}) {
@@ -31,4 +31,15 @@ export function raiseHomes(d, list, add) {
   skin.customProgramCacheKey = () => 'wg-homes';
   for (const name of new Set(list.map(h => h.name))) { const l = list.filter(h => h.name === name), g = shape(T, name).clone(), o = new T.Object3D(), put = (k, f, s) => g.setAttribute(k, new T.InstancedBufferAttribute(Float32Array.from(l.flatMap(f)), s)); put('aWall', h => h.wall, 3); put('aRoof', h => h.roof, 3); put('aSeed', h => [h.seed], 1);
     const m = new T.InstancedMesh(g, skin, l.length); m.frustumCulled = false; m.name = 'homes'; l.forEach((h, i) => { o.position.set(h.x, h.y, h.z); o.rotation.set(0, -h.turn, 0); o.scale.set(...h.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); add(m); }
+  footings(d, list, add);
+}
+/** on a slope the downhill side of a house stands on a stone footing that reaches into the ground */
+function footings(d, list, add) {
+  const s = new Solid(), rig = models('homes');
+  for (const h of list) {
+    const [a, , b] = rig.size(h.name.replace('~', '')), w = a * h.s[0] * .97, e = b * h.s[2] * .97, c = Math.cos(h.turn), n = Math.sin(h.turn), m = h.s[1]; let low = 9;
+    for (const u of [-.5, 0, .5]) for (const v of [-.5, 0, .5]) low = Math.min(low, d.height(h.x + u * w * c - v * e * n, h.z + u * w * n + v * e * c));
+    if (h.y - low > .1 * m) s.box(h.x, low - .15 * m, h.z, w, h.y + .06 * m - low + .15 * m, e, [.2, .19, .175], h.turn);
+  }
+  if (s.p.length) { const o = add(new d.T.Mesh(s.geometry(), d.solid)); o.castShadow = o.receiveShadow = true; o.name = 'footings'; }
 }
