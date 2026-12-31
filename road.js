@@ -76,6 +76,7 @@ export class Road {
     for (let k = 0; k <= FAR; k++) b.ahead(k * step, b.path[k]);
     let x0 = b.x, x1 = b.x, z0 = b.z, z1 = b.z; for (const p of b.path) { if (p.x < x0) x0 = p.x; else if (p.x > x1) x1 = p.x; if (p.z < z0) z0 = p.z; else if (p.z > z1) z1 = p.z; }   // the ground it will cover: what lies well outside needs no closer look
     const long = Math.hypot(b.hl, b.hw + side), sx = Math.abs(b.dx) > .999 && z1 - z0 < 1e-4 ? b.hw + side : long, sz = Math.abs(b.dz) > .999 && x1 - x0 < 1e-4 ? b.hw + side : long;
+    b.x0 = x0 - long; b.x1 = x1 + long; b.z0 = z0 - long; b.z1 = z1 + long;   // the same with its own size round it: ways whose grounds do not touch cannot cross
     { const p = b.path[1], q = b.path[3]; b.curve = clamp(.3 + .7 * (p.dx * b.dx + p.dz * b.dz) * (q.dx * p.dx + q.dz * p.dz), .3, 1); }
     for (const o of this.list) {
       if (o === b || !o.on) continue; const far = Math.hypot(o.x - b.x, o.z - b.z); if (far > most + (o.n + 1) * o.hl) continue; if (far < most + o.hl) b.near.push(o);
@@ -84,8 +85,8 @@ export class Road {
       if (mine === 0) { const ahead = (o.x - b.x) * b.dx + (o.z - b.z) * b.dz, me = (b.x - o.x) * o.dx + (b.z - o.z) * o.dz; if (deep(b, b.hl, b.hw, o, o.hl, o.hw) > 0 ? ahead > 0 && (me <= 0 || b.id > o.id) : ahead > 0 && deep(b.path[1], b.hl, b.hw, o, o.hl, o.hw) > 0) { room = 0; by = o; } continue; }
       if (mine > 0) { let lo = (mine - 1) * step, hi = mine * step; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; b.ahead(m, this.pose); if (deep(this.pose, b.hl, b.hw + side, o, o.hl, o.hw) > 0) hi = m; else lo = m; } if (lo < room) { room = lo; by = o; } continue; }
       // our ways cross further on: whoever gets there first goes first
-      if (o.fixed || o.reach < MIN * o.hl) continue; let a = -1, c = -1; const last = Math.min(o.n, Math.ceil(o.reach / o.hl)), upto = Math.min(FAR, Math.ceil(room / step));
-      for (let k = 0; k <= upto && a < 0; k++) for (let j = 1; j <= last; j++) if (deep(b.path[k], b.hl, b.hw + side, o.path[j], o.hl, o.hw) > 0) { a = k; break; }
+      if (o.fixed || o.reach < MIN * o.hl || o.x0 > b.x1 || o.x1 < b.x0 || o.z0 > b.z1 || o.z1 < b.z0) continue; let a = -1, c = -1; const last = Math.min(o.n, Math.ceil(o.reach / o.hl)), upto = Math.min(FAR, Math.ceil(room / step));
+      for (let k = 0; k <= upto && a < 0; k++) if (b.path[k].x > o.x0 - long && b.path[k].x < o.x1 + long && b.path[k].z > o.z0 - long && b.path[k].z < o.z1 + long) for (let j = 1; j <= last; j++) if (deep(b.path[k], b.hl, b.hw + side, o.path[j], o.hl, o.hw) > 0) { a = k; break; }
       if (a < 1) continue; for (let j = 1; j <= last && c < 0; j++) for (let k = a; k <= upto; k++) if (deep(b.path[k], b.hl, b.hw + side, o.path[j], o.hl, o.hw) > 0) { c = j; break; }
       const mineAt = (a - 1) * step, itsAt = Math.max(0, c - 1) * o.hl, tMe = mineAt / Math.max(b.v, b.top * .35), tIt = itsAt / Math.max(o.v, o.top * .35), late = b.v * b.v / (2 * b.brake) > mineAt + b.gap, itsLate = o.v * o.v / (2 * o.brake) > itsAt + o.gap;
       const yieldNow = late !== itsLate ? itsLate : tMe === tIt ? b.id > o.id : tMe > tIt; if (yieldNow && mineAt < room) { room = mineAt; by = o; }

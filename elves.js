@@ -10,7 +10,7 @@ export const POSE = { easy: 0, wave: 1, work: 2, carry: 3, skate: 4, cheer: 5, s
 const COATS = [0xb3282a, 0x1f7a4a, 0x2a62a8, 0xd98a1f, 0x7b3f97, 0x138086, 0xc2476e, 0x5f8f2e].map(hex), CAPS = [0x1f7a4a, 0xb3282a, 0xd9a62a, 0x2a62a8, 0xb3282a, 0xe0b23a, 0x2f8a6a, 0xa8332f].map(hex);
 const SKIN = [0xf0c4a0, 0xe0a67c, 0xc68553, 0x9a5f38, 0x6e4227, 0xf5d2b4].map(hex), HAIR = [0x5a3218, 0xc77a2a, 0x2a1a12, 0xd9b268, 0xe6e2da, 0x8a3a1a].map(hex);
 // which tint a spot takes, and what has to be true for it to show
-const FIXED = 0, COAT = 1, CAP = 2, FACE = 3, LOCKS = 4, ALWAYS = 0, BEARD = 1, BRAIDS = 2, APRON = 3;
+const FIXED = 0, COAT = 1, CAP = 2, FACE = 3, LOCKS = 4, ALWAYS = 0, BEARD = 1, BRAIDS = 2, APRON = 3, SKATES = 9;
 
 /** an elf one unit tall to the top of the head (the hat goes on to 1.24), looking towards +z. part = [which limb, tint, when shown, 0]; limbs: 1 and 2 legs, 3 and 4 arms, 5 head */
 function elfBody(T, plain = false) {   // plain: the same elf with fewer corners, for when the camera is not near
@@ -18,18 +18,19 @@ function elfBody(T, plain = false) {   // plain: the same elf with fewer corners
   const s = new Stone(random(5)), P = (limb, tint = FIXED, show = ALWAYS) => () => [limb, tint, show, 0];
   const ball = (at, r, col, limb, tint, show, w = 8, h = 6, paint) => s.ball(at, r, col, { part: P(limb, tint, show)(), w: less(w, 4), h: less(h, 3), paint });
   const tube = (pts, r, col, limb, tint, show, sides = 7, paint) => s.limb(pts, r, col, { part: P(limb, tint, show), sides: less(sides, 3), paint });
-  const ring = (y, rx, rz, thick, col, limb, tint = FIXED, show = ALWAYS, z = 0, m = 14) => { const n = less(m, 6), p = []; for (let i = 0; i <= n; i++) p.push([cos(i / n * TAU) * rx, y, sin(i / n * TAU) * rz + z]); tube(p, thick, col, limb, tint, show, 4); };
+  const ring = (y, rx, rz, thick, col, limb, tint = FIXED, show = ALWAYS, z = 0, m = 14, x = 0) => { const n = less(m, 6), p = []; for (let i = 0; i <= n; i++) p.push([x + cos(i / n * TAU) * rx, y, sin(i / n * TAU) * rz + z]); tube(p, thick, col, limb, tint, show, 4); };
   for (const e of [-1, 1]) {
     const leg = e < 0 ? 1 : 2, arm = e < 0 ? 3 : 4, x = e * .066;
     for (let i = 0; i < 5; i++) tube([[x, .31 - i * .044, 0], [x, .31 - (i + 1) * .044, 0]], [.05 - i * .002, .048 - i * .002], i % 2 ? WHITE : ONE, leg, i % 2 ? FIXED : CAP);   // striped stockings
-    tube([[x, .115, -.004], [x, .07, 0], [x, .035, .004], [x, .004, .004]], [.047, .05, .052, .05], [.16, .085, .045], leg, FIXED); ring(.112, .05, .05, .012, WHITE, leg, FIXED, ALWAYS, 0, 10);
+    tube([[x, .115, -.004], [x, .07, 0], [x, .035, .004], [x, .004, .004]], [.047, .05, .052, .05], [.16, .085, .045], leg, FIXED); ring(.112, .05, .05, .012, WHITE, leg, FIXED, ALWAYS, 0, 10, x);
+    tube([[x, .002, -.062], [x, -.024, -.066], [x, -.024, .11], [x, -.004, .15]], [.006, .0075, .0075, .005], [.5, .55, .62], leg, FIXED, SKATES, 4); for (const z of [-.03, .07]) tube([[x, .012, z], [x, -.022, z]], [.009, .006], [.42, .46, .52], leg, FIXED, SKATES, 4);   // a blade under each boot, only for the skaters
     tube([[x, .03, -.03], [x, .032, .05], [x, .036, .1], [x, .062, .135], [x, .092, .128]], [.036, .042, .036, .018, .008], [.16, .085, .045], leg, FIXED); ball([x, .1, .124], [.014, .014, .014], GOLD, leg, FIXED, ALWAYS, 6, 5);   // boots with a curled toe and a bell
     tube([[e * .095, .595, 0], [e * .138, .56, .004], [e * .165, .47, .014], [e * .17, .385, .034]], [.05, .052, .044, .04], ONE, arm, COAT); tube([[e * .17, .392, .03], [e * .17, .36, .038]], [.05, .05], WHITE, arm, FIXED, ALWAYS, 9); ball([e * .17, .325, .044], [.036, .044, .034], ONE, arm, CAP); ball([e * .142, .335, .062], [.014, .026, .014], ONE, arm, CAP, ALWAYS, 6, 5);
     // ears, eyes, brows and cheeks
     tube([[e * .115, .775, -.005], [e * .155, .79, -.012], [e * .195, .83, -.025], [e * .218, .875, -.035]], [.03, .034, .021, .003], ONE, 5, FACE, ALWAYS, 6); ball([e * .165, .803, -.002], [.018, .022, .012], [1, .72, .66], 5, FACE, ALWAYS, 6, 5);
     ball([e * .05, .8, .116], [.028, .034, .015], [.93, .92, .9], 5, FIXED, ALWAYS, 8, 5); ball([e * .047, .798, .1275], [.016, .021, .0075], [.05, .1, .09], 5, FIXED, ALWAYS, 7, 5); ball([e * .041, .807, .135], [.005, .006, .003], [1, 1, 1], 5, FIXED, ALWAYS, 5, 4);
     tube([[e * .026, .842, .125], [e * .05, .851, .122], [e * .077, .843, .108]], [.006, .0085, .004], ONE, 5, LOCKS, ALWAYS, 5); ball([e * .078, .752, .098], [.026, .02, .014], [1.05, .62, .56], 5, FACE, ALWAYS, 7, 5);
-    tube([[e * .125, .77, -.02], [e * .138, .7, .012], [e * .128, .62, .06], [e * .12, .53, .088], [e * .118, .5, .09]], [.036, .034, .032, .026, .012], ONE, 5, LOCKS, BRAIDS, 7); ring(.545, .028, .028, .008, WHITE, 5, FIXED, BRAIDS, .086, 6);
+    tube([[e * .125, .77, -.02], [e * .138, .7, .012], [e * .128, .62, .06], [e * .12, .53, .088], [e * .118, .5, .09]], [.036, .034, .032, .026, .012], ONE, 5, LOCKS, BRAIDS, 7); ring(.545, .028, .028, .008, WHITE, 5, FIXED, BRAIDS, .086, 6, e * .12);
   }
   // the coat: hem and collar of fur, a belt, buttons
   tube([[0, .275, 0], [0, .3, 0], [0, .4, 0], [0, .47, 0], [0, .56, 0], [0, .615, 0], [0, .65, 0]], [.158, .156, .134, .126, .122, .1, .055], ONE, 0, COAT, ALWAYS, 14);
@@ -53,7 +54,7 @@ vec3 yaw(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + 
 // beat: the clock of the steps, how fast (0 to 1), the pose, a slow clock
 vec3 pose(vec3 p, vec3 rest, bool dir) {
   float L = part.x, k = beat.z, t = beat.w, go = beat.y, side = rest.x < 0. ? -1. : 1., st = beat.x + (side < 0. ? 3.14159 : 0.);
-  if (L > .5 && L < 2.5) { vec3 hip = vec3(side * .066, .3, 0.); float a = -sin(st) * .62 * go; float knee = max(0., -cos(st)) * .8 * go; if (k > 3.5 && k < 4.5) { a = -max(0., sin(st)) * .1 + max(0., sin(st)) * .75; knee = .3; } if (k > 6.5 && k < 7.5) { a = -1.45; knee = 1.3; } if (rest.y < .17) p = spin(p, vec3(side * .066, .17, 0.), knee, dir); p = spin(p, hip, a, dir); }
+  if (L > .5 && L < 2.5) { vec3 hip = vec3(side * .066, .3, 0.); float a = -sin(st) * .62 * go; float knee = max(0., -cos(st)) * .8 * go; if (k > 3.5 && k < 4.5) { float u = smoothstep(-.1, .9, sin(st)); a = mix(-.46, .62, u); knee = mix(.78, .22, u); } if (k > 6.5 && k < 7.5) { a = -1.45; knee = 1.3; } if (rest.y < .17) p = spin(p, vec3(side * .066, .17, 0.), knee, dir); p = spin(p, hip, a, dir); }
   else if (L > 2.5 && L < 4.5) { vec3 sh = vec3(side * .11, .58, 0.); float a = sin(st) * .6 * go + .04 * sin(t * 1.3), out_ = side * .1, el = -.25 - .3 * go;
     if (k > .5 && k < 1.5 && side > 0.) { a = 0.; out_ = 2.45 + .32 * sin(t * 7.); el = 0.; }
     else if (k > 1.5 && k < 2.5) { a = -.75 + (side > 0. ? .38 * pow(.5 + .5 * sin(t * 6.), 3.) * -1.6 : .1 * sin(t * 3.)); el = -.75; out_ = -side * .22; }
@@ -64,8 +65,8 @@ vec3 pose(vec3 p, vec3 rest, bool dir) {
     else if (k > 7.5) { a = -1.0 + .05 * sin(t * 3. + side); el = -.3; out_ = -side * .15; }
     if (rest.y < .475) p = spin(p, vec3(side * .163, .475, .012), el * smoothstep(.475, .44, rest.y), dir); p = spin(p, sh, a, dir); p = tilt(p, sh, out_, dir); }
   if (L > 4.5) { vec3 neck = vec3(0., .65, 0.); float n = (k > 1.5 && k < 2.5) || (k > 5.5 && k < 6.5) ? .26 : .05 * sin(t * .9), y = .5 * sin(t * .43 + coatC.w * 9.) * smoothstep(-.2, .5, sin(t * .31 + coatC.w * 5.)) * (1. - go * .6); p = dir ? yaw(p, y) : yaw(p, y); p = spin(p, neck, n, dir); }
-  float lean = .07 * go + (k > 3.5 && k < 4.5 ? .16 : 0.) + (k > 5.5 && k < 6.5 ? .22 + .12 * sin(t * 2.6) : 0.); if (L < .5 || L > 2.5) p = spin(p, vec3(0., .3, 0.), lean, dir);
-  if (!dir) { p.y += abs(sin(beat.x)) * .022 * go * (k > 3.5 && k < 4.5 ? 0. : 1.); if (k > 4.5 && k < 5.5) p.y += .09 * abs(sin(t * 5.)); if (k > 6.5 && k < 7.5) p.y -= .16; if (part.z > .5 && abs(part.z - 1. - floor(capC.w + .5)) > .5) p = vec3(0., .5, 0.); }
+  float lean = .07 * go + (k > 3.5 && k < 4.5 ? .34 : 0.) + (k > 5.5 && k < 6.5 ? .22 + .12 * sin(t * 2.6) : 0.); if (L < .5 || L > 2.5) p = spin(p, vec3(0., .3, 0.), lean, dir);
+  if (!dir) { p.y += abs(sin(beat.x)) * .022 * go * (k > 3.5 && k < 4.5 ? 0. : 1.); if (k > 4.5 && k < 5.5) p.y += .09 * abs(sin(t * 5.)); if (k > 6.5 && k < 7.5) p.y -= .16; if (k > 3.5 && k < 4.5) p.y += .006; if (part.z > 8.5) { if (k < 3.5 || k > 4.5) p = vec3(0., .5, 0.); } else if (part.z > .5 && abs(part.z - 1. - floor(capC.w + .5)) > .5) p = vec3(0., .5, 0.); }
   return p; }
 `;
 const TINT = `#include <color_vertex>
