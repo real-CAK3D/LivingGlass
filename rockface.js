@@ -102,7 +102,7 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
   vec3 n = normalize(g + rock * (vec3(0., tilt.x * .55, 0.) + vec3(1. - turn, 0., turn) * tilt.y * .32) + (1. - rock) * vec3(lie.x, 0., lie.y)); col = mix(dirt, col, rock); ao = mix(1., ao, rock);
   // ---- then water, snow and frost
   vec4 G = groundAt(p.xz); float under = smoothstep(.1, .094, p.y); col = mix(col, vec3(.2, .165, .105) * (.8 + .4 * broad), under);
-  float wet = max(G.y, smoothstep(.108, .1, p.y)) * (1. - under); col *= 1. - .42 * wet;
+  float wet = max(G.y, smoothstep(.108, .1, p.y)) * (1. - under); col *= 1. - .62 * wet;
   float sn = snowCover(p.xz, n) * smoothstep(.45, .8, n.y) * (1. - under); sn = smoothstep(.12, .6, sn + (small_ - .5) * .35 * step(.01, sn)); col = mix(col, vec3(.58, .61, .66), sn);
   col *= 1. + .4 * smoothstep(.15, -.35, dot(g, uLightDir)) * (1. - uNight); s.albedo = max(col, vec3(.01)); s.rough = mix(mix(.93, .5, wet), .7, sn); s.n = normalize(mix(n, g, sn * .7)); s.sparkle = 0.; s.caustic = 0.; s.ao = mix(1., ao, .6 * (1. - sn)); s.puddle = 0.; s.ripple = 0.; return s;
 }

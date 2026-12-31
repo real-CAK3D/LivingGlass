@@ -135,4 +135,9 @@ for old, new in [
     assert s.count(old) == 1, old
     s = s.replace(old, new)
 s = 'var SH=null;' + s
+# rain falls from single clouds, but on a rainy day all of the ground gets damp, only slower and less than under a cloud
+old, new = 'S=Math.max(0,S-e*(d+A*9e-4)*(b>.2?.2:1));', 'S=Math.max(0,S-e*(d+A*9e-4)*(b>.2?.2:1));if(M>.5&&S<damp)S=Math.min(damp,S+e*.05);'
+assert s.count(old) == 1; s = s.replace(old, new)
+old, new = 'const c=i.seaLevelTemp,h=c-i.temperatureAt(1),f=Math.exp(-e*2.5)', 'const damp=i.rainfall>.25?Math.min(.62,i.rainfall*.45):0,c=i.seaLevelTemp,h=c-i.temperatureAt(1),f=Math.exp(-e*2.5)'
+assert s.count(old) == 1; s = s.replace(old, new)
 open('scene.js', 'w', encoding='utf8').write(s)

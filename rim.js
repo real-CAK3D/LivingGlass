@@ -159,7 +159,7 @@ export function strips(d, ways, on, near) {
       else if (k < 1.5) { c = mix(vec3(.20, .17, .14), vec3(.34, .30, .25), n2) * (.75 + .5 * wgNoise(vec2(u, v) * 24.)); float tie = BAND(fract(v / .62) - .5, .2, av / .62) * BAND(u, 1.28, au); c = mix(c, vec3(.075, .055, .042) * (.7 + .6 * n2), tie); for (float e = -1.; e < 2.; e += 2.) { c = mix(c, vec3(.02), .7 * BAND(u - e * .72 - .07, .06, au)); c = mix(c, vec3(.32, .28, .25), BAND(u - e * .72, .045, au)); } }
       else { c = vec3(.335, .255, .175) * (.76 + .26 * n1 + .24 * n2); }
       c = mix(c, vec3(.235, .180, .122) * (.72 + .3 * n1 + .3 * n2), shoulder);   // trodden earth along the sides
-      float sn = snowCover(vP.xz, vec3(0., 1., 0.)) * (k < .5 ? .35 : .85), wet = clamp(groundAt(vP.xz).y, 0., 1.); c *= 1. - .45 * wet; c = mix(c, vec3(.6, .63, .68), smoothstep(.15, .6, sn)); diffuseColor.rgb = c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .4, wet * .7);');   // solid to its edge, which is part of the shape: that is what gets smoothed
+      float sn = snowCover(vP.xz, vec3(0., 1., 0.)) * (k < .5 ? .35 : .85), wet = smoothstep(0., .6, groundAt(vP.xz).y); c *= 1. - (k < .5 ? .62 : .42) * wet * (.82 + .3 * n1); c = mix(c, vec3(.6, .63, .68), smoothstep(.15, .6, sn)); diffuseColor.rgb = c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, k < .5 ? .2 : .42, wet * .85);');   // solid to its edge, which is part of the shape: that is what gets smoothed
   }; m.customProgramCacheKey = () => 'rim-strips';
   const o = new T.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; o.renderOrder = 1; return o;
 }

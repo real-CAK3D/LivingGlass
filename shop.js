@@ -34,6 +34,11 @@ class Way {
   at(s) { s = clamp(s, 0, this.len); let i = 1; while (i < this.s.length - 1 && this.s[i] < s) i++; const a = this.p[i - 1], b = this.p[i], f = (s - this.s[i - 1]) / (this.s[i] - this.s[i - 1] || 1); return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), Math.atan2(b[1] - a[1], b[0] - a[0]) + (this.back ? Math.PI : 0)]; }
 }
 
+/** a page of white letters on a board of little lamps, wide: how many times wider than high */
+function lamps(text, wide) {
+  const H = 72, W = Math.round(H * wide), S = 7, a = document.createElement('canvas'); a.width = W; a.height = H; const k = a.getContext('2d', { willReadFrequently: true }), rows = text.split('\n'), step = H / rows.length; k.fillStyle = '#000'; k.fillRect(0, 0, W, H); k.fillStyle = '#fff'; k.textAlign = 'center'; k.textBaseline = 'middle'; let f = Math.min(21, step * .72); const font = () => { k.font = `bold ${f}px Arial, sans-serif`; }; font(); while (f > 8 && rows.some(r => k.measureText(r).width > W * .95)) { f -= .5; font(); } rows.forEach((r, i) => k.fillText(r, W / 2, (i + .5) * step + 1));
+  const px = k.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * S; c.height = H * S; const g = c.getContext('2d'); g.fillStyle = '#1c2a20'; g.fillRect(0, 0, c.width, c.height); for (let y = 0; y < H; y++) { g.fillStyle = '#131d16'; g.fillRect(0, y * S, c.width, 2); for (let x = 0; x < W; x++) { const v = px[(y * W + x) * 4]; if (v > 70) { g.fillStyle = `rgba(250,248,240,${Math.min(1, v / 200)})`; g.fillRect(x * S + .6, y * S + 1.6, S - 1, S - 2); } } } return c;
+}
 export class Shop {
   /** hooks: hour() 0 to 24, weekday() 0 to 6, mine() true while the owner is at work here */
   constructor(d, desc, w, hooks) {
@@ -43,7 +48,20 @@ export class Shop {
     const mine = h.bays[h.mine]; Object.assign(w, { stand: at(mine.u + 1.62, 4.95), look: h.turn + Math.PI, top: base + (h.front + .4) * up });
     this.ready = loadBodies(T).then(async b => { b.extras ||= await loadExtras(T).catch(() => null); this.hoist = await lifts(); if (d.desc !== desc) return; this.bodies = b; this.things = new Things(T, b.extras); this.build(); d.tickers.push(dt => this.update(Math.min(dt, .1))); }).catch(e => console.warn('The garage stands still:', e));
   }
-  signs() { const { T, h, g } = this; for (const n of h.signs || []) { const c = document.createElement('canvas'), k = c.getContext('2d'), rows = n.text.split('\n'), font = '900 76px Arial, sans-serif', long = r => { k.font = font; return [...r].reduce((t, ch) => t + k.measureText(ch).width + 12, -12); }, wide = Math.max(...rows.map(long)); c.width = Math.ceil(wide + 24 + (n.on ? 40 : 0)); c.height = 96 * rows.length; if (n.on) { k.fillStyle = n.on; k.fillRect(0, 0, c.width, c.height); } k.fillStyle = n.c || '#f1efe8'; rows.forEach((r, i) => { let x = (c.width - long(r)) / 2; for (const ch of r) { k.fillText(ch, x, 74 + i * 96); x += k.measureText(ch).width + 12; } }); const t = new T.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 8; const o = new T.Mesh(new T.PlaneGeometry(n.w, n.tall), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 })); this.lit(o.material); if (!n.v) { o.position.set(n.u, n.y, -.06); o.rotation.y = Math.PI; g.add(o); continue; }
+  /** a street sign as its owner describes it: boxes one above the other between two posts. A box shows a picture (img) or, on a board of little lamps, one message after the other (says) */
+  tower(n) {
+    const { T, g, d } = this, steel = [.055, .058, .062], post = new Solid(), stand = new T.Group(), night = d.ctx.uniforms.uNight, high = Math.max(...n.boxes.map(b => b.y + b.tall / 2)); for (const e of [-1, 1]) post.box(e * n.w * .42, -.4, 0, .4, high + .2, .42, steel);
+    for (const b of n.boxes) {
+      const deep = b.says ? .5 : .62, F = b.says ? .05 : .09; post.box(0, b.y - b.tall / 2 - F, 0, b.w + F * 2, b.tall + F * 2, deep, steel); if (b.w < n.w * .8) for (const e of [-1, 1]) for (const f of [-.42, .42]) post.box(e * (n.w * .42 + b.w / 2) / 2, b.y + f * b.tall - .06, 0, n.w * .42 - b.w / 2 + .1, .12, .14, steel);
+      const mat = new T.MeshStandardMaterial({ roughness: b.says ? .7 : .35, polygonOffset: true, polygonOffsetFactor: -2 }), geo = new T.PlaneGeometry(b.w, b.tall); mat.emissive = new T.Color(0xffffff);
+      const ready = c => { const t = new T.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 8; d.trash.push(t); return t; }, wear = t => { mat.map = mat.emissiveMap = t; mat.needsUpdate = true; };
+      if (b.says) { const pages = b.says.map(m => ready(lamps(m, b.w / b.tall))); let i = -1; wear(pages[0]); d.tickers.push((dt, t) => { const k = Math.floor(t / 5) % pages.length; if (k !== i) { i = k; mat.map = mat.emissiveMap = pages[k]; } mat.emissiveIntensity = .5 + .5 * night.value; }); }
+      else { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * b.tall / b.w); const k = c.getContext('2d'), t = ready(c), im = new Image(); k.fillStyle = b.on || '#888'; k.fillRect(0, 0, c.width, c.height); wear(t); im.onload = () => { k.drawImage(im, 0, 0, c.width, c.height); t.needsUpdate = true; }; if (/^data:image\//.test(b.img || '')) im.src = b.img; d.tickers.push(() => { mat.emissiveIntensity = .28 + night.value * .55; }); }
+      for (const e of [-1, 1]) { const o = new T.Mesh(geo, mat); o.position.set(0, b.y, e * (deep / 2 + .012)); o.rotation.y = e < 0 ? Math.PI : 0; o.receiveShadow = true; stand.add(o); }
+    }
+    post.box(0, 0, 0, n.w, .25, .9, [.42, .41, .39]); const p = new T.Mesh(post.geometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .55 })); p.castShadow = p.receiveShadow = true; stand.add(p); stand.position.set(n.u, this.drop(n.u, n.v), n.v); stand.rotation.y = (n.turn || 0) * Math.PI / 180; g.add(stand);
+  }
+  signs() { const { T, h, g } = this; for (const n of h.signs || []) { if (n.boxes) { this.tower(n); continue; } const c = document.createElement('canvas'), k = c.getContext('2d'), rows = n.text.split('\n'), font = '900 76px Arial, sans-serif', long = r => { k.font = font; return [...r].reduce((t, ch) => t + k.measureText(ch).width + 12, -12); }, wide = Math.max(...rows.map(long)); c.width = Math.ceil(wide + 24 + (n.on ? 40 : 0)); c.height = 96 * rows.length; if (n.on) { k.fillStyle = n.on; k.fillRect(0, 0, c.width, c.height); } k.fillStyle = n.c || '#f1efe8'; rows.forEach((r, i) => { let x = (c.width - long(r)) / 2; for (const ch of r) { k.fillText(ch, x, 74 + i * 96); x += k.measureText(ch).width + 12; } }); const t = new T.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 8; const o = new T.Mesh(new T.PlaneGeometry(n.w, n.tall), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 })); this.lit(o.material); if (!n.v) { o.position.set(n.u, n.y, -.06); o.rotation.y = Math.PI; g.add(o); continue; }
       // a big sign on two posts by the street, the same on both sides
       const y0 = this.drop(n.u, n.v), post = new Solid(), steel = [.2, .21, .23]; for (const e of [-1, 1]) post.box(e * n.w * .3, -.4, 0, .26, n.y + .5, .26, steel); post.box(0, n.y - n.tall * .5 - .14, 0, n.w + .28, n.tall + .28, .44, steel); post.box(0, 0, 0, n.w * .85, .3, .9, [.42, .41, .39]);
       const p = new T.Mesh(post.geometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .6 })), stand = new T.Group(), rear = new T.Mesh(o.geometry, o.material); p.castShadow = p.receiveShadow = true; o.position.set(0, n.y, -.235); o.rotation.y = Math.PI; rear.position.set(0, n.y, .235); stand.add(p, o, rear); stand.position.set(n.u, y0, n.v); g.add(stand); } }
@@ -96,8 +114,8 @@ export class Shop {
         case 'back': if (this.step(g, dt, 1.8)) { this.start(g, new Way(this.leave(y.b))); g.b.on = true; y.state = 'away'; } break;
         case 'away': if (g.s > 12) door.want = own ? 1 : 0; if (this.step(g, dt, g.way.len - g.s < 45 ? 8 : 4.5)) y.gone = 1; break;
       }
-      if (g.b.lost && y.state !== 'work') { if (y.state === 'back') g.b.lost = false; else y.gone = Math.min(1, (y.gone || 0) + dt * 1.4); }     // stuck for good: it leaves, as the cars outside do
-      if (y.gone >= 1) { this.g.remove(y.car.o); y.car = null; y.gone = 0; y.state = 'empty'; y.wait = 6 + Math.random() * 40; g.b.on = false; this.turn = null; }
+      if (g.b.lost && y.car && !/work|down/.test(y.state)) { if (y.state === 'back') g.b.lost = false; else y.gone = Math.min(1, (y.gone || 0) + dt * 1.4); }     // stuck for good: it leaves, as the cars outside do
+      if (y.gone >= 1) { this.g.remove(y.car.o); y.car = null; y.gone = 0; g.b.lost = false; y.state = 'empty'; y.wait = 6 + Math.random() * 40; g.b.on = false; this.turn = null; }
       y.arms.position.y = .05 + y.up * 1.02; const c = y.car; if (!c) continue; c.y = y.up * .95;
       if (/work|down/.test(y.state)) { c.o.position.set(y.b.u, c.y, 6.3); c.o.rotation.y = -Math.PI / 2; c.o.scale.setScalar(1); } else { c.way = g.way; c.s = g.s; this.put(c); c.o.scale.setScalar(Math.max(.01, (1 - (y.gone || 0)) * (y.state === 'come' ? Math.min(1, g.s / 4) : y.state === 'away' ? Math.min(1, (g.way.len - g.s) / 4) : 1))); }
     }
@@ -119,6 +137,8 @@ export class Shop {
   }
   /** kept clear of parked cars: the drive, the aisle in front of the doors, and behind the truck bay */
   static clears(w, x, z) { const { h } = w, dx = (x - w.x) / w.m, dz = (z - w.z) / w.m, c = Math.cos(h.turn), q = Math.sin(h.turn), u = dx * c + dz * q, v = -dx * q + dz * c; return u > -2 && u < h.long + 3 && v > h.aisle - 4.5 && v < h.deep + 1 || u > -3 && u < (h.exit ?? h.entry + 4) + 3 && v < 0 && v > -42 || u > -16 && u < 9 && v > h.deep && v < h.deep + 24; }
+  /** how much of its height a tree keeps here: the owner has them cut back in front of a sign (low: [u from, u to, v from, v to, how much]) */
+  static low(w, x, z) { const { h } = w, dx = (x - w.x) / w.m, dz = (z - w.z) / w.m, c = Math.cos(h.turn), q = Math.sin(h.turn), u = dx * c + dz * q, v = -dx * q + dz * c; return (h.low || []).find(([a, b, d, e]) => u > a && u < b && v > d && v < e)?.[4] || 1; }
   /** ground the owner says is bare: whatever the laser took for a tree there was a car or a trailer */
   static bare(w, x, z) { const { h } = w, dx = (x - w.x) / w.m, dz = (z - w.z) / w.m, c = Math.cos(h.turn), q = Math.sin(h.turn), u = dx * c + dz * q, v = -dx * q + dz * c; return (h.bare || []).some(([a, b, d, e]) => u > a && u < b && v > d && v < e); }
 }

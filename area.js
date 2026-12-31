@@ -251,7 +251,7 @@ export async function myArea(place, size, quality, tell = () => {}) {
     for (const l of lots) { const o = rect(l), c = Math.cos(o.turn), q = Math.sin(o.turn); for (let b = -o.d / 2 + 3 * m, n = 0; b < o.d / 2 - 2 * m; b += (n++ % 2 ? 5.2 : 11.5) * m) for (let a = -o.w / 2 + 2 * m; a < o.w / 2; a += 2.75 * m) { if (rnd() > .55 || parked.length > most * 1.5) continue; const x = o.x + a * c - b * q, z = o.z + a * q + b * c; if (inside([x, z], l) && fits(x, z, o.turn + Math.PI / 2)) parked.push([x, z, o.turn + (rnd() < .5 ? 1 : -1) * Math.PI / 2]); } }
   }
 
-  if (garages.length) for (let i = trees.length; i--;) if (garages.some(w => Shop.bare(w, trees[i][0], trees[i][1]))) trees.splice(i, 1);
+  if (garages.length) for (let i = trees.length; i--;) if (garages.some(w => Shop.bare(w, trees[i][0], trees[i][1]))) trees.splice(i, 1); else for (const w of garages) trees[i][2] *= Shop.low(w, trees[i][0], trees[i][1]);
   if (garages.length) for (let i = parked.length; i--;) if (garages.some(w => Shop.clears(w, parked[i][0], parked[i][1]))) parked.splice(i, 1);
 
   // ---------- names: businesses, landmarks, streets ----------
