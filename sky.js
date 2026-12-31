@@ -2,6 +2,7 @@
 import { look } from './look.js';
 import { Solid, clamp, hex } from './diorama.js';
 import * as A from './astro.js';
+import { Solids } from './hide.js';
 import { get } from './mapdata.js';
 import { loadAircraft, aircraftReady, looks, build } from './aircraft.js';
 
@@ -203,14 +204,16 @@ export class Planes {
 // ---------- name tags for things that move ----------
 const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
 export class Tags {
-  constructor(ctx, layer) { Object.assign(this, { ctx, layer, shown: new Map(), clock: 0, v: new ctx.THREE.Vector3(), picked: null, pen: document.createElement('canvas').getContext('2d') }); this.pen.font = '600 12px "Segoe UI",Roboto,Arial,sans-serif'; }
+  constructor(ctx, layer) { Object.assign(this, { ctx, layer, shown: new Map(), clock: 0, v: new ctx.THREE.Vector3(), picked: null, pen: document.createElement('canvas').getContext('2d') }); this.solid = new Solids(ctx); this.pen.font = '600 12px "Segoe UI",Roboto,Arial,sans-serif'; }
   spot(q) { const v = this.v.set(...(Array.isArray(q) ? q : [q.x, q.y, q.z])).project(this.ctx.camera); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+  /** does a house, a hill or a tree stand in front of it, or of its name just above it? */
+  behind({ pos: q, thing }) { const v = this.v.set(...(Array.isArray(q) ? q : [q.x, q.y, q.z])); if (this.solid.between(v, !thing)) return true; v.project(this.ctx.camera); v.y += 44 / innerHeight; return this.solid.between(v.unproject(this.ctx.camera), !thing); }
   /** list: { key, name, pos, color, rank, bare } */
   update(dt, list) {
-    this.clock -= dt; const now = new Map(list.map(q => [q.key, q])), small = innerWidth < 700;
+    this.clock -= dt; this.solid.update(dt); const now = new Map(list.map(q => [q.key, q])), small = innerWidth < 700;
     if (this.clock <= 0) {
       this.clock = .35; const keep = new Set(), busy = [...document.querySelectorAll('#lv-bar,#live section:not([hidden])')].map(box), places = [...document.querySelectorAll('#lv-names .is-in span')].map(box);
-      for (const q of list.sort((a, b) => b.rank + (this.shown.has(b.key) ? .3 : 0) + (b.key === this.picked ? 99 : 0) - a.rank - (this.shown.has(a.key) ? .3 : 0) - (a.key === this.picked ? 99 : 0))) { if (keep.size >= (small ? 9 : 20)) break; const s = this.spot(q.pos), w = this.pen.measureText(q.name).width + 26; if (!s || s[0] - w / 2 < 4 || s[0] + w / 2 > innerWidth - 4 || s[1] < 34 || s[1] > innerHeight - 20) continue; const r = [s[0] - w / 2 - 4, s[1] - 34, s[0] + w / 2 + 4, s[1] - 6]; const over = b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]; if (busy.some(over) || q.bare && places.some(over)) continue; busy.push(r); keep.add(q.key); }
+      for (const q of list.sort((a, b) => b.rank + (this.shown.has(b.key) ? .3 : 0) + (b.key === this.picked ? 99 : 0) - a.rank - (this.shown.has(a.key) ? .3 : 0) - (a.key === this.picked ? 99 : 0))) { if (keep.size >= (small ? 9 : 20)) break; const s = this.spot(q.pos), w = this.pen.measureText(q.name).width + 26; if (!s || s[0] - w / 2 < 4 || s[0] + w / 2 > innerWidth - 4 || s[1] < 34 || s[1] > innerHeight - 20) continue; const r = [s[0] - w / 2 - 4, s[1] - 34, s[0] + w / 2 + 4, s[1] - 6]; const over = b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]; if (busy.some(over) || q.bare && places.some(over) || this.behind(q)) continue; busy.push(r); keep.add(q.key); }
       for (const [k, e] of this.shown) if (!keep.has(k)) { this.shown.delete(k); e.classList.remove('is-in'); setTimeout(() => e.remove(), 220); }
       for (const k of keep) if (!this.shown.has(k)) { const e = document.createElement('div'), q = now.get(k); e.className = 'lv-name is-sky' + (q.bare ? ' is-bare' : ''); e.style.setProperty('--c', q.color); e.append(document.createElement('span')); this.layer.append(e); this.shown.set(k, e); requestAnimationFrame(() => e.classList.add('is-in')); }
     }

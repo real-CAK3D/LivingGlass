@@ -6,6 +6,7 @@ import { stored } from './stored.js';
 import { models, outdoors } from './wild.js';
 import { W, D, Solid, clamp, lerp, smooth, random, hex, pick } from './diorama.js';
 import { GAITS } from './prints.js';
+import { roadOf, within } from './road.js';
 const U = .05, Y = .16, SLOPE7 = .225, SLOPEB = -.3375, ST = [-2, 2.2], WALK = .42, HALF = .3, CURB = .25;
 const av7 = z => -1.3 + SLOPE7 * (z + 4), bway = z => 1.45 + SLOPEB * (z + 4), west = z => Math.min(av7(z), bway(z)) - HALF - WALK, east = z => Math.max(av7(z), bway(z)) + HALF + WALK, EDGE = 5.45;
 /** what the news ticker and the weather screen say; live.js keeps these up to date */
@@ -28,16 +29,16 @@ export function times() {
   const size = n => city?.size(n) || [.4, 1, .5];
   const put = (n, x, z, turn, w, d, h, quarter) => { const c = Math.cos(turn), s = Math.sin(turn), ring = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + (a * c + b * s) / 2, z + (-a * s + b * c) / 2]); towers.push({ n, x, z, turn: turn + (quarter ? Math.PI / 2 : 0), sx: (quarter ? d : w), sz: (quarter ? w : d), h }); blocks.push({ ring, h: h * .97 }); if (!city) solids.prism(ring, Y, Y + h, pick([hex(0x8a5a45), hex(0xa39a8c), hex(0x7f868c)], rnd()), steel, U, 101 + rnd() * 80); };
   /** a row of buildings along a line, their fronts on it; the street is on the right-hand side going a -> b */
-  const row = (a, b, depth, list, front) => {
+  const plots = [], row = (a, b, depth, list, front) => {                // a building that would stand in one behind it is made less deep
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, nx = dz, nz = -dx, turn = Math.atan2(-dz, dx); let at = 0, i = 0;
-    while (at < len - .05 && i < 40) { const [n, h] = list[i++ % list.length], q = size(n), quarter = q[2] * h > depth * 1.25 && q[0] < q[2], nat = (quarter ? q[2] : q[0]) * h; let w = Math.min(nat, len - at); if (len - at - w < .34) w = len - at; const dd = Math.min(depth, Math.max((quarter ? q[0] : q[2]) * h, depth * .72)), m = at + w / 2, x = a[0] + dx * m - nx * dd / 2, z = a[1] + dz * m - nz * dd / 2; put(n, x, z, turn, w * .985, dd, h, quarter); if (front) faces.push({ x: a[0] + dx * m, z: a[1] + dz * m, nx, nz, w: w * .985, h, front }); at += w; }
+    while (at < len - .05 && i < 40) { const [n, h] = list[i++ % list.length], q = size(n), quarter = q[2] * h > depth * 1.25 && q[0] < q[2], nat = (quarter ? q[2] : q[0]) * h; let w = Math.min(nat, len - at); if (len - at - w < .34) w = len - at; const m = at + w / 2; let dd = Math.min(depth, Math.max((quarter ? q[0] : q[2]) * h, depth * .72)), x, z; for (let k = 0; k < 14; k++) { x = a[0] + dx * m - nx * dd / 2; z = a[1] + dz * m - nz * dd / 2; const b = { x, z, turn, w: w * .985, d: dd }; if (!plots.some(o => within(o, b) > .004)) break; dd *= .88; } plots.push({ x, z, turn, w: w * .985, d: dd }); put(n, x, z, turn, w * .985, dd, h, quarter); if (front) faces.push({ x: a[0] + dx * m, z: a[1] + dz * m, nx, nz, w: w * .985, h, front }); at += w; }
   };
-  const [B, T, F] = [[-3.94, -2.45], [-1.55, 1.75], [2.65, 3.94]], line = (side, z) => [side(z), z];
+  const [B, T, F] = [[-3.94, -2.45], [-1.55, 1.75], [2.65, 3.94]], line = (side, z) => [side(z), z], Bw = -2.61, Be = -2.69;   // the walls lean with the avenues: their back corners stay off the pavement of the cross streets
   // the walls of the bow-tie (towers facing the square), then the side streets behind them
-  row(line(west, B[0]), line(west, B[1]), .95, [['tower9', 3.4], ['tower8', 5.6]], 2); row(line(east, B[1]), line(east, B[0]), .95, [['tower11', 5.7], ['tower13', 3.6]], 2);
-  row(line(west, T[0]), line(west, .86), .9, [['tower10', 2.9], ['tower0', 2.7], ['tower17', 4.6]], 2); row(line(west, .92), line(west, T[1]), .8, [['tower5', 1.75]], 2);
-  row(line(east, .86), line(east, T[0]), .9, [['tower6', 4.7], ['tower5', 2.1], ['tower9', 2.6]], 2); row(line(east, T[1]), line(east, .92), .8, [['tower1', 1.7]], 2);
-  row(line(west, F[0]), line(west, F[1]), .8, [['tower4', 1.05], ['tower3', 1.5]], 2); row(line(east, F[1]), line(east, F[0]), .8, [['tower2', 1.3], ['tower3', 1.1]], 2);
+  row(line(west, B[0]), line(west, Bw), .72, [['tower9', 3.4], ['tower8', 5.6]], 2); row(line(east, Be), line(east, B[0]), .72, [['tower11', 5.7], ['tower13', 3.6]], 2);
+  row(line(west, T[0]), line(west, .8), .9, [['tower10', 2.9], ['tower0', 2.7], ['tower17', 4.6]], 2); row(line(west, 1), line(west, T[1]), .8, [['tower5', 1.75]], 2);
+  row(line(east, .8), line(east, T[0]), .9, [['tower6', 4.7], ['tower5', 2.1], ['tower9', 2.6]], 2); row(line(east, T[1]), line(east, 1), .8, [['tower1', 1.7]], 2);
+  row(line(west, 2.86), line(west, F[1]), .65, [['tower4', 1.05], ['tower3', 1.5]], 2); row(line(east, F[1]), line(east, 2.8), .65, [['tower2', 1.3], ['tower3', 1.1]], 2);
   const low = [['tower2', 1.15], ['tower4', .95], ['tower3', 1.6], ['tower1', 1.5], ['tower2', 1.3], ['tower5', 1.9], ['tower4', 1.05], ['tower0', 2.2]], mid = [['tower5', 2.2], ['tower0', 2.9], ['tower3', 1.8], ['tower10', 3.6], ['tower1', 1.8], ['tower2', 1.3]], high = [['tower7', 5.4], ['tower10', 4.3], ['tower6', 6], ['tower0', 3.2], ['tower9', 3.6], ['tower5', 2.4]], out = EDGE - CURB - .2;
   const turnAt = (list, n) => [...list.slice(n), ...list.slice(0, n)];
   row([west(B[1]) - 1, B[1]], [-out, B[1]], 1.45, high, 1); row([out, B[1]], [east(B[1]) + 1, B[1]].map((v, i) => i ? B[1] : v), 1.45, turnAt(high, 2), 0);
@@ -58,7 +59,7 @@ export function times() {
     while (y < top - .22 && n < 4) { const room = top - y, tall = room > w * 1.35 && (n + i) % 2 === 0, sw = tall ? w * (w > .75 ? .62 : .9) : w * .94, sh = tall ? Math.min(sw * 1.75, room) : Math.min(sw * .5625, room); if (sh < .16) break; screen(x + (tall && w > .75 ? nz * w * .16 : 0), y + sh / 2, z - (tall && w > .75 ? nx * w * .16 : 0), nx, nz, sw, sh, tall ? 1 : 0, ad++, 3 + i % 3); y += sh + .05; n++; }
   });
   // side walls that face down the square
-  for (const [x, y, z, w, h, k] of [[west(T[1]) - .4, 1.13, T[1], .72, .405, 0], [east(T[1]) + .4, 1.08, T[1], .72, .405, 0], [west(T[1]) - .4, .66, T[1], .7, .4, 0], [east(T[1]) + .4, .62, T[1], .72, .4, 0], [west(B[1]) - .48, 1.5, B[1], .8, 1.4, 1], [east(B[1]) + .48, 1.5, B[1], .8, 1.4, 1], [west(B[1]) - .48, 2.75, B[1], .82, .5, 0], [east(B[1]) + .48, 2.75, B[1], .82, .5, 0]]) screen(x, Y + y, z, 0, 1, w, h, k, ad++, 4);
+  for (const [side, y, z, off, w, h, k] of [[west, 1.13, T[1], .4, .72, .405, 0], [east, 1.08, T[1], .4, .72, .405, 0], [west, .66, T[1], .4, .7, .4, 0], [east, .62, T[1], .4, .72, .4, 0], [west, 1.5, Bw, .36, .66, 1.16, 1], [east, 1.5, Be, .36, .66, 1.16, 1], [west, 2.75, Bw, .36, .68, .42, 0], [east, 2.75, Be, .36, .68, .42, 0]]) { const s = (side(z) - side(z - .05)) / .05, l = Math.hypot(s, 1), e = side === west ? -1 : 1; screen(side(z) + e * off / l, Y + y, z - e * s * off / l, s / l, 1 / l, w, h, k, ad++, 4); }
   // the wedge tower between the avenues, screens stacked up its front, the ball on its roof
   const zf = -2.52, zb = -3.92, wl = z => av7(z) + HALF + .2, wr = z => bway(z) - HALF - .2, H = 4.5, ring = [[wl(zb), zb], [wr(zb), zb], [wr(zf), zf], [wl(zf), zf]]; solids.prism(ring, Y, Y + H, hex(0x3a3f46), steel, U, 160.3); blocks.push({ ring, h: H });
   const cx = (wl(zf) + wr(zf)) / 2, fw = wr(zf) - wl(zf); screen(cx, Y + .13, zf, 0, 1, fw * .96, .22, 2, 3, 1, .012); let wy = Y + .4;
@@ -132,8 +133,8 @@ export function raise(group, d, add, towers, glow, Y) {
 /** cars that keep their distance and stop for red lights and people. lanes: measure()d paths with n (how many) and stops [distance, way]. Returns drive(dt) */
 export function traffic(group, d, { glow, many, set, rnd, lanes, FLEET, NAMES, U, Y, green, amber, people, coats }) {
   const T = d.T, { ctx } = d, city = models('city'), q = ctx.quality, night = ctx.uniforms.uNight;
-  const deck = FLEET.flatMap(([n, l, k]) => Array(k).fill([n, l])), cars = [], want = q.pick(.62, .85, 1); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-  for (const w of lanes) { const n = Math.max(1, Math.round(w.n * want)); for (let i = 0; i < n; i++) { const [name, l] = deck[cars.length % deck.length]; cars.push({ car: true, live: false, pos: new T.Vector3(), name: NAMES[name] || 'Car', kind: name, w, s: (i + .5) / n * w.len, v: .2, top: (7.5 + rnd() * 2.5) * U, L: l * U, x: 0, z: 0, dx: 0, dz: 1, y: 0 }); } }
+  const deck = FLEET.flatMap(([n, l, k]) => Array(k).fill([n, l])), cars = [], road = roadOf(d), rear = {}, want = q.pick(.62, .85, 1); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  for (const w of lanes) { const n = Math.max(1, Math.round(w.n * want)); for (let i = 0; i < n; i++) { const [name, l] = deck[cars.length % deck.length]; const size = city.size(name), a = { car: true, live: false, pos: new T.Vector3(), name: NAMES[name] || 'Car', kind: name, w, s: (i + .5) / n * w.len, top: (7.5 + rnd() * 2.5) * U, L: l * U, y: 0, grow: 1 }; a.hl = a.L * size[0] / 2; a.hw = a.L * size[2] / 2; a.ahead = (far, o) => { const e = a.hl * .6, { x, z } = spot(a.w, a.s + far - e, rear); spot(a.w, a.s + far + e, o); const X = o.x - x, Z = o.z - z, m = Math.hypot(X, Z) || 1; o.x -= X / 2; o.z -= Z / 2; o.dx = X / m; o.dz = Z / m; return o; }; road.add(a); for (let k = 0; k < 40 && !road.clear(a, a, a.hl * .3); k++) { a.s = rnd() * w.len; a.ahead(0, a); } a.on = road.clear(a, a); cars.push(a); } }
   const kinds = [...new Set(cars.map(k => k.kind))], base = city.shapes('taxi')[0][1], carSkin = dressed(d, glow, base, coats ? 'car-coats' : 'car', { ...CAR, warm: true, ...(coats ? { shine: `
 #ifdef USE_COLOR
  { vec3 raw = diffuseColor.rgb / max(vColor.rgb, vec3(.004)); float yel = smoothstep(1.7, 2.6, min(raw.r, raw.g * 1.25) / (raw.b + .004)) * step(vK, .5); diffuseColor.rgb = mix(raw, vec3(max(raw.r, raw.g)) * 1.25 * vColor.rgb, yel); }
@@ -145,13 +146,15 @@ export function traffic(group, d, { glow, many, set, rnd, lanes, FLEET, NAMES, U
   d.cars = [...(d.cars || []), ...cars]; group.userData.cars = cars;
   const snowAt = (x, z) => Math.min(ctx.fields.snowAt(clamp(x, -5.9, 5.9), clamp(z, -3.9, 3.9)), 1.2) * d.lift;
   const drive = dt => {
-    for (const a of cars) { let room = 9; const nose = a.s + a.L / 2;
-      for (const [s, way] of a.w.stops) if (s > nose - .03 && s - nose < room && !green(way) && !(amber(way) && s - nose < a.v * a.v / 1.1)) room = Math.max(0, s - nose);
-      for (const b of cars) { if (b === a || !b.on) continue; const X = b.x - a.x, Z = b.z - a.z, f = X * a.dx + Z * a.dz; if (f <= 0 || f > 1.6 || Math.abs(X * a.dz - Z * a.dx) > .1) continue; const gap = f - (a.L + b.L) / 2 - .05; if (gap < room && (a.dx * b.dx + a.dz * b.dz > .2 || b.v < .02)) room = Math.max(0, gap); }
-      const crowd = people(); if (crowd) for (const h of crowd.over) { const X = h.x - a.x, Z = h.z - a.z, f = X * a.dx + Z * a.dz; if (f > a.L * .4 && f < 1.2 && Math.abs(X * a.dz - Z * a.dx) < a.L * .1 + .045) room = Math.min(room, Math.max(0, f - a.L / 2 - .04)); }
-      const v = Math.min(a.top, Math.sqrt(2 * .5 * room)); a.v += clamp(v - a.v, -1.4 * dt, .22 * dt); if (room < .002) a.v = 0; a.s += Math.max(0, a.v) * dt;
-      if (a.s > a.w.len) { if (cars.some(b => b !== a && b.w === a.w && b.s < b.L / 2 + a.L + .12)) { a.on = false; a.s = a.w.len + .001; } else { a.s = a.L / 2; } }
-      spot(a.w, Math.min(a.s, a.w.len), a); a.on = a.s <= a.w.len; const inX = Math.abs(a.x) < 6 + a.L / 2 && Math.abs(a.z) < 4 + a.L / 2 && a.on; a.live = Math.abs(a.x) < 5.9 && Math.abs(a.z) < 3.9 && a.on; a.turn ??= Math.atan2(-a.dz, a.dx); const to = Math.atan2(-a.dz, a.dx); a.turn += Math.atan2(Math.sin(to - a.turn), Math.cos(to - a.turn)) * (1 - Math.exp(-dt * 6)); a.y = Y + .004 + snowAt(a.x, a.z) * .4; a.pos.set(a.x, a.y + .03, a.z); set(a.mesh, a.i, a.x, a.y, a.z, a.turn, inX ? a.L : 1e-5); }
+    for (const a of cars) {
+      if (!a.on) { a.live = false; a.s = a.hl; a.ahead(0, a); if (road.clear(a, a, a.hl * .5)) { a.on = true; a.lost = false; a.wait = 0; a.v = a.top * .6; a.room = 0; a.grow = 1; } else { set(a.mesh, a.i, a.x, a.y, a.z, 0, 1e-5); continue; } }
+      // the lights, and no stopping on a junction or a zebra crossing: wait at the line until there is room behind it
+      const nose = a.s + a.hl, held = a.by && !(a.by.v > .15 * a.top) ? a.room - a.gap : 9; let cap = 1e9, red = held;
+      for (const [s, way] of a.w.stops) if (s > nose - .03 && way && !green(way) && !(amber(way) && s - nose < a.v * a.v / 1.1)) red = Math.min(red, s - nose), cap = Math.min(cap, Math.max(0, s - nose));
+      for (const [s, , after = 20 * U] of a.w.stops) if (s > nose - .01 && red > s - nose + .02 && red < s - nose + after + a.L) cap = Math.min(cap, Math.max(0, s - nose));
+      if (a.lost) { a.grow -= dt * 1.4; if (a.grow <= 0) { a.on = false; continue; } }
+      a.s += road.go(a, dt, cap); a.ahead(0, a); if (a.s > a.w.len) { a.on = false; continue; }
+      const inX = Math.abs(a.x) < 6 + a.L / 2 && Math.abs(a.z) < 4 + a.L / 2; a.live = Math.abs(a.x) < 5.9 && Math.abs(a.z) < 3.9; a.turn = Math.atan2(-a.dz, a.dx); a.y = Y + .004 + snowAt(a.x, a.z) * .4; a.pos.set(a.x, a.y + .03, a.z); set(a.mesh, a.i, a.x, a.y, a.z, a.turn, inX ? Math.max(a.L * a.grow, 1e-5) : 1e-5); }
     cars.forEach((a, i) => set(beams, i, a.x + Math.cos(a.turn) * a.L * .5, a.y + .006, a.z - Math.sin(a.turn) * a.L * .5, a.turn, a.live ? 1 : 1e-5)); for (const n in fleet) fleet[n].instanceMatrix.needsUpdate = true; beams.instanceMatrix.needsUpdate = true;
   };
   return drive;
@@ -166,13 +169,13 @@ function alive(group, d, add, { towers, screens, props, sx, ball }) {
   const FLEET = [['taxi', 5.2, 9], ['taxi80', 5.4, 3], ['sedan', 4.8, 3], ['suv', 5.1, 5], ['minivan', 5, 3], ['hatchback', 4.3, 2], ['wagon', 4.8, 3], ['pickup', 5.4, 2], ['police_sedan', 5.2, 3], ['citybus', 12, 3], ['postvan', 5.6, 1], ['ambulance', 6.6, 1], ['garbage_truck', 8.6, 1], ['fire_truck', 9.2, 1]], NAMES = { taxi: 'Yellow cab', taxi80: 'Old Checker-style cab', police_sedan: 'Police car', citybus: 'City bus', postvan: 'Mail van', ambulance: 'Ambulance', garbage_truck: 'Garbage truck', fire_truck: 'Fire truck', suv: 'Black car' };
   const z0 = -4.6, z1 = 4.6, along = (f, a, b, off) => [[f(a) + off, a], [f(b) + off, b]], bend = (p, k, n) => [...Array(9)].map((_, i) => { const t = i / 8, u = 1 - t; return [u * u * p[0] + 2 * u * t * k[0] + t * t * n[0], u * u * p[1] + 2 * u * t * k[1] + t * t * n[1]]; });
   const lanes = [
-    ...[-.2, 0, .2].map(off => ({ ...measure(along(av7, z0, z1, off)), n: 4, stops: [[ST[0] - .43, 'ns', 1], [.27, 'ns', 1], [ST[1] - .43, 'ns', 1]] })),
+    ...[-.2, 0, .2].map(off => ({ ...measure(along(av7, z0, z1, off)), n: 4, stops: [[ST[0] - .43, 'ns', 1], [.27, 'ns', 1], [1.3, 'ns', 1, .2], [ST[1] - .43, 'ns', 1]] })),
     ...[-.12, .12].map(off => ({ ...measure([[6.6, ST[0] + off], [-6.6, ST[0] + off]]), n: 3, stops: [EDGE + .4, bway(ST[0]) + .45, av7(ST[0]) + .45, -EDGE + .4].map(x => [x, 'ew', 0]) })),
     ...[-.12, .12].map(off => ({ ...measure([[-6.6, ST[1] + off], [6.6, ST[1] + off]]), n: 3, stops: [-EDGE - .4, bway(ST[1]) - .45, av7(ST[1]) - .45, EDGE - .4].map(x => [x, 'ew', 0]) })),
     ...[-EDGE, EDGE].flatMap(x => [-.12, .12].map(off => ({ ...measure([[x + off, 4.6], [x + off, -4.6]]), n: 2, stops: ST.map(s => [s + .43, 'ns', 1]) }))),
     { ...measure([[bway(z0) - .12, z0], ...bend([bway(-2.32) - .12, -2.32], [bway(-1.98) - .12, -1.98], [bway(-2) - .5, -1.88]), [-6.6, -1.88]]), n: 2, stops: [[ST[0] - .43, 'ns', 1], [av7(ST[0]) + .45, 'ew', 0], [-EDGE + .4, 'ew', 0]] },
     { ...measure([[-6.6, 2.32], ...bend([bway(2.2) - .5, 2.32], [bway(2.3) - .1, 2.32], [bway(2.72) - .1, 2.72]), [bway(z1) - .1, z1]]), n: 2, stops: [[-EDGE - .4, 'ew', 0], [bway(ST[1]) - .45, 'ew', 0]] }];
-  const here = {}; for (const w of lanes) w.stops = w.stops.map(([v, way, axis]) => { for (let s = 0; s < w.len; s += .01) { spot(w, s, here); const p = axis ? here.z : here.x, dir = axis ? here.dz : here.dx; if (Math.abs(dir) > .6 && (p - v) * dir > 0) return [s, way]; } return [1e9, way]; });
+  const here = {}; for (const w of lanes) w.stops = w.stops.map(([v, way, axis, after]) => { for (let s = 0; s < w.len; s += .01) { spot(w, s, here); const p = axis ? here.z : here.x, dir = axis ? here.dz : here.dx; if (Math.abs(dir) > .6 && (p - v) * dir > 0) return [s, way, after]; } return [1e9, way]; });
   const drive = traffic(group, d, { glow, many, set, rnd, lanes, FLEET, NAMES, U, Y, green: w => green(w, clock), amber: w => amber(w, clock), people: () => people });
   const base = city.shapes('taxi')[0][1], propSkin = dressed(d, glow, base, 'prop', CAR);
   // street things
@@ -195,7 +198,7 @@ const square = sx => {                                                 // where 
 /** a crowd: town.paths [points, how busy, how wide], town.crossing(x, z) names the traffic at a spot, town.may(it) the light people wait for, town.stand puts the ones who stay */
 export function folk(d, crowd, glow, many, set, rnd, town) {
   const { U, Y, crossing, green } = town;
-  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
+  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], road = roadOf(d), H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
   const paths = town.paths.map(([pts, busy, wide]) => {
     const p = { ...measure(pts), busy, wide, gates: [] }; let open = null; for (let s = 0; s < p.len; s += .02) { spot(p, s, w); const c = crossing(w.x, w.z); if (c && !open) open = [s, s, town.may(c)]; else if (c) open[1] = s; else if (open) { p.gates.push(open); open = null; } } return p; });
   const sum = paths.reduce((n, p) => n + p.busy, 0), stay = Math.round(total * town.stay);
@@ -205,9 +208,9 @@ export function folk(d, crowd, glow, many, set, rnd, town) {
   const run = (dt, clock) => {
     lives.tick(dt); over.length = 0; const W0 = ctx.world, t = W0.timeOfDay, rain = W0.rainfall || 0, snow = W0.snowfall || 0, late = t > .06 && t < .24, out = (late ? .3 : 1) * (1 - .45 * Math.min(1, rain)) * (1 - .3 * Math.min(1, snow));
     list.forEach((q, i) => {
-      q.size += clamp((q.rank < out ? 1 : 0) - q.size, -dt, dt); let go = false; if (q.p) {
+      const x0 = q.x, z0 = q.z, s0 = q.s; q.size += clamp((q.rank < out ? 1 : 0) - q.size, -dt, dt); let go = false; if (q.p) {
         const step = q.v * dt; go = !q.busy; if (go) for (const [a, b, way] of q.p.gates) { const to = q.dir > 0 ? a - q.s : q.s - b; if (to > -.005 && to < .035 + Math.abs(q.off) * .4 && !green(way, clock, 8)) { go = false; break; } if (q.s > a && q.s < b) { q.s += q.dir * step * .45; if (q.size > .5) over.push(q); break; } }
-        if (go) q.s += q.dir * step; if (q.s < 0 || q.s > q.p.len) { q.dir = q.s < 0 ? 1 : -1; q.s = clamp(q.s, 0, q.p.len); q.off = -q.off; } spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; q.turn = Math.atan2(w.dx * q.dir, w.dz * q.dir); }
+        if (go) q.s += q.dir * step; if (q.s < 0 || q.s > q.p.len) { q.dir = q.s < 0 ? 1 : -1; q.s = clamp(q.s, 0, q.p.len); q.off = -q.off; } spot(q.p, q.s, w); q.x = w.x - w.dz * q.off; q.z = w.z + w.dx * q.off; q.turn = Math.atan2(w.dx * q.dir, w.dz * q.dir); if (go && q.size > .3 && !road.may(x0, z0, q.x, q.z, q.tall * .16, q.held || 0)) { q.s = s0; q.x = x0; q.z = z0; go = false; q.held = (q.held || 0) + dt; if (q.held > 12) { q.dir = -q.dir; q.held = 0; } } else if (q.held > 0) q.held -= dt * .5; }
       if (q.busy && q.eye) q.turn = Math.atan2(q.eye[0] - q.x, q.eye[1] - q.z); q.gone = Math.abs(q.x) > 5.92 || Math.abs(q.z) > 3.92; q.y = Y + .003 + (q.up ? 0 : Math.min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * d.lift * .4); if (go && !q.gone && !q.up && q.size > .8) d.prints?.walk(q, q.x, q.z, Math.PI / 2 - (q.face ?? q.turn), GAITS.person, q.tall / 1.75);
     });
     throng.tick(dt);
