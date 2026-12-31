@@ -45,20 +45,28 @@ export function carve(land, wet, deep = .32, bank = .5) {
 }
 
 // ---------- hand-made scenes ----------
+/** a jetty of loose boards on two beams, with a pair of posts every five metres that stand on the sea floor */
+function jetty(s, x, z0, long, ground, wood) {
+  const top = .165, step = .0085, n = Math.round(long / step), shade = (k, i) => wood.map(v => v * (k + .16 * ((i * 37 % 11) / 11)));
+  for (let i = 0; i < n; i++) s.box(x + ((i * 29 % 7) - 3) * .0004, top - .003, z0 + (i + .5) * step, .108, .003, step * .84, shade(.92, i));
+  for (const e of [-.036, .036]) s.box(x + e, top - .0095, z0 + long / 2, .007, .0065, long, shade(.6, 3));
+  for (let i = 0; i <= 10; i++) { const z = z0 + .012 + i * (long - .024) / 10; for (const e of [-.05, .05]) { const y = Math.min(ground(x + e, z), top) - .06; s.tube(x + e, y, z, .0065, .006, top + (i % 2 ? .001 : .02) - y, shade(.7, i), 7); } s.box(x, top - .0165, z, .112, .007, .006, shade(.62, i)); }
+}
 function bay() {
   const homes = [];
   const U = .02, rnd = random(9), HEAD = [3.7, -.9], solids = new Solid(), trees = [], blocks = [];
   const coast = x => .55 + Math.sin(x * .8 + 1) * .5 + Math.sin(x * 1.9) * .18 + smooth(1, 4.6, x) * -2.1;
-  const ground = (x, z) => { const inland = coast(x) - z, rock = smooth(1.35, .75, Math.hypot(x - HEAD[0], (z - HEAD[1]) * 1.1) + noise(x * 3, z * 3) * .25); return Math.max(-.62, .1 + (inland < 0 ? inland * .42 : smooth(0, .5, inland) * .14) + Math.max(0, inland - .4) * .22 + smooth(1, 4, inland) * fbm(x * .7 + 5, z * .7, 4) * .9, rock > 0 ? lerp(-.6, .95 + noise(x * 6, z * 6) * .1, rock) : -9); };
+  const ground = (x, z) => { const inland = coast(x) - z, rock = smooth(1.35, .75, Math.hypot(x - HEAD[0], (z - HEAD[1]) * 1.1) + noise(x * 3, z * 3) * .25), pad = smooth(.38, .24, Math.hypot(x - HEAD[0] + .42, z - HEAD[1] + .12)); return lerp(Math.max(-.62, .1 + (inland < 0 ? inland * .42 : smooth(0, .5, inland) * .14) + Math.max(0, inland - .4) * .22 + smooth(1, 4, inland) * fbm(x * .7 + 5, z * .7, 4) * .9, rock > 0 ? lerp(-.6, .95 + noise(x * 6, z * 6) * .1, rock) : -9), .985, pad); };   // the keeper's house has level ground
   const sea = (x, z) => ground(x, z) < .1, lane = [...Array(40)].map((_, i) => { const x = -6 + i / 39 * 8.6; return [x, coast(x) - 1.05]; }), roads = [{ pts: lane, w: .15, cars: 1, lamps: 1, walk: 1 }];
   for (let i = 0; i < 2; i++) for (let x = -5.6; x < 2.2; x += .42 + rnd() * .16) { const z = coast(x) - (i ? 1.5 : .62) + (rnd() - .5) * .06, t = Math.atan2(coast(x + .1) - coast(x - .1), .2), w = .27 + rnd() * .08, d = .19 + rnd() * .04, y = ground(x, z); if (rnd() < .1) continue; house(solids, { x, z, w, d, turn: t }, y, .24 + rnd() * .08, U, rnd, homes); blocks.push({ ring: box(x, z, w, d, t), h: .25 }); }
   const [lx, lz] = HEAD, ly = ground(lx, lz) - .02, white = hex(0xf0ece2), red = hex(0xb5342a);
   for (let i = 0; i < 9; i++) solids.tube(lx, ly + i * .1222, lz, .155 - i * .0068, .1482 - i * .0068, .1222, white.map(v => v * (.9 + (i % 3) * .035)), 28); for (const [k, a] of [[.2, .5], [.45, 1.6], [.7, .3], [.62, 3.4], [.3, 4.4]]) solids.box(lx + Math.sin(a) * (.151 - k * .05), ly + k * 1.1, lz + Math.cos(a) * (.151 - k * .05), .026, .042, .012, hex(0x24282c), -a); solids.tube(lx, ly - .02, lz, .18, .17, .06, hex(0x8d877b), 28); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; solids.tube(lx + Math.cos(a) * .148, ly + 1.12, lz + Math.sin(a) * .148, .0025, .0025, .05, hex(0x1c1e20), 4); }
   solids.tube(lx, ly + 1.1, lz, .152, .152, .022, hex(0x1c1e20), 28); solids.tube(lx, ly + 1.13, lz, .07, .07, .12, hex(0xffe0a0), 12, -2); solids.tube(lx, ly + 1.25, lz, .09, .012, .07, hex(0x1c1e20), 20); solids.tube(lx, ly + 1.31, lz, .012, .012, .03, hex(0x1c1e20), 8); blocks.push({ ring: box(lx, lz, .25, .25, 0), h: 1.3 });
-  house(solids, { x: lx - .42, z: lz - .12, w: .3, d: .19, turn: .3 }, ground(lx - .42, lz - .12) - .03, .24, U, rnd, homes);
-  const wood = hex(0x7a6248); for (let i = 0; i < 3; i++) { const x = -3.6 + i * 1.5, z0 = coast(x) - .15; solids.box(x, .16, z0 + .45, .11, .025, 1.1, wood); for (let k = 0; k < 5; k++) for (const e of [-.05, .05]) solids.tube(x + e, -.45, z0 + k * .23, .012, .012, .62, wood, 5); }
+  house(solids, { x: lx - .42, z: lz - .12, w: .3, d: .19, turn: .3 }, ground(lx - .42, lz - .12) + .006, .24, U, rnd, homes);
+  const wood = hex(0x7a6248); for (let i = 0; i < 3; i++) { const x = -3.6 + i * 1.5, z0 = coast(x) - .15; jetty(solids, x, z0 - .1, 1.1, ground, wood); }
   for (let i = 0; i < 5000 && trees.length < 260; i++) { const x = (rnd() - .5) * 11.6, z = -3.85 + rnd() * 5, q = coast(x) - z; if (q > 1.85 && noise(x * 1.5, z * 1.5) > .35 && Math.hypot(x - lx, z - lz) > 1.2) trees.push([x, z, .26 + rnd() * .26, kindOf(rnd(), .6), rnd()]); }
-  const rocks = []; for (let i = 0; i < 900 && rocks.length < 90; i++) { const a = rnd() * 6.283, q = .75 + rnd() * .75, x = lx + Math.cos(a) * q, z = lz + Math.sin(a) * q, y = ground(x, z); if (y > -.12 && y < .55 && Math.abs(x) < 5.8) rocks.push([x, z, .04 + rnd() * .1, .4]); }
+  const rocks = [], clear = (x, z, r) => !lane.some(p => Math.hypot(p[0] - x, p[1] - z) < .15 + r * 1.35) && !blocks.some(b => b.ring.some((p, i) => { const q = b.ring[(i + 1) % b.ring.length], X = q[0] - p[0], Z = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * X + (z - p[1]) * Z) / (X * X + Z * Z || 1))); return Math.hypot(x - p[0] - X * t, z - p[1] - Z * t) < r * 1.35 + .02; }));   // no boulder on the road, the pavement or a house
+  for (let i = 0; i < 1600 && rocks.length < 90; i++) { const a = rnd() * 6.283, q = .75 + rnd() * .75, x = lx + Math.cos(a) * q, z = lz + Math.sin(a) * q, y = ground(x, z); const r = .04 + rnd() * .1; if (y > -.12 && y < .55 && Math.abs(x) < 5.8 && clear(x, z, r)) rocks.push([x, z, r, .4]); }
   for (let i = 0; i < 26; i++) { const x = -5.7 + rnd() * 7.4; rocks.push([x, coast(x) + rnd() * .15, .025 + rnd() * .05, .3]); }
   return { name: 'bay', view: { theta: .22, phi: 1.17, radius: 12, target: [.3, .5, -.2] }, closeUp: { theta: .35, phi: 1.3, radius: 4.6, target: [3.4, .95, -.9] }, homes, unit: U, tall: 1.2, plow: true, ground, solids, blocks, trees, rocks, roads, blade: .5, flowers: .5, reeds: false, shoreW: .45, bare: (x, z) => smooth(1.2, .75, Math.hypot(x - lx, z - lz)) * .8,
     paint: (g, w, h) => strokeRoads(g, w, h, roads),
