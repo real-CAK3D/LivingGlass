@@ -10,7 +10,7 @@ const MIN = .02;
 
 /** how deep box a sits in box b, 0 when they are apart. A box is { x, z, dx, dz } with half sizes; more widens the first one */
 function deep(a, ahl, ahw, b, bhl, bhw) {
-  const X = b.x - a.x, Z = b.z - a.z, c = Math.abs(a.dx * b.dx + a.dz * b.dz), s = Math.abs(a.dx * b.dz - a.dz * b.dx);
+  const X = b.x - a.x, Z = b.z - a.z, far = ahl + ahw + bhl + bhw; if (X > far || X < -far || Z > far || Z < -far) return 0; const c = Math.abs(a.dx * b.dx + a.dz * b.dz), s = Math.abs(a.dx * b.dz - a.dz * b.dx);
   const p = ahl + bhl * c + bhw * s - Math.abs(X * a.dx + Z * a.dz); if (p <= 0) return 0;
   const q = ahw + bhl * s + bhw * c - Math.abs(X * a.dz - Z * a.dx); if (q <= 0) return 0;
   const r = bhl + ahl * c + ahw * s - Math.abs(X * b.dx + Z * b.dz); if (r <= 0) return 0;
@@ -20,6 +20,13 @@ function deep(a, ahl, ahw, b, bhl, bhw) {
 
 /** units per metre for vehicles: the scale the scene draws its people in (desc.metre, where it is larger than the map scale), but never so large that a bus of 2.55 m no longer fits the narrowest lane */
 export const carMetre = (desc, roads) => { const u = desc.unit; if (!(desc.metre > u)) return u; const lane = Math.min(...roads.filter(r => r.w).map(r => r.w / 2)); return Math.max(u, Math.min(desc.metre, lane / 2.7)); };
+
+/** stand a vehicle on its four wheels: its middle at (x, z), heading (dx, dz), the axles a in front and behind, the wheels b to each side. over(x, z) is the ground; up lifts it a little.
+ * Sets the place of o and how it leans, forwards and sideways */
+export const settle = (o, over, x, z, dx, dz, a, b, up = 0) => {
+  const fl = over(x + dx * a + dz * b, z + dz * a - dx * b), fr = over(x + dx * a - dz * b, z + dz * a + dx * b), bl = over(x - dx * a + dz * b, z - dz * a - dx * b), br = over(x - dx * a - dz * b, z - dz * a + dx * b), twist = Math.abs(fl - fr - bl + br) / 4, mid = (fl + fr + bl + br) / 4;
+  const pitch = Math.atan2(fl + fr - bl - br, 4 * a), roll = Math.atan2(fr + br - fl - bl, 4 * b); o.position.set(x, mid + twist * .6 + up, z); o.rotation.set(-roll, Math.atan2(-dz, dx), pitch, 'YZX'); return o;
+};
 
 /** how deep two boxes { x, z, turn, w, d } on the ground are in each other. turn is a model's own turn */
 const A = {}, B = {}, boxed = (o, q) => { o.x = q.x; o.z = q.z; o.dx = Math.cos(q.turn); o.dz = -Math.sin(q.turn); return o; };
@@ -45,7 +52,7 @@ export class Road {
 
   /** is this spot on a road (or nearer to it than room)? Then pose is the nearest spot beside it */
   off(x, z, room) {
-    this.ways ||= (this.d.desc?.roads || []).filter(r => r.pts && r.w && r.cars && !/rail|path/.test(r.c || ''));
+    this.ways ||= (this.d.desc?.roads || []).filter(r => r.pts && r.w && (r.cars || this.d.desc.ownTraffic) && !/rail|path/.test(r.c || ''));
     for (const { pts, w } of this.ways) for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], X = b[0] - a[0], Z = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1))), dx = x - a[0] - X * t, dz = z - a[1] - Z * t, l = Math.hypot(dx, dz), need = w / 2 + room;
       if (l < need) { const L = Math.hypot(X, Z) || 1, nx = l > 1e-4 ? dx / l : -Z / L, nz = l > 1e-4 ? dz / l : X / L; this.pose.x = x + nx * (need - l); this.pose.z = z + nz * (need - l); return true; }
@@ -67,11 +74,13 @@ export class Road {
   scan(b, cap) {
     const step = b.hl, most = (FAR + 2) * step, U = this.unit, side = b.side ?? .16 * U; let room = FAR * step, by = null; b.near.length = 0; b.n = FAR;
     for (let k = 0; k <= FAR; k++) b.ahead(k * step, b.path[k]);
+    let x0 = b.x, x1 = b.x, z0 = b.z, z1 = b.z; for (const p of b.path) { if (p.x < x0) x0 = p.x; else if (p.x > x1) x1 = p.x; if (p.z < z0) z0 = p.z; else if (p.z > z1) z1 = p.z; }   // the ground it will cover: what lies well outside needs no closer look
+    const long = Math.hypot(b.hl, b.hw + side), sx = Math.abs(b.dx) > .999 && z1 - z0 < 1e-4 ? b.hw + side : long, sz = Math.abs(b.dz) > .999 && x1 - x0 < 1e-4 ? b.hw + side : long;
     { const p = b.path[1], q = b.path[3]; b.curve = clamp(.3 + .7 * (p.dx * b.dx + p.dz * b.dz) * (q.dx * p.dx + q.dz * p.dz), .3, 1); }
     for (const o of this.list) {
       if (o === b || !o.on) continue; const far = Math.hypot(o.x - b.x, o.z - b.z); if (far > most + (o.n + 1) * o.hl) continue; if (far < most + o.hl) b.near.push(o);
       // someone's body in the way
-      let mine = -1; for (let k = 0; k <= FAR; k++) if (deep(b.path[k], b.hl, b.hw + side, o, o.hl, o.hw) > 0) { mine = k; break; }
+      let mine = -1; const w = o.hl + o.hw; if (o.x > x0 - long - w && o.x < x1 + long + w && o.z > z0 - sx - w && o.z < z1 + sx + w && (sz === long || o.x > x0 - sz - w && o.x < x1 + sz + w)) for (let k = 0; k <= FAR; k++) if (deep(b.path[k], b.hl, b.hw + side, o, o.hl, o.hw) > 0) { mine = k; break; }
       if (mine === 0) { const ahead = (o.x - b.x) * b.dx + (o.z - b.z) * b.dz, me = (b.x - o.x) * o.dx + (b.z - o.z) * o.dz; if (deep(b, b.hl, b.hw, o, o.hl, o.hw) > 0 ? ahead > 0 && (me <= 0 || b.id > o.id) : ahead > 0 && deep(b.path[1], b.hl, b.hw, o, o.hl, o.hw) > 0) { room = 0; by = o; } continue; }
       if (mine > 0) { let lo = (mine - 1) * step, hi = mine * step; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; b.ahead(m, this.pose); if (deep(this.pose, b.hl, b.hw + side, o, o.hl, o.hw) > 0) hi = m; else lo = m; } if (lo < room) { room = lo; by = o; } continue; }
       // our ways cross further on: whoever gets there first goes first
@@ -83,7 +92,7 @@ export class Road {
     }
     // people in the way
     for (let i = -1, all = this.d.ctx.folks || []; i < all.length; i++) for (const q of i < 0 ? this.stars : all[i].list) {
-      if (q.gone || q.size <= .3 || q.up) continue; const X = q.x - b.x, Z = q.z - b.z; if (Math.abs(X) > most || Math.abs(Z) > most) continue; const r = q.tall * (b.wait > 5 ? -.03 : .13);   // whoever only stands beside the car does not hold it up for ever
+      if (q.gone || q.size <= .3 || q.up) continue; const r = q.tall * (b.wait > 5 ? -.03 : .13); if (q.x < x0 - sz - r || q.x > x1 + sz + r || q.z < z0 - sx - r || q.z > z1 + sx + r) continue;   // whoever only stands beside the car does not hold it up for ever
       for (let k = 0; k <= FAR; k++) { const p = b.path[k], x = q.x - p.x, z = q.z - p.z, f = x * p.dx + z * p.dz, g = Math.abs(x * p.dz - z * p.dx); if (g > b.hw + r || Math.abs(f) > b.hl + r) continue; if (k === 0 && f < b.hl * .7) break; if (q.y !== undefined && b.y !== undefined && Math.abs(q.y - b.y) > q.tall) break; const free = Math.max(0, k * step + f - b.hl - r); if (free < room) { room = free; by = q; } break; }
     }
     b.room = room; b.by = by; b.reach = Math.max(0, Math.min(room, cap) - b.gap); b.fresh = 0;
@@ -91,7 +100,8 @@ export class Road {
 
   /** one step for b. cap: how far the lights or a planned stop let it go; slow: 0..1 of its speed. Returns the distance it moved */
   go(b, dt, cap = 1e9, slow = 1) {
-    if (!b.on || !dt) return 0; b.fresh = (b.fresh ?? b.id % 3) + 1; if (b.fresh > 2 || b.room <= b.gap && b.fresh > 1) this.scan(b, cap);
+    if (!b.on || !dt) return 0; b.fresh = (b.fresh ?? b.id % 3) + 1; const held = cap <= b.gap && b.v === 0;   // it stands at a red light: no need to look far
+    if (b.fresh > (held ? 12 : 2) || !held && b.room <= b.gap && b.fresh > 1) this.scan(b, cap);
     const free = Math.min(b.room, cap === 1e9 ? cap : cap + b.gap) - b.gap, want = Math.min(b.top * slow * b.curve, Math.sqrt(2 * b.brake * Math.max(0, free))); b.v += clamp(want - b.v, -b.brake * 3 * dt, b.pull * dt); if (free <= .0005 * b.hl) b.v = 0;
     let move = Math.min(Math.max(0, b.v * dt), Math.max(0, free)); const p = this.pose;
     if (move > 0) { b.ahead(move, p); for (const o of b.near) { if (!o.on) continue; const k = deep(p, b.hl, b.hw, o, o.hl, o.hw); if (k > 0 && k > deep(b, b.hl, b.hw, o, o.hl, o.hw) + 1e-6 && ((o.x - b.x) * b.dx + (o.z - b.z) * b.dz > 0 || b.v > o.v)) { move = 0; b.v = 0; b.by = o; b.room = 0; break; } } }
@@ -111,6 +121,8 @@ export class Road {
       if (g0 <= b.hw + r && f0 >= -b.hl - r && f0 <= reach && (g >= g0 || f0 > b.hl + r && f >= f0)) continue; this.blocker = b; return false;
     } return true;
   }
+  /** is there a vehicle at (x, z), or closer to it than r? */
+  over(x, z, r) { for (const b of this.list) { if (!b.on) continue; const X = x - b.x, Z = z - b.z; if (Math.abs(X * b.dx + Z * b.dz) < b.hl + r && Math.abs(X * b.dz - Z * b.dx) < b.hw + r) return true; } return false; }
   /** someone who cannot go on because of a vehicle that stands there steps aside, out of its way */
   aside(q, far) { const b = this.blocker; if (!b || b.v > .1 * b.top) return false; const s = (q.x - b.x) * b.dz - (q.z - b.z) * b.dx < 0 ? -far : far; q.x += b.dz * s; q.z -= b.dx * s; return true; }
 }

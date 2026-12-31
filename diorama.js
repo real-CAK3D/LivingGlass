@@ -8,7 +8,7 @@ import { EARTH_HEAD, earthOf, earthy } from './earth.js';
 import { realForest, treesReady } from './trees.js';
 import { lily } from './pond.js';
 import { Prints } from './prints.js';
-import { Wanderer, carMetre } from './road.js';
+import { Wanderer, carMetre, settle } from './road.js';
 export const W = 12, D = 8, SEA = .1;
 const RX = 384, RZ = 256, GX = 481, GZ = 321;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, f) => a + (b - a) * f;
@@ -437,8 +437,10 @@ export class Diorama {
   }
   lampSpots(desc) {
     if (desc.lampsAt) return desc.lampsAt.map(p => [p[0], p[1]]);
-    const out = [], gap = Math.max(34 * desc.unit, .16);
-    for (const r of desc.roads || []) { if (!r.lamps) continue; let left = gap / 2, side = 1; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); while (left < l) { const f = left / l, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, x = lerp(a[0], b[0], f) + nx * side * r.w * .62, z = lerp(a[1], b[1], f) + nz * side * r.w * .62; if (Math.abs(x) < 5.9 && Math.abs(z) < 3.9 && out.length < 1500) out.push([x, z]); left += gap; side = -side; } left -= l; } }
+    const out = [], gap = Math.max(34 * desc.unit, .16), others = (desc.roads || []).filter(r => r.pts && r.w);
+    // near a junction the kerb of one road lies on the next one: no lamp there
+    const onRoad = (x, z, own) => others.some(r => r !== own && r.pts.some((b, i) => { if (!i) return false; const a = r.pts[i - 1], X = b[0] - a[0], Z = b[1] - a[1], f = clamp(((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z || 1), 0, 1); return Math.hypot(x - a[0] - X * f, z - a[1] - Z * f) < r.w * .55; }));
+    for (const r of desc.roads || []) { if (!r.lamps) continue; let left = gap / 2, side = 1; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); while (left < l) { const f = left / l, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, x = lerp(a[0], b[0], f) + nx * side * r.w * .62, z = lerp(a[1], b[1], f) + nz * side * r.w * .62; if (Math.abs(x) < 5.9 && Math.abs(z) < 3.9 && out.length < 1500 && !onRoad(x, z, r)) out.push([x, z]); left += gap; side = -side; } left -= l; } }
     return out;
   }
   traffic(desc, add) {
@@ -454,16 +456,16 @@ export class Diorama {
     const shell = () => car.geometry().scale(1, .855, 1);       // 1.45 m to the roof
     const COLORS = [0xb8bcc0, 0xe8e8e4, 0x26292d, 0x8c1f1a, 0x24466e, 0x4e5a50, 0xc9b48a, 0x6b7075, 0xf0f0ee, 0x15171a];
     // real cars where the scene brings them: the parked ones nearest the middle, and all that drive
-    const kit = desc.realCars?.(this), names = kit ? Object.keys(kit.long) : [], fleet = list => { const by = new Map(), one = new T.Object3D(), put = new Map(); list.forEach((q, i) => { const n = names[Math.floor(rnd() * names.length)]; by.set(n, [...(by.get(n) || []), i]); }); for (const [n, l] of by) { const k = add(new T.InstancedMesh(kit.shape(n), kit.skin, l.length)); k.frustumCulled = false; k.castShadow = k.receiveShadow = true; if (!k.geometry.boundingBox) k.geometry.computeBoundingBox(); const e = k.geometry.boundingBox; l.forEach((i, j) => { put.set(i, [k, j, kit.long[n] * m]); list[i].hl = (e.max.x - e.min.x) / 2 * kit.long[n] * m; list[i].hw = (e.max.z - e.min.z) / 2 * kit.long[n] * m; }); } return (i, x, y, z, t, on = 1) => { const [k, j, long] = put.get(i); one.position.set(x, y, z); one.rotation.set(0, t, 0); one.scale.setScalar(Math.max(long * on, 1e-5)); one.updateMatrix(); k.setMatrixAt(j, one.matrix); k.instanceMatrix.needsUpdate = true; }; };
-    let boxes = desc.parked || []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(20, 40, 70), real = near.slice(0, most), put = fleet(real); boxes = near.slice(most); real.forEach(([x, z, t], i) => put(i, x, this.height(x, z) + .003, z, -t)); }
-    if (boxes.length) { const p = add(new T.InstancedMesh(shell(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { o.position.set(x, this.height(x, z) + .003, z); o.rotation.set(0, -t, 0); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
+    const kit = desc.realCars?.(this), names = kit ? Object.keys(kit.long) : [], fleet = list => { const by = new Map(), one = new T.Object3D(), put = new Map(); list.forEach((q, i) => { const n = names[Math.floor(rnd() * names.length)]; by.set(n, [...(by.get(n) || []), i]); }); for (const [n, l] of by) { const k = add(new T.InstancedMesh(kit.shape(n), kit.skin, l.length)); k.frustumCulled = false; k.castShadow = k.receiveShadow = true; if (!k.geometry.boundingBox) k.geometry.computeBoundingBox(); const e = k.geometry.boundingBox; l.forEach((i, j) => { put.set(i, [k, j, kit.long[n] * m]); list[i].hl = (e.max.x - e.min.x) / 2 * kit.long[n] * m; list[i].hw = (e.max.z - e.min.z) / 2 * kit.long[n] * m; }); } return (i, x, y, z, t, on = 1, lean = null) => { const [k, j, long] = put.get(i); one.position.set(x, y, z); if (lean) one.rotation.copy(lean); else one.rotation.set(0, t, 0); one.scale.setScalar(Math.max(long * on, 1e-5)); one.updateMatrix(); k.setMatrixAt(j, one.matrix); k.instanceMatrix.needsUpdate = true; }; };
+    let boxes = desc.parked || []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(20, 40, 70), real = near.slice(0, most), put = fleet(real), at = new T.Object3D(); boxes = near.slice(most); real.forEach(([x, z, t], i) => { settle(at, this.height, x, z, Math.cos(t), Math.sin(t), real[i].hl * .62, real[i].hw * .8, Math.min(.003, .05 * m)); put(i, x, at.position.y, z, 0, 1, at.rotation); }); }
+    if (boxes.length) { const p = add(new T.InstancedMesh(shell(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { settle(o, this.height, x, z, Math.cos(t), Math.sin(t), L * .31, L * .16, Math.min(.003, .05 * m)); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
     if (!count) return;
     const mesh = add(new T.InstancedMesh(shell(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
     for (let i = 0; i < count; i++) { cars.push({ car: true, pos: new T.Vector3(), hl: L * .505, hw: L * .2, v: Math.max(9 * m, .09) * (.8 + rnd() * .5) }); mesh.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }
     const steer = kit && fleet(cars), next = (w, end) => joint(ways, w, end, .12, rnd); if (steer) mesh.visible = false; for (const q of cars) q.drive = new Wanderer(this, ways, rnd, { hl: q.hl, hw: q.hw, top: q.v, name: 'Car' }, next);   // road.js keeps them apart
     this.cars = cars; this.tickers.push(dt => { cars.forEach((q, i) => {
       const on = q.drive.update(dt), { x, z, dx, dz } = q.drive.b, inside = on && Math.abs(x) < 5.9 && Math.abs(z) < 3.9, L_ = inside ? q.drive.size : 0;
-      o.position.set(x, this.over(x, z) + .004 + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0), z); o.rotation.set(0, Math.atan2(-dz, dx), 0); o.scale.setScalar(Math.max(L * L_, 1e-5)); o.updateMatrix(); if (steer) steer(i, o.position.x, o.position.y, z, Math.atan2(-dz, dx), L_); else mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); q.drive.b.y = o.position.y; if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
+      settle(o, this.over, x, z, dx, dz, q.drive.b.hl * .62, q.drive.b.hw * .8, Math.min(.004, .05 * m) + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0)); o.scale.setScalar(Math.max(L * L_, 1e-5)); o.updateMatrix(); if (steer) steer(i, o.position.x, o.position.y, z, 0, L_, o.rotation); else mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); q.drive.b.y = o.position.y; if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
   }
   update(dt) {
     if (!this.group) return;
