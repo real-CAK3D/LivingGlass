@@ -18,11 +18,21 @@ export async function own(path, wait = 6000) {
   if (old) { ask().catch(() => {}); return old.json(); } return ask();   // the kept copy at once, a fresh one for next time
 }
 export const forget = () => caches.delete(BOX);
+/** whether this page can be linked to a PC, and whether it is */
+export const pc = { can: location.origin === PUBLIC, on: false }; if (pc.can) linked().then(l => { pc.on = !!l; });
+/** the measured roofs around the owner's places */
+async function around(places, take) { const { N } = await import('./mapdata.js'), seen = new Set(); for (const p of places) { const q = Math.sin(p.lat * Math.PI / 180), X = Math.floor((p.lon + 180) / 360 * N), Y = Math.floor((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * N); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) seen.add(`/api/roofs?x=${X + i}&y=${Y + j}`); } await Promise.all([...seen].map(take)); }
+/** on the public page: link this device to the PC at the address the owner typed. It works only inside their own Tailscale network. Gives what went wrong, or nothing. */
+export async function pair(text) {
+  const m = /([a-z0-9-]+\.[a-z0-9-]+\.ts\.net)(:\d+)?/i.exec(text); if (!m) return 'That does not look like a PC address. It ends in .ts.net'; const at = `https://${m[1].toLowerCase()}${m[2] || ':4815'}`, b = await box(); if (!b) return 'This browser cannot keep the link. A private window will not work.';
+  let key_; const ask = async p => { const r = await fetch(at + p, { headers: key_ ? { 'X-Home-Key': key_ } : {}, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error(r.status); return r.json(); };
+  try { key_ = (await ask('/api/link')).key; if (!key_) throw Error('no key'); const got = await Promise.all(['/api/homes', '/api/me'].map(async p => [p, await ask(p)])); for (const [p, j] of got) await store(p, j); await store('/link', { at, key: key_ }); await around((got[1][1].places || []).map(p => ({ lat: p.at[0], lon: p.at[1] })), async p => { try { await store(p, await ask(p)); } catch { /* asked again when it is needed */ } }); pc.on = true; }
+  catch { return 'Your PC did not answer. Check that Tailscale is on here, that the PC is on, and that you allowed this page to reach devices on your network.'; }
+}
 /** on the PC's page: open the public app and link it to this PC, once it says it is ready */
 export function send(places, say) {
   const w = window.open(PUBLIC + '/?home'); if (!w) return say('The browser blocked the new window. Allow pop-ups here and try again.');
-  const pack = (async () => { const out = {}, take = async p => { const j = await own(p, 20000).catch(() => null); if (j) out[p] = j; }; await Promise.all(['/api/homes', '/api/me'].map(take)); out['/link'] = { at: location.origin, key: (await (await fetch('/api/link')).json()).key }; const { N } = await import('./mapdata.js'), seen = new Set();
-    for (const p of places) { const q = Math.sin(p.lat * Math.PI / 180), X = Math.floor((p.lon + 180) / 360 * N), Y = Math.floor((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * N); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) seen.add(`/api/roofs?x=${X + i}&y=${Y + j}`); } await Promise.all([...seen].map(take)); return out; })();
+  const pack = (async () => { const out = {}, take = async p => { const j = await own(p, 20000).catch(() => null); if (j) out[p] = j; }; await Promise.all(['/api/homes', '/api/me'].map(take)); out['/link'] = { at: location.origin, key: (await (await fetch('/api/link')).json()).key }; await around(places, take); return out; })();
   const hear = async e => { if (e.source !== w || e.origin !== PUBLIC || e.data !== 'home?') return; removeEventListener('message', hear); w.postMessage({ home: await pack }, PUBLIC); }; addEventListener('message', hear); say('Opening the public app. Answer its question there.');
 }
 /** on the public page, opened by the PC's page */

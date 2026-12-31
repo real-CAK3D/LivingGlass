@@ -271,6 +271,11 @@ class Handler(SimpleHTTPRequestHandler):
         """The public page, on a device that holds the key."""
         return self.headers.get('Origin') == PUBLIC and hmac.compare_digest((self.headers.get('X-Home-Key') or '').encode(), link(None)['key'].encode())
 
+    def pairing(self):
+        """The public page asking for the key, from a device inside the owner's own Tailscale network: only those can reach this name, and they can open this page itself anyway."""
+        host = (self.headers.get('X-Forwarded-Host') or self.headers.get('Host') or '').split(':')[0]
+        return self.headers.get('Origin') == PUBLIC and self.path == '/api/link' and host.endswith('.ts.net')
+
     def do_OPTIONS(self):
         # a browser asks first whether the public page may call here at all; the key itself is checked on the real request
         self.send_response(204 if self.headers.get('Origin') == PUBLIC and self.path.startswith('/api/') else 403)
@@ -318,7 +323,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code)
         for k, v in (('Content-Type', 'application/json'), ('Content-Encoding', 'gzip'), ('Content-Length', str(len(data))), ('Vary', 'Origin')):
             self.send_header(k, v)
-        if self.linked():
+        if self.linked() or self.pairing():
             self.send_header('Access-Control-Allow-Origin', PUBLIC)
         self.end_headers()
         self.wfile.write(data)
