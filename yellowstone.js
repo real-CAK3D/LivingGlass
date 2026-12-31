@@ -6,7 +6,6 @@ import { Shape, swarm } from './shapes.js';
 import { herd } from './herd.js';
 import { river } from './river.js';
 import { part, mine } from './look.js';
-import { fullSizeCars } from './area.js';
 const U = .022, sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2, hyp = Math.hypot;
 const SPRING = [2.95, 1.5], FAITHFUL = [-2.5, 1.05], INN = [-4.4, 1.75], FALL = [.05, -2.7], TOP = 1.74;
 const way = (P, n) => curve(t => { const f = t * (P.length - 1), i = Math.min(P.length - 2, Math.floor(f)), u = f - i, a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)]; return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - e[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + e[k]) * u * u * u)); }, 0, 1, n);
@@ -50,7 +49,7 @@ export function yellowstone() {
   inn(solids, ground(...INN) - .01, rnd);
   // dead pines on the hot ground, white up to the knee where they drank silica
   for (let i = 0, n = 0; i < 500 && n < 34; i++) { const x = (rnd() - .5) * 11, z = rnd() * 3.7, c = crusty(x, z); if (c < .05 || c > .75 || seg(boards, x, z) < .09 || geyser(x, z) < .6 || round(x, z) < 1.2) continue; n++; const y = ground(x, z), h = .1 + rnd() * .17, lx = (rnd() - .5) * .05, lz = (rnd() - .5) * .05, g = .7 + rnd() * .3; if (rnd() < .3) { const a = rnd() * TAU; beam(solids, [x, y + .004, z], [x + cos(a) * h, ground(x + cos(a) * h, z + sin(a) * h) + .006, z + sin(a) * h], .0045, tone([.42, .39, .35], g)); continue; } beam(solids, [x, y - .01, z], [x + lx * .2, y + h * .2, z + lz * .2], .0062, [.74, .72, .67]); beam(solids, [x + lx * .2, y + h * .2, z + lz * .2], [x + lx, y + h, z + lz], .0042, tone([.36, .33, .3], g)); for (let k = 0; k < 6; k++) { const f = .4 + k * .1, a = k * 2.4 + i; beam(solids, [x + lx * f, y + h * f, z + lz * f], [x + lx * f + cos(a) * .022, y + h * f + .004, z + lz * f + sin(a) * .022], .0014, tone([.36, .33, .3], g)); } }
-  return { name: 'yellowstone', unit: U, tall: 1, fine: true, country: true, finer: [360, 480, 640], lift: .03, ground, solids, blocks: [], trees, rocks, roads: [{ pts: ROAD, w: .15, cars: true }], realCars: fullSizeCars, reeds: false, shoreW: .12, blade: .22, flowers: .1, cliff: { wet: [FALL[0], LIP, .42], top: TOP }, view: { theta: .16, phi: 1.12, radius: 12.6, target: [0, .7, .1] }, closeUp: { theta: .1, phi: 1.02, radius: 3.6, target: [2.9, .25, 1.6] },
+  return { name: 'yellowstone', unit: U, tall: 1, fine: true, country: true, finer: [360, 480, 640], lift: .03, ground, solids, blocks: [], trees, rocks, roads: [{ pts: ROAD, w: .15, cars: true }], reeds: false, shoreW: .12, blade: .22, flowers: .1, cliff: { wet: [FALL[0], LIP, .42], top: TOP }, view: { theta: .16, phi: 1.12, radius: 12.6, target: [0, .7, .1] }, closeUp: { theta: .1, phi: 1.02, radius: 3.6, target: [2.9, .25, 1.6] },
     grass: (x, z) => (1 - crusty(x, z)) * smooth(.9, .4, slope(x, z)) * smooth(.22, .36, seg(GORGE, x, z)) * smooth(0, .12, Math.min(seg(VALLEY, x, z) - breadth(z), z < LIP ? seg(ABOVE, x, z) - breadth(z) : 9) - .02 + noise(x * 8, z * 8) * .06) * smooth(.1, .15, seg(ROAD, x, z)) * (.55 + .45 * noise(x * 4, z * 4)), bare: (x, z) => Math.max(crusty(x, z), smooth(.45, 1.0, slope(x, z)), .45), marks: { soft: (x, z) => crusty(x, z) > .1 || seg(ROAD, x, z) < .14 ? 0 : .3, tint: '#6a5a44' },
     paint: (g, w, h) => {
       painted(g, w, h, (x, z) => {
