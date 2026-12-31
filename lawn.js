@@ -40,10 +40,10 @@ function sward(d, desc) {
   const homes = (desc.homes || []).map(h => h.at || h.o || h).filter(h => Number.isFinite(h.x) && Number.isFinite(h.z)), yard = 14 * desc.unit; let any = 0;
   if (desc.top) for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const [x, z] = at(i, j); if (desc.top(x, z) > desc.ground(x, z) + .1 * desc.unit) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < GW && j + b >= 0 && j + b < GH) built[(j + b) * GW + i + a] = 1; }
   // the height the blades are given has the roofs in it, for the rain: no turf on the ramp round a house, or it hangs in the air
-  const air = d.ctx.terrain; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const [x, z] = at(i, j); if (Math.abs(x) < 5.9 && Math.abs(z) < 3.9 && air.height(x, z) > d.height(x, z) + .02) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < GW && j + b >= 0 && j + b < GH) built[(j + b) * GW + i + a] = 1; }
+  const air = d.ctx.terrain; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const [x, z] = at(i, j); if (air.height(x, z) > d.height(x, z) + .25 * (desc.metre || desc.unit)) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < GW && j + b >= 0 && j + b < GH) built[(j + b) * GW + i + a] = 1; }
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const k = j * GW + i, [x, z] = at(i, j), e = .03; if (built[k] || Math.abs(x) > 5.95 || Math.abs(z) > 3.95) continue;
-    let much = clamp(d.grassy(x, z), 0, 1); if (much <= .02) continue;
+    let much = clamp(desc.turfAt ? desc.turfAt(x, z) : d.grassy(x, z), 0, 1); if (much <= .02) continue;
     const u = (d.height(x + e, z) - d.height(x - e, z)) / (2 * e), v = (d.height(x, z + e) - d.height(x, z - e)) / (2 * e); much *= smooth(1.1, .7, Math.hypot(u, v));
     let near = 9; for (const h of homes) near = Math.min(near, Math.hypot(h.x - x, h.z - z)); const tall = desc.mown ? 1 - clamp(desc.mown(x, z), 0, 1) : homes.length ? smooth(yard, yard * 1.5, near) : 1;
     map.set([much * 255, tall * 255, clamp(u * .5 + .5, 0, 1) * 255, clamp(v * .5 + .5, 0, 1) * 255], k * 4); any++;
@@ -71,9 +71,9 @@ export function lawn(d, group, desc, paint, masks) {
       float clump = wgNoise(xz / M * .55 + 3.1), big = lawnKind(${pair('high')}, tallK), small = lawnKind(${pair('low')}, tallK), many = lawnKind(${pair('many')}, tallK) * bed.z * bed.z / (M * M * ${F(each * BLADES)});
       // thick where the ground is grassy, in drifts, and never more than really grows
       float keep = step(spot.z, min(1., many) * mix(1., .35 + 1.1 * smoothstep(.25, .7, clump), smoothstep(.12, .3, big))) * step(fract(spot.z * 71.3 + .37), S.r * 2.2);
-      keep *= step(fract(spot.z * 53.1 + spot.x * 7.), smoothstep(bed.w * .72, bed.w * 1.28, away)) * step(smoothstep(bed.w * 1.44, bed.w * 2.56, away), fract(spot.z * 31.9 + spot.y * 11.)) * (1. - smoothstep(.8, .9, P.a)) * (1. - smoothstep(.35, .8, texture2D(maskT, fieldUV(xz)).b)) * (1. - smoothstep(.02, .3, G.x)) * step(abs(xz.x), 5.95) * step(abs(xz.y), 3.95) * step(uWaterLevel + .004, floorY);
+      keep *= step(fract(spot.z * 53.1 + spot.x * 7.), smoothstep(bed.w * .72, bed.w * 1.28, away)) * step(smoothstep(bed.w * 1.44, bed.w * 2.56, away), fract(spot.z * 31.9 + spot.y * 11.)) ${desc.turfAt ? '' : '* (1. - smoothstep(.8, .9, P.a)) * (1. - smoothstep(.35, .8, texture2D(maskT, fieldUV(xz)).b))'} * (1. - smoothstep(.02, .3, G.x)) * step(abs(xz.x), 5.95) * step(abs(xz.y), 3.95) * step(uWaterLevel + .004, floorY);
       float id = fract(spot.z * 37.7 + corner.z * 5.3), id2 = fract(id * 91.7 + spot.x * 13.), stalk = step(id2, lawnKind(${pair('stalks')}, tallK));
-      float high = M * mix(small, big, clamp(.75 * clump + .6 * id - .2, 0., 1.)) * (1. + .3 * stalk) * mix(.7, 1., S.r); keep *= smoothstep(1., 2.2, high / (dotT * away)); high *= keep;
+      float high = M * mix(small, big, clamp(.75 * clump + .6 * id - .2, 0., 1.)) * (1. + .3 * stalk) * mix(.7, 1., S.r); keep *= smoothstep(1.7, 3.2, high / (dotT * away)); high = (high + ${F(desc.turfLift || 0)}) * keep;
       float spread = max(M * lawnKind(${pair('tuft')}, tallK), bed.z * ${F(.62 / Math.sqrt(each))}), t = corner.y, turn = spot.z * 40.; vec2 off = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xy * spread * (.6 + .5 * id);
       vec2 ground = (S.ba - .5) * 2., lean = vec2(cos(id * 6.28 + turn), sin(id * 6.28 + turn)) * lawnKind(${pair('bend')}, tallK) * (.35 + .9 * id2) * (1. - .55 * stalk), wind = windAt(xz);
       lean += wind * .16 * (1. + .6 * sin(uTime * (3.2 + id) + spot.z * 30. + dot(xz, wind) / M * .22)) + vec2(sin(uTime * 2.1 + id * 40.), cos(uTime * 1.7 + id2 * 40.)) * .03; float bent = min(1., length(lean) * .5); lean = lean / max(1., length(lean) * .9);
@@ -88,18 +88,18 @@ export function lawn(d, group, desc, paint, masks) {
         float gold = step(1. - lawnKind(${pair('gold')}, tallK), fract(id * 7.7 + id2)); vRoot = mix(vRoot, vec3(.4, .33, .17) * (.8 + .4 * id2), max(gold * .55, stalk * smoothstep(.3, 1., t) * .75)); }`)
       .replace('#include <beginnormal_vertex>', `vec4 lie = texture2D(swardT, (patchT[int(spot.w + .5)].xy + mod(spot.xy * patchT[int(spot.w + .5)].z - patchT[int(spot.w + .5)].xy, vec2(patchT[int(spot.w + .5)].z)) - patchT[int(spot.w + .5)].z * .5) / vec2(12., 8.) + .5); vec3 objectNormal = normalize(vec3(1. - 2. * lie.b, 1., 1. - 2. * lie.a));`);
     s.fragmentShader = `${ctx.GLSL_COMMON || ''}\nvarying vec3 vLawn, vRoot; varying vec2 vAtL; varying float vRim;\n` + s.fragmentShader
-      .replace('#include <map_fragment>', `{ vec3 c = vRoot * mix(.82, 1.32, vLawn.x) * (.82 + .36 * vLawn.y); c = mix(c, vec3(.6, .66, .7), vRim * vLawn.x * .22); diffuseColor.rgb = c; }`)
+      .replace('#include <map_fragment>', `{ vec3 c = vRoot * mix(.82, 1.32, vLawn.x) * (.82 + .36 * vLawn.y); c = mix(c, vec3(.6, .66, .7), vRim * vLawn.x * .22); c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.98, .92, .5), .6 * uNight)${desc.turfAt ? ' * (1. - .5 * uNight)' : ''}; diffuseColor.rgb = c; }   // by moonlight the eye sees hardly any green`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= cloudShadowAt(vec3(vAtL.x, .2, vAtL.y));');
   };
-  mat.customProgramCacheKey = () => 'lawn' + [m, each, ...Object.values(short), ...Object.values(long)].join();
-  const o = new T.Mesh(g, mat); o.frustumCulled = false; o.receiveShadow = true; o.name = 'lawn'; o.userData.noReflect = true; o.userData.grass = { metre: m, short, long }; group.add(o); d.trash.push(g, mat);
+  mat.customProgramCacheKey = () => 'lawn' + [m, each, !!desc.turfAt, desc.turfLift, ...Object.values(short), ...Object.values(long)].join();
+  const o = new T.Mesh(g, mat); o.frustumCulled = false; o.receiveShadow = true; o.name = 'lawn'; o.userData.noReflect = true; o.userData.grass = { metre: m, short, long, map }; group.add(o); d.trash.push(g, mat);
 
   const size = new T.Vector2(), way = new T.Vector3();
   d.tickers.push(() => {
     const cam = ctx.camera, p = cam.position; cam.getWorldDirection(way); ctx.renderer.getDrawingBufferSize(size);
     const half = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), wide = half * cam.aspect, flat = Math.hypot(way.x, way.z) || 1e-3, fx = way.x / flat, fz = way.z / flat, floor = (x, z) => d.height(clamp(x, -5.95, 5.95), clamp(z, -3.95, 3.95));
-    U.eyeT.value.copy(p); U.dotT.value = 2 * half / size.y; const reach = m * top * 1.3 / (U.dotT.value * 1.6);   // beyond this a blade is less than two dots high
+    U.eyeT.value.copy(p); U.dotT.value = 2 * half / size.y; const reach = m * top * 1.3 / (U.dotT.value * 1.9);   // beyond this a blade is less than two dots high
     // the nearest ground in the picture: down the lowest line of sight
     const low = Math.atan2(-way.y, flat) + Math.atan(half); let first = 40; for (let q = .02 * (1 + p.length()), k = 0; k < 60; k++, q *= 1.13) if (p.y - Math.sin(low) * q <= floor(p.x + fx * Math.cos(low) * q, p.z + fz * Math.cos(low) * q)) { first = q; break; }
     o.visible = first < reach && first < 40; if (!o.visible) return;
