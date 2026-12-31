@@ -102,11 +102,12 @@ export class Throng {
   /** warm clothes on or off */
   season(cold) { if (!this.ok || cold === this.cold) return; this.cold = cold; this.list.forEach((q, i) => { if (q.dress && q.dress !== '*' || q.own) return; const was = q.look_; q.look_ = looks(random(q.seed ?? i * 17 + 9), { ...q, cold }); Object.assign(q.look_, { skin: was.skin, hair: was.hair }); this.paint(i); }); }
   tick(dt) {
-    if (!this.ok) return; const { d, data, list } = this, t = this.time += dt, ctx = d.ctx, cam = ctx.camera?.position, snow = ctx.fields?.snowAt, rain = (ctx.world?.rainfall || 0) > .15; this.beat++; const k1 = 1 - exp(-dt * 7), k2 = 1 - exp(-dt * 9), P = this.p ||= new Float64Array(N), G = this.g ||= new Float64Array(N);
+    if (!this.ok) return; const { d, data, list } = this, t = this.time += dt, ctx = d.ctx, cam = ctx.camera?.position, snow = ctx.fields?.snowAt, rain = (ctx.world?.rainfall || 0) > .15; this.beat++; const k1 = 1 - exp(-dt * 7), k2 = 1 - exp(-dt * 9), P = this.p ||= new Float64Array(N), G = this.g ||= new Float64Array(N); for (const s of this.sets) s.shown = 0;
     for (let i = 0; i < this.n; i++) {
       const q = list[i], b = q.b, s = this.at[i], out = abs(q.x) > 5.94 || abs(q.z) > 3.94, size = q.gone || out ? 0 : q.size ?? 1, tall = q.tall; let dx = q.x - b.x, dz = q.z - b.z, far = Math.hypot(dx, dz) || 0; if (q.carried) { far = 0; b.yaw = q.turn; b.y = q.y; }   // aboard something that moves: they sit still on it
       const jump = b.new || far > tall * 1.6; if (jump) { b.x = q.x; b.z = q.z; far = 0; b.yaw = q.turn; b.y = undefined; b.new = false; } b.x = q.x; b.z = q.z; if (q.ride) { far = 0; b.v = b.w = 0; }   // carried along by a boat: he does not walk
       if (size < .01) { this.hide(s, i); q.pos.set(q.x, (b.y ?? 0) + tall * .6, q.z); q.seen = false; continue; }
+      s[0].shown++;
       // the ground under them
       let y = q.y ?? d.height(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)); y += q.up || 0; if (snow && q.y === undefined && !q.up) y += min(ctx.fields.snowAt(clamp(q.x, -5.9, 5.9), clamp(q.z, -3.9, 3.9)), 1.2) * (d.lift || 0) * .4; b.y = q.ride || b.y === undefined || abs(y - b.y) > tall ? y : b.y + (y - b.y) * (1 - exp(-dt * 16));
       if (dt > 0) { const v = far / tall / dt; b.v += (v - b.v) * k2; }
@@ -123,7 +124,7 @@ export class Throng {
       const e = this.M.elements, g = tall * size, a = b.yaw - Math.PI / 2, ca = cos(a) * g, sa = sin(a) * g; e[0] = ca; e[2] = -sa; e[5] = g; e[8] = sa; e[10] = ca; e[1] = e[3] = e[4] = e[6] = e[7] = e[9] = e[11] = 0; e[12] = q.x; e[13] = b.y + .001; e[14] = q.z; e[15] = 1; s[0].o.setMatrixAt(s[1], this.M); if (this.props) this.bring(q, i, rain);
     }
     if (this.props) for (const o of Object.values(this.props)) { if (o.visible = o.userData.used > 0) o.instanceMatrix.needsUpdate = true; }   // nobody has an umbrella up: nothing to draw
-    if (this.dirty) this.tex.needsUpdate = true; for (const s of this.sets) s.o.instanceMatrix.needsUpdate = true;
+    if (this.dirty) this.tex.needsUpdate = true; for (const s of this.sets) if (s.o.visible = s.shown > 0) s.o.instanceMatrix.needsUpdate = true;   // a body nobody walks about in just now is not drawn
   }
   /** phones, cups, bags and umbrellas: each person may have one of each, and it is there when it is used */
   things() {
