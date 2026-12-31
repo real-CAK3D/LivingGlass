@@ -31,14 +31,41 @@ const ground = (x, z) => .12 + metres(x, z) * U() * UP;
 export class Path { constructor(p) { this.p = p; this.s = [0]; for (let i = 1; i < p.length; i++) this.s.push(this.s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); this.len = this.s.at(-1); } at(s) { s = clamp(s, 0, this.len); let i = 1; while (i < this.s.length - 1 && this.s[i] < s) i++; const a = this.p[i - 1], b = this.p[i], f = (s - this.s[i - 1]) / (this.s[i] - this.s[i - 1] || 1); return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), Math.atan2(b[1] - a[1], b[0] - a[0])]; } }
 const down = p => ground(...p[0]) < ground(...p.at(-1)) ? [...p].reverse() : p, inGlass = ([x, z]) => Math.abs(x) < 5.8 && Math.abs(z) < 3.8, cut = p => { let best = [], now = []; for (const q of [...p, [99, 99]]) if (inGlass(q)) now.push(q); else { if (now.length > best.length) best = now; now = []; } return best; };
 
+/** Where every building stands and how large it is drawn. The roads are painted wider than they are and small houses half as large again, or nobody would see them;
+ * so a house that would stand on a road or in its neighbour moves aside a little, or stays smaller. Returns the outline of each home. */
+export function homesteads(homes, roads, unit) {
+  const KERB = .019, GAP = .003, out = new Map(), done = [], segs = roads.flatMap(p => p.slice(1).map((b, i) => [p[i], b]));
+  const near = (p, a, b) => { const X = b[0] - a[0], Z = b[1] - a[1], t = clamp(((p[0] - a[0]) * X + (p[1] - a[1]) * Z) / (X * X + Z * Z || 1), 0, 1); return Math.hypot(p[0] - a[0] - X * t, p[1] - a[1] - Z * t); };
+  const side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), cross = (a, b, p, q) => side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
+  const apart = (a, b, p, q) => cross(a, b, p, q) ? 0 : Math.min(near(a, p, q), near(b, p, q), near(p, a, b), near(q, a, b)), edges = r => r.map((a, i) => [a, r[(i + 1) % r.length]]);
+  const areaOf = r => Math.abs(r.reduce((n, p, i) => { const q = r[(i + 1) % r.length]; return n + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2, moved = (r, c, k, x, z) => r.map(p => [c[0] + (p[0] - c[0]) * k + x, c[1] + (p[1] - c[1]) * k + z]);
+  for (const h of [...homes].sort((a, b) => areaOf(b.p) - areaOf(a.p))) {
+    const n = h.p.length, c = [0, 1].map(k => h.p.reduce((s, p) => s + p[k] / n, 0)), most = areaOf(h.p) / unit / unit > 1500 ? 1 : 1.5, r = Math.max(...h.p.map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))) * most + .09;
+    const ways = segs.filter(([a, b]) => near(c, a, b) < r), others = done.filter(o => Math.hypot(o.c[0] - c[0], o.c[1] - c[1]) < r + o.r - .09), tries = [];
+    for (let k = most; k > .69; k -= .1) for (let s = 0; s <= .064; s += .008) for (let a = 0; a < (s ? 16 : 1); a++) tries.push([s / .04 + (most - k) * 1.4, k, s * Math.cos(a * .3927), s * Math.sin(a * .3927)]);
+    let best = null, least = Infinity;
+    for (const [cost, k, x, z] of tries.sort((a, b) => a[0] - b[0])) {
+      if (cost >= least) break;
+      const ring = moved(h.p, c, k, x, z), E = edges(ring); if (!ring.every(inGlass)) continue;
+      let bad = 0; const full = () => cost + bad * 10 >= least; for (const [a, b] of ways) { if (full()) break; const d = inside(a, ring) ? 0 : Math.min(...E.map(e => apart(...e, a, b))); if (d < KERB) bad += 1 + (KERB - d) * 50; }
+      for (const o of others) { if (full()) break; const d = inside(ring[0], o.ring) || inside(o.ring[0], ring) ? 0 : Math.min(...E.map(e => Math.min(...o.E.map(f => apart(...e, ...f))))); if (d < GAP) bad += 1 + (GAP - d) * 50; }
+      if (!full()) { least = cost + bad * 10; best = ring; }
+    }
+    best ||= h.p; out.set(h, best); done.push({ ring: best, E: edges(best), c, r });
+  }
+  return out;
+}
+
 export function jay() {
   const rnd = random(77), solids = new Solid(), blocks = [], trees = [], m = U() * 1.75, runs = data.runs.map(r => ({ ...r, p: cut(down(r.p)) })).filter(r => r.p.length > 1), lifts = data.lifts, white = [.86, .89, .93];
   // a map of what is cleared: 1 trail, 2 lift line or road, 3 building
   const GW = 960, GH = 640, open = new Uint8Array(GW * GH), mark = (x, z, r, v) => { const i0 = Math.round((x / W + .5) * GW), j0 = Math.round((z / D + .5) * GH), q = Math.ceil(r / W * GW); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) if (i * i + j * j <= q * q && i0 + i >= 0 && j0 + j >= 0 && i0 + i < GW && j0 + j < GH) open[(j0 + j) * GW + i0 + i] = v; }, trace = (p, r, v) => { const l = new Path(p); for (let s = 0; s <= l.len; s += .012) { const [x, z] = l.at(s); mark(x, z, r, v); } }, seen = (x, z) => open[clamp(Math.round((z / D + .5) * GH), 0, GH - 1) * GW + clamp(Math.round((x / W + .5) * GW), 0, GW - 1)];
-  const glade = r => r.d === 'freeride' || /glade|woods|chute|beaver|timbuktu/i.test(r.n), width = r => glade(r) ? .012 : r.d === 'novice' || r.d === 'easy' ? .062 : .05; for (const l of lifts) trace(l.p, .028, 2); for (const p of data.roads) trace(p, .03, 2); for (const r of runs) { trace(r.p, width(r), 1); if (r.a) for (let x = -5.9; x < 5.9; x += .02) for (let z = -3.9; z < 3.9; z += .02) if (inside([x, z], r.p)) mark(x, z, .02, 1); }
+  const glade = r => r.d === 'freeride' || /glade|woods|chute|beaver|timbuktu/i.test(r.n), width = r => glade(r) ? .012 : r.d === 'novice' || r.d === 'easy' ? .062 : .05; for (const l of lifts) { trace(l.p, .028, 2); for (const e of [l.p[0], l.p.at(-1)]) mark(...e, l.k === 'cable_car' ? .15 : .1, 2); }   // no fir in a station
+  for (const p of data.roads) trace(p, .03, 2); for (const r of runs) { trace(r.p, width(r), 1); if (r.a) for (let x = -5.9; x < 5.9; x += .02) for (let z = -3.9; z < 3.9; z += .02) if (inside([x, z], r.p)) mark(x, z, .02, 1); }
   const ends = ski ? lifts.filter(l => l.k === 'cable_car').flatMap(l => [l.p[0], l.p.at(-1)]) : [];
-  for (const h of data.homes) { if (!h.p.every(inGlass)) continue; const ring = h.p, c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]); if (ends.some(e => Math.hypot(e[0] - c[0], e[1] - c[1]) < .13)) continue;   // the tram's own station stands here
-    const size = Math.abs(ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 / U() / U(), ys = ring.map(p => ground(...p)), low = Math.min(...ys), high = Math.max(...ys), tall = (h.l || (size > 1500 ? 5 : size > 500 ? 3 : 2)) * 3.1 * m, wall = size > 1500 ? [hex(0xb99a6b), hex(0x8f5a3c), hex(0xc7b48e)][Math.floor(rnd() * 3)] : [hex(0x7a5a3e), hex(0x8d7352), hex(0x5f6e66), hex(0xa89272), hex(0x6d4433)][Math.floor(rnd() * 5)], grow = size > 1500 ? 1 : 1.5, big = ring.map(p => [c[0] + (p[0] - c[0]) * grow, c[1] + (p[1] - c[1]) * grow]); big.forEach((p, i) => { const q = big[(i + 1) % big.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .03); for (let k = 0; k <= n; k++) for (let f = 0; f <= 1; f += .1) mark(lerp(c[0], lerp(p[0], q[0], k / n), f), lerp(c[1], lerp(p[1], q[1], k / n), f), .04, 3); });
+  const plots = homesteads(data.homes.filter(h => h.p.every(inGlass)), data.roads, U());
+  for (const h of data.homes) { const ring = plots.get(h); if (!ring) continue; const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]); if (ends.some(e => Math.hypot(e[0] - c[0], e[1] - c[1]) < .13)) continue;   // the tram's own station stands here
+    const size = Math.abs(ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 / U() / U(), ys = ring.map(p => ground(...p)), low = Math.min(...ys), high = Math.max(...ys), tall = (h.l || (size > 1500 ? 5 : size > 500 ? 3 : 2)) * 3.1 * m, wall = size > 1500 ? [hex(0xb99a6b), hex(0x8f5a3c), hex(0xc7b48e)][Math.floor(rnd() * 3)] : [hex(0x7a5a3e), hex(0x8d7352), hex(0x5f6e66), hex(0xa89272), hex(0x6d4433)][Math.floor(rnd() * 5)], big = ring; big.forEach((p, i) => { const q = big[(i + 1) % big.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / .03); for (let k = 0; k <= n; k++) for (let f = 0; f <= 1; f += .1) mark(lerp(c[0], lerp(p[0], q[0], k / n), f), lerp(c[1], lerp(p[1], q[1], k / n), f), .04, 3); });
     if (ring.length === 4) { const [a, b, d] = big, w = Math.hypot(b[0] - a[0], b[1] - a[1]), e = Math.hypot(d[0] - b[0], d[1] - b[1]), long = w >= e; solids.gable({ x: c[0], z: c[1], w: long ? w : e, d: long ? e : w, turn: long ? Math.atan2(b[1] - a[1], b[0] - a[0]) : Math.atan2(d[1] - b[1], d[0] - b[0]) }, low - .02, high + tall, Math.min(w, e) * .34, wall, white, m, 1 + Math.floor(rnd() * 30) + .1); } else solids.prism(big, low - .02, high + tall, wall, white, m, 1 + Math.floor(rnd() * 30) + .1);
     blocks.push({ ring: big, h: tall + high - low, top: high + tall, name: h.n }); }
   // lift towers and cables
