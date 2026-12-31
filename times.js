@@ -203,7 +203,7 @@ const square = (sx, stalls, posts) => {                                         
  * town.posts [x, z, how thick] what stands in their way, town.stand(q, i, list, rnd, again) puts the ones who stay */
 export function folk(d, crowd, glow, many, set, rnd, town) {
   const { U, Y, crossing, green } = town;
-  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], road = roadOf(d), H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
+  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], road = roadOf(d), H = 1.72 * U * .99, w = { x: 0, z: 0, dx: 0, dz: 0 };
   const paths = town.paths.map(([pts, busy, wide]) => {
     return { ...measure(pts), busy, wide }; });
   // how far to each side of a path one can walk without going through a wall, every STEP along it
