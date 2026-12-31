@@ -200,7 +200,7 @@ const square = (sx, stalls) => {                                                
 /** a crowd: town.paths [points, how busy, how wide], town.crossing(x, z) names the traffic at a spot, town.may(it) the light people wait for, town.stand puts the ones who stay */
 export function folk(d, crowd, glow, many, set, rnd, town) {
   const { U, Y, crossing, green } = town;
-  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], road = roadOf(d), H = 1.72 * U * 1.08, w = { x: 0, z: 0, dx: 0, dz: 0 };
+  const { ctx } = d, kinds = 18, total = ctx.quality.pick(170, 280, 380), list = [], over = [], bodies = [], road = roadOf(d), H = 1.72 * U * .99, w = { x: 0, z: 0, dx: 0, dz: 0 };
   const paths = town.paths.map(([pts, busy, wide]) => {
     const p = { ...measure(pts), busy, wide, gates: [] }; let open = null; for (let s = 0; s < p.len; s += .02) { spot(p, s, w); const c = crossing(w.x, w.z); if (c && !open) open = [s, s, town.may(c)]; else if (c) open[1] = s; else if (open) { p.gates.push(open); open = null; } } return p; });
   // how far to each side of a path one can walk without going through a wall, every STEP along it
