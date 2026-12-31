@@ -26,6 +26,8 @@ export function looks(r, { dress, tint, cold, polar } = {}) {
 const N = 23, legs = (p, h, k, f = 0, o = 2) => { p[15] = p[19] = h; p[16] = p[20] = k; p[17] = p[21] = f; p[18] = p[22] = o; }, arm = (p, i, f, o, e, a = 0) => { p[i] = f; p[i + 1] = o; p[i + 2] = e; p[i + 3] = a; }, R = 7, L = 11;
 const rest = (p, t, a) => { const b = sin(t * 1.5 + a), s = sin(t * .37 + a * 3), shift = clamp(s * 2.5, -1, 1); p.fill(0); p[2] = 1.8 * shift; p[3] = 1 + .7 * b; p[4] = 2 * shift; p[5] = 3 + 2 * sin(t * .23 + a); p[6] = 26 * smooth(.2, .9, abs(sin(t * .19 + a * 5))) * Math.sign(sin(t * .19 + a * 5)); arm(p, R, 2 + b, 9, 14); arm(p, L, 2 - b, 9, 14); legs(p, 0, 1); p[15] = 2 + 3 * max(0, shift); p[16] = 3 + 8 * max(0, shift); p[19] = 2 + 3 * max(0, -shift); p[20] = 3 + 8 * max(0, -shift); p[17] = p[16] - p[15]; p[21] = p[20] - p[19]; };
 const sat = (p, t, a) => { rest(p, t, a); p[1] = -8; p[2] = 0; p[3] = 10 + sin(t * 1.4 + a); legs(p, 112, 62, -50, 9); p[19] = 104; p[20] = 50; p[21] = -54; };
+/** a paddler on a bench: the low hand is on the side of the blade, the top hand over the other knee; reach, pull back, lift, reach again */
+const stroke = (p, t, low, top) => { sat(p, 0, 0); const k = t * 3.1, s = sin(k), up = max(0, cos(k)), e = low === R ? 1 : -1; p[3] = 17 + 9 * s; p[4] = -9 * s * e; p[5] = -6; p[6] = 0; arm(p, low, 40 + 24 * s + 13 * up, 17, 20 - 6 * s, -4); arm(p, top, 78 + 14 * s + 12 * up, 4, 44 - 16 * s, 40); };
 export const POSES = {
   rest,
   talk: (p, t, a) => { rest(p, t, a); const s = sin(t * 3.1 + a), c = sin(t * 2.3 + a * 2), on = smooth(-.3, .4, sin(t * .9 + a)); arm(p, R, 14 + 26 * on + 9 * s * on, 14 + 8 * c * on, 40 + 48 * on + 14 * c * on, 12 * on); arm(p, L, 10 + 18 * (1 - on) + 7 * c, 12, 34 + 40 * (1 - on) + 10 * s, 8); p[5] = 2 + 4 * s; p[6] = 4 * c; p[4] = 3 * c; },
@@ -43,6 +45,7 @@ export const POSES = {
   stretch: (p, t, a) => { const s = smooth(-.4, .6, sin(t * .9 + a)); rest(p, t, a); p[3] = -7 * s; p[5] = -12 * s; arm(p, R, 4, 9 + 156 * s, 20); arm(p, L, 4, 9 + 156 * s, 20); },
   shiver: (p, t, a) => { rest(p, t, a); const s = sin(t * 31 + a); p[3] = 11; p[5] = 12; p[4] = s; arm(p, R, 30, 8, 112 + 2 * s, 46); arm(p, L, 27, 8, 108 - 2 * s, 42); },
   work: (p, t, a) => { rest(p, t, a); const s = sin(t * 2.2 + a); p[3] = 20 + 5 * s; p[5] = 16; p[4] = 7 * s; arm(p, R, 48 + 16 * s, 10, 48, 14); arm(p, L, 40 + 16 * s, 12, 54, 14); legs(p, 9, 20, 11, 5); },
+  paddleR: (p, t) => stroke(p, t, R, L), paddleL: (p, t) => stroke(p, t, L, R),
   push: (p, t, a) => { rest(p, t, a); p[3] = 9; p[5] = 5; p[6] = 0; arm(p, R, 44, 7, 34, 6); arm(p, L, 44, 7, 34, 6); },
 };
 /** one step. u: how far through, 0 to 1. half: how far a foot reaches in front, in body heights. A foot on the ground moves back exactly as fast as the body moves on */
@@ -114,7 +117,7 @@ export class Throng {
         if (q.eye) { const to = Math.atan2(q.eye[0] - q.x, q.eye[1] - q.z) - b.yaw, a = clamp(-Math.atan2(sin(to), cos(to)) / RAD, -62, 62); b.eye += (a - b.eye) * lag; b.look = min(1, (b.look || 0) + lag); } else b.look = (b.look || 0) * (1 - lag);
         let use = c; if (b.w > .01) { gait(G, b.u, half, b.run); const w = b.w; for (let j = 0; j < N; j++) P[j] = c[j] + (G[j] - c[j]) * w; if (w > .4) { if (q.act === 'phone' || q.act === 'eat' || q.act === 'push') for (let j = 7; j < 11; j++) P[j] = c[j]; if (q.act === 'push') for (let j = 11; j < 15; j++) P[j] = c[j]; if (q.act === 'phone') P[5] = c[5]; } use = P; } else if (b.look > .01) { P.set(c); use = P; }
         if (b.look > .01) P[6] += (b.eye - P[6]) * b.look * .85; if (q.brolly && rain && this.props && !/photo|eat|dance|cheer|sit|phone/.test(q.act || '')) { if (use !== P) { P.set(c); use = P; } arm(P, R, 30, 6, 98, 12); }
-        const up = joints(use, s[0].heads, data, i * WIDE * 4); this.dirty = true; if (this.props) this.carry(q, i, s[0].heads, up);
+        const up = joints(use, s[0].heads, data, i * WIDE * 4); this.dirty = true; if (this.props) this.carry(q, i, s[0].heads, up); if (q.grip) { const h = s[0].heads, at = (j, e) => { const m = M[j], v = [.005, -.012, .2 * e]; return [0, 1, 2].map(k => A[j][k] + m[k] * v[0] + m[3 + k] * v[1] + m[6 + k] * v[2] + (k === 1 ? up : 0)); }; void h; q.grip(at(6, 1), at(9, -1)); }   // where the hands are, for what they hold
       }
       const e = this.M.elements, g = tall * size, a = b.yaw - Math.PI / 2, ca = cos(a) * g, sa = sin(a) * g; e[0] = ca; e[2] = -sa; e[5] = g; e[8] = sa; e[10] = ca; e[1] = e[3] = e[4] = e[6] = e[7] = e[9] = e[11] = 0; e[12] = q.x; e[13] = b.y + .001; e[14] = q.z; e[15] = 1; s[0].o.setMatrixAt(s[1], this.M); if (this.props) this.bring(q, i, rain);
     }

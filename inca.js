@@ -20,6 +20,7 @@ export function fitted(T, uniforms, common, { block = .017, high = .62 } = {}) {
       diffuseColor.rgb *= mix(1., .70 + .52 * b.y, .35 + .65 * show_) * (.80 + .4 * grain * (1. - smoothstep(.12, .5, px))) * (.72 + .5 * stain); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.44, .43, .37) * (.8 + .4 * grain), lichen * .4);
       float moss_ = smoothstep(.58, .8, wgNoise3(p_ * .22) * .6 + wgNoise3(p_ * 1.4) * .3 + .22 * max(gn.y, 0.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .095, .032) * (.7 + .7 * grain), moss_ * .75);
       diffuseColor.rgb *= 1. - .72 * joint; icTilt = (side_ * b.z * .75 + up_ * b.w * .75) * smoothstep(.22, .02, b.x) * show_ * 1.5 + (vec3(grain) - .5) * .12 * show_; float wet = clamp(groundAt(vG.xz).y, 0., 1.); diffuseColor.rgb *= 1. - .35 * wet; float sn = snowCover(vG.xz, gn); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, .64, .7), smoothstep(.2, .7, sn));`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSkyColor * .16 * (1. - uNight) * (1. - .6 * abs(gn.y));')   // light thrown back by the pale walls and paving opposite
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .5, wet * .6);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(icTilt, 0.)).xyz);');
   };
