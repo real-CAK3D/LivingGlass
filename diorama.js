@@ -5,6 +5,7 @@ import { lawn } from './lawn.js';
 import { metreOf, soil, soilKey } from './soil.js';
 import { raiseHomes } from './homes.js';
 import { EARTH_HEAD, earthOf, earthy } from './earth.js';
+import { Cars } from './lod.js';
 import { realForest, treesReady } from './trees.js';
 import { lily } from './pond.js';
 import { Prints } from './prints.js';
@@ -204,7 +205,8 @@ const FACADE = `
   else if (k < -.7 && k > -.8) { vec2 b = vec2(aw.x / .3, aw.y / .1); b.x += .5 * mod(floor(b.y), 2.); vec2 f = fract(b); float m = smoothstep(0., .07, f.x) * smoothstep(0., .16, f.y); base *= mix(1., mix(1.45, .78 + .42 * wgHash(floor(b)), m), close) * (.86 + .28 * wgFbm(aw * .4)); hgt = m * close; }
   else if (k < -.2 && k > -.3) base *= (.68 + .36 * wgNoise(aw * 4.)) * (.75 + .5 * wgFbm(aw * .16));
   else if (k > -.1) base *= .85 + .3 * wgNoise3(vP * 70.);
-  if (k > -1.) { base *= 1. - .36 * wet; float ed = wgNoise(vP.xz * 60.); sn = smoothstep(.2, .7, sn + (ed - .5) * .4 * (1. - sn)); base = mix(base, ${SNOW} * (.94 + .08 * ed), sn); }
+  if (k < -3.5 && k > -4.5) glass = .85;   // a vehicle's window
+  if (k > -1. || k < -4.5) { base *= 1. - .36 * wet; float ed = wgNoise(vP.xz * 60.); sn = smoothstep(.2, .7, sn + (ed - .5) * .4 * (1. - sn)); base = mix(base, ${SNOW} * (.94 + .08 * ed), sn); }
   diffuseColor.rgb = base;`;
 
 export class Diorama {
@@ -421,15 +423,15 @@ export class Diorama {
       Object.assign(s.uniforms, this.ctx.uniforms);
       s.vertexShader = this.ctx.GLSL_COMMON + s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aw;\n' + VARY).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WORLD + '\nvAw = aw;\n');
       s.fragmentShader = this.ctx.GLSL_COMMON + s.fragmentShader.replace('#include <common>', '#include <common>\n' + VARY + `vec3 wgBump(vec3 p, vec3 n, float h, float k) { vec3 sx = dFdx(p), sy = dFdy(p), a = cross(sy, n), b = cross(n, sx); float d = dot(sx, a); vec2 g = vec2(dFdx(h), dFdy(h)) * k; return normalize(abs(d) * n - sign(d) * (g.x * a + g.y * b)); }\n`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .07, glass); roughnessFactor = mix(roughnessFactor, .35, wet * .7 * (1. - sn));')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (k < -4.5) roughnessFactor = .32; roughnessFactor = mix(roughnessFactor, .07, glass); roughnessFactor = mix(roughnessFactor, .35, wet * .7 * (1. - sn));')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (hgt > 0.) normal = wgBump(-vViewPosition, normal, hgt * (1. - sn), .0006);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float afar = mix(.42, 1., smoothstep(.3, 5.5, length(vViewPosition)));   // lights are gentler up close
           float fres = .04 + .96 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 4.); totalEmissiveRadiance += glass * fres * uSkyColor * (1. - uNight) * .45;
           if (k > 0.) totalEmissiveRadiance += lit * mix(.6, 1., afar) * mix(vec3(1.,.5,.17), vec3(1.,.78,.48), wgHash(vec2(floor(k), floor(aw.y / 3.1) + floor(aw.x / 3.) * 7.))) * 1.35;
-          if (k < -1.) totalEmissiveRadiance += diffuseColor.rgb * uNight * (k < -2.5 ? .12 : 5. * afar * afar);`);
+          if (k < -1.) totalEmissiveRadiance += step(-3.5, k) * diffuseColor.rgb * uNight * (k < -3.25 ? .7 : k < -2.5 ? .12 : 5. * afar * afar);`);
     };
-    m.customProgramCacheKey = () => 'wg-diorama-solid5'; return m;
+    m.customProgramCacheKey = () => 'wg-diorama-solid7'; return m;
   }
   repeat(solid, at, add) {                                            // many copies of one small thing: [x, y, z, scale, turn]
     if (!at.length) return null;
@@ -457,17 +459,19 @@ export class Diorama {
     for (const z of [-.13, .13]) { car.box(.495, .15, z, .02, .05, .08, hex(0xfff2d0), 0, -2); car.box(-.495, .16, z, .02, .045, .08, hex(0xc01810), 0, -2); }
     const shell = () => car.geometry().scale(1, .855, 1);       // 1.45 m to the roof
     const COLORS = [0xb8bcc0, 0xe8e8e4, 0x26292d, 0x8c1f1a, 0x24466e, 0x4e5a50, 0xc9b48a, 0x6b7075, 0xf0f0ee, 0x15171a];
-    // real cars where the scene brings them: the parked ones nearest the middle, and all that drive
-    const kit = desc.realCars?.(this), names = kit ? Object.keys(kit.long) : [], fleet = list => { const by = new Map(), one = new T.Object3D(), put = new Map(); list.forEach((q, i) => { const n = names[Math.floor(rnd() * names.length)]; by.set(n, [...(by.get(n) || []), i]); }); for (const [n, l] of by) { const k = add(new T.InstancedMesh(kit.shape(n), kit.skin, l.length)); k.frustumCulled = false; k.castShadow = k.receiveShadow = true; if (!k.geometry.boundingBox) k.geometry.computeBoundingBox(); const e = k.geometry.boundingBox; l.forEach((i, j) => { put.set(i, [k, j, kit.long[n] * m]); list[i].hl = (e.max.x - e.min.x) / 2 * kit.long[n] * m; list[i].hw = (e.max.z - e.min.z) / 2 * kit.long[n] * m; }); } return (i, x, y, z, t, on = 1, lean = null) => { const [k, j, long] = put.get(i); one.position.set(x, y, z); if (lean) one.rotation.copy(lean); else one.rotation.set(0, t, 0); one.scale.setScalar(Math.max(long * on, 1e-5)); one.updateMatrix(); k.setMatrixAt(j, one.matrix); k.instanceMatrix.needsUpdate = true; }; };
-    let boxes = desc.parked || []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(20, 40, 70), real = near.slice(0, most), put = fleet(real), at = new T.Object3D(); boxes = near.slice(most); real.forEach(([x, z, t], i) => { settle(at, this.height, x, z, Math.cos(t), Math.sin(t), real[i].hl * .62, real[i].hw * .8, Math.min(.003, .05 * m)); put(i, x, at.position.y, z, 0, 1, at.rotation); }); }
-    if (boxes.length) { const p = add(new T.InstancedMesh(shell(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { settle(o, this.height, x, z, Math.cos(t), Math.sin(t), L * .31, L * .16, Math.min(.003, .05 * m)); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
-    if (!count) return;
-    const mesh = add(new T.InstancedMesh(shell(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
-    for (let i = 0; i < count; i++) { cars.push({ car: true, pos: new T.Vector3(), hl: L * .505, hw: L * .2, v: Math.max(9 * m, .09) * (.8 + rnd() * .5) }); mesh.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }
-    const steer = kit && fleet(cars), next = (w, end) => joint(ways, w, end, .12, rnd); if (steer) mesh.visible = false; for (const q of cars) q.drive = new Wanderer(this, ways, rnd, { hl: q.hl, hw: q.hw, top: q.v, name: 'Car' }, next);   // road.js keeps them apart
+    // modelled cars wherever they are loaded: light ones far away, fine ones near (lod.js)
+    const kit = (desc.realCars || Diorama.carKit)?.(this), names = kit ? Object.keys(kit.long) : [], many = new Map(), choose = () => { const n = names[Math.floor(rnd() * names.length)]; many.set(n, (many.get(n) || 0) + 1); return n; }, size = L / 4.6, up = Math.min(.004, .05 * m);
+    const body = (n, q) => { const g = kit.shape(n), e = g.boundingBox || (g.computeBoundingBox(), g.boundingBox); q.kind = n; q.long = kit.long[n] * size; q.hl = (e.max.x - e.min.x) / 2 * q.long; q.hw = (e.max.z - e.min.z) / 2 * q.long; return q; };
+    let boxes = desc.parked || []; const parked = []; if (kit && boxes.length) { const near = [...boxes].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])), most = this.ctx.quality.pick(120, 200, 300); boxes = near.slice(most); for (const [x, z, t] of near.slice(0, most)) { const q = body(choose(), {}), at = settle(new T.Object3D(), this.height, x, z, Math.cos(t), Math.sin(t), q.hl * .62, q.hw * .8, up); at.scale.setScalar(q.long); at.updateMatrix(); q.at = at.matrix; parked.push(q); } }
+    if (boxes.length) { const p = add(new T.InstancedMesh(shell(), this.solid, boxes.length)), o = new T.Object3D(), c = new T.Color(); boxes.forEach(([x, z, t], i) => { settle(o, this.height, x, z, Math.cos(t), Math.sin(t), L * .31, L * .16, up); o.scale.setScalar(L); o.updateMatrix(); p.setMatrixAt(i, o.matrix); p.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); }); }
+    const deal = () => new Cars(this, Object.fromEntries([...many].map(([n, k]) => [n, [kit.shape(n), kit.light(n), k]])), kit.skin, add), show = (fleet, list) => { fleet.begin(); for (const q of parked) fleet.put(q.kind, q.at, q.long); for (const q of list) if (q.shown) fleet.put(q.kind, q.at, q.long); fleet.end(); };
+    if (!count) { if (parked.length) { const fleet = deal(); show(fleet, []); this.tickers.push(() => show(fleet, [])); } return; }
+    const mesh = kit ? null : add(new T.InstancedMesh(shell(), this.solid, count)), o = new T.Object3D(), c = new T.Color(), cars = [];
+    for (let i = 0; i < count; i++) { const q = { car: true, pos: new T.Vector3(), hl: L * .505, hw: L * .2, v: Math.max(9 * m, .09) * (.8 + rnd() * .5) }; if (kit) body(choose(), q).at = new T.Matrix4(); else mesh.setColorAt(i, c.setRGB(...hex(pick(COLORS, rnd())))); cars.push(q); }
+    const fleet = kit && deal(), next = (w, end) => joint(ways, w, end, .12, rnd); for (const q of cars) q.drive = new Wanderer(this, ways, rnd, { hl: q.hl, hw: q.hw, top: q.v, name: 'Car' }, next);   // road.js keeps them apart
     this.cars = cars; this.tickers.push(dt => { cars.forEach((q, i) => {
       const on = q.drive.update(dt), { x, z, dx, dz } = q.drive.b, inside = on && Math.abs(x) < 5.9 && Math.abs(z) < 3.9, L_ = inside ? q.drive.size : 0;
-      settle(o, this.over, x, z, dx, dz, q.drive.b.hl * .62, q.drive.b.hw * .8, Math.min(.004, .05 * m) + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0)); o.scale.setScalar(Math.max(L * L_, 1e-5)); o.updateMatrix(); if (steer) steer(i, o.position.x, o.position.y, z, 0, L_, o.rotation); else mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); q.drive.b.y = o.position.y; if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); mesh.instanceMatrix.needsUpdate = true; });
+      settle(o, this.over, x, z, dx, dz, q.hl * .62, q.hw * .8, up + (inside ? Math.min(this.ctx.fields.snowAt(x, z), 1.2) * this.lift : 0)); o.scale.setScalar(Math.max((q.long || L) * L_, 1e-5)); o.updateMatrix(); if (kit) { q.at.copy(o.matrix); q.shown = L_ > .01; } else mesh.setMatrixAt(i, o.matrix); q.live = inside; q.pos.copy(o.position); q.drive.b.y = o.position.y; if (inside) this.prints?.wheels(q.id ??= 'car' + i, x, z, Math.atan2(dz, dx), L * .4, 1.1, .3); }); if (kit) show(fleet, cars); else mesh.instanceMatrix.needsUpdate = true; });
   }
   update(dt) {
     if (!this.group) return;
