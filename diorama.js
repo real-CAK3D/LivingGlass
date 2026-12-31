@@ -318,12 +318,16 @@ export class Diorama {
     if (desc.unit < .06 || metreOf(desc) < .06 || desc.sand) S.traverse(o => { if (/^life-(insects|glow)$/.test(o.name)) { const was = o.layers.mask; o.layers.mask = 0; this.undo.push(() => { o.layers.mask = was; }); } });   // butterflies have one size; over a small world they would be as big as houses
     ctx.fields.clear();
   }
-  /** Prepares the graphics programs in the background and shows each part as soon as it can be drawn, the ground first, so the glass never stands empty. */
+  /** Prepares the graphics programs in the background and shows each part as soon as it can be drawn, the ground first, so the glass never stands empty.
+      What is not ready is kept out of the picture by its layer and not by hiding it: the programs are made for the number of lights that are on, so the lights have to stay counted. */
   async ready(shown = () => {}) {
-    const { ctx, T, group } = this, r = ctx.renderer, off = new T.WebGLRenderTarget(1, 1), parts = group.children.map(o => [o, o.visible]); parts.forEach(([o]) => { o.visible = false; });
-    const one = async ([o, was]) => { const back = r.getRenderTarget(); let p; try { o.visible = was; r.setRenderTarget(off); p = r.compileAsync(o, ctx.camera, ctx.scene); } catch (e) { console.warn('[scene] drawing without preparing first', e); } finally { r.setRenderTarget(back); o.visible = false; } await Promise.race([p, new Promise(ok => setTimeout(ok, 12000))]).catch(() => {}); o.visible = was; if (o === parts[0]?.[0]) shown(); };
-    const jobs = []; for (const q of parts) { if (this.group !== group) break; jobs.push(one(q)); await new Promise(ok => setTimeout(ok, 0)); }
-    await Promise.all(jobs); shown(); off.dispose(); this.clean();
+    const { ctx, T, group } = this, r = ctx.renderer, off = new T.WebGLRenderTarget(1, 1), drawn = o => o.isMesh || o.isPoints || o.isLine || o.isSprite, kept = new Map();
+    const take = root => { const l = []; root.traverse(o => { if (drawn(o) && !kept.has(o)) { kept.set(o, o.layers.mask); o.layers.mask = 0; l.push(o); } }); return l; }, give = l => { for (const o of l) { o.layers.mask = kept.get(o); kept.delete(o); } };
+    const parts = group.children.map(take), rest = []; ctx.scene.traverseVisible(o => { if (drawn(o) && !kept.has(o)) { kept.set(o, o.layers.mask); o.layers.mask = 0; rest.push(o); } });   // rest: the case, the base and all that stays from scene to scene
+    const one = async l => { const back = r.getRenderTarget(), set = { traverse: f => l.forEach(f), traverseVisible() {} }; let p; try { r.setRenderTarget(off); p = r.compileAsync(set, ctx.camera, ctx.scene); } catch (e) { console.warn('[scene] drawing without preparing first', e); } finally { r.setRenderTarget(back); } await Promise.race([p, new Promise(ok => setTimeout(ok, 12000))]).catch(() => {}); };
+    const first = one(rest).then(() => give(rest)), jobs = [];
+    try { for (const l of parts) { if (this.group !== group) break; jobs.push(one(l).then(async () => { await first; give(l); if (l === parts[0]) shown(); })); await new Promise(ok => setTimeout(ok, 0)); } await Promise.all([first, ...jobs]); }
+    finally { give([...kept.keys()]); off.dispose(); } shown(); this.clean();
   }
   clean() { this.old.splice(0).forEach(m => m.dispose()); }           // the last scene's materials, once nothing new can share them
   /** a closer-knit ground for places with cliffs or a shore, so an edge is a clean line and not a row of teeth */
