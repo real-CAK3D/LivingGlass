@@ -87,6 +87,8 @@ for old, new in [
     ('ke.uWaterLevel.value=e.lakeLevel,', 'ke.uWaterLevel.value=e.lakeLevel+(window.__wgSea?.tide||0),ke.uSlosh.value.set(window.__wgSea?.x||0,window.__wgSea?.z||0),'),
     ('p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k;', 'p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k + dot(p.xz, uSlosh) * k;'),
     ('float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H) * k;', 'float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H + dot(p.xz, uSlosh)) * k;'),
+    # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
+    ('this.panes.ring(n.k,n.u,n.v,1)', 'this.panes.ring(n.k,n.u,n.v,window.__wgTap??1)'),
     # The ring that shows where the glass is wiped goes away when the finger is lifted.
     ('this.wiping=null},onHover', 'this.wiping=null,this.panes.brush(-1)},onHover'),
     ('  grad += wRippleGrad(p);', '  grad += wRippleGrad(p) + uSlosh;'),
