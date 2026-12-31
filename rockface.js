@@ -82,7 +82,12 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
   TSurf s; vec3 q = p * 800.; q.y -= lift * 800.; float fw = max(length(dFdx(q)), length(dFdy(q))) * .72 + 1e-4;   // metres, and metres to a pixel
   float broad = wgNoise(p.xz * 3.), mid_ = wgNoise(q.xz * .035), small_ = wgNoise(q.xz * .19), e = ${DEEP}. - q.y - 9.6 * p.x + (broad - .5) * 10. + (mid_ - .5) * 3., deep = smoothstep(1080., 1098., e), row = 1. - e / ${DEEP}.;
   // the wall, looked at from its side
-  vec2 a = abs(g.xz); float turn = smoothstep(.40, .60, a.x / (a.x + a.y + 1e-4)); vec4 A = mix(texture2D(rfWall, vec2(q.x / ${WIDE}., row)), texture2D(rfWall, vec2(q.z / ${WIDE}. + .37, row)), turn); vec3 B = mix(texture2D(rfWallN, vec2(q.x / ${WIDE}., row)).rgb, texture2D(rfWallN, vec2(q.z / ${WIDE}. + .37, row)).rgb, turn);
+  vec2 a = abs(g.xz);
+  #ifdef RF_ONE
+  float turn = step(.5, a.x / (a.x + a.y + 1e-4)); vec2 uv_ = vec2(mix(q.x, q.z, turn) / ${WIDE}. + .37 * turn, row), dx_ = mix(dFdx(q.xy), dFdx(q.zy), turn) / vec2(${WIDE}., ${DEEP}.), dy_ = mix(dFdy(q.xy), dFdy(q.zy), turn) / vec2(${WIDE}., ${DEEP}.); vec4 A = textureGrad(rfWall, uv_, dx_, dy_); vec3 B = textureGrad(rfWallN, uv_, dx_, dy_).rgb;   // low quality: one side only
+  #else
+  float turn = smoothstep(.40, .60, a.x / (a.x + a.y + 1e-4)); vec4 A = mix(texture2D(rfWall, vec2(q.x / ${WIDE}., row)), texture2D(rfWall, vec2(q.z / ${WIDE}. + .37, row)), turn); vec3 B = mix(texture2D(rfWallN, vec2(q.x / ${WIDE}., row)).rgb, texture2D(rfWallN, vec2(q.z / ${WIDE}. + .37, row)).rgb, turn);
+  #endif
   float hard = A.a, bench = smoothstep(.84, .97, g.y), wall = 1. - smoothstep(.55, .77, g.y + (mid_ - .5) * .10 + (small_ - .5) * .06), rock = max(wall, .45 * (1. - smoothstep(.64, .78, g.y)) * hard * (1. - deep)); rock = mix(rock, max(rock, 1. - smoothstep(.74, .90, g.y)), deep);
   vec3 col = A.rgb * A.rgb; vec2 tilt = B.rg * 2. - 1.; float ao = B.b;
   // rubble, soil and scree: what lies on a slope came from above, so the layers run into each other there
@@ -102,7 +107,7 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
   col *= 1. + .4 * smoothstep(.15, -.35, dot(g, uLightDir)) * (1. - uNight); s.albedo = max(col, vec3(.01)); s.rough = mix(mix(.93, .5, wet), .7, sn); s.n = normalize(mix(n, g, sn * .7)); s.sparkle = 0.; s.caustic = 0.; s.ao = mix(1., ao, .6 * (1. - sn)); s.puddle = 0.; s.ripple = 0.; return s;
 }
 `;
-export const rockface = { key: '-rockface', head: ROCK, call: 'rockFace', uniforms: pictures, tier: ctx => ctx.quality.pick('', '#define RF_NEAR\n', '#define RF_NEAR\n') };
+export const rockface = { key: '-rockface', head: ROCK, call: 'rockFace', uniforms: pictures, tier: ctx => ctx.quality.pick('#define RF_ONE\n', '#define RF_NEAR\n', '#define RF_NEAR\n') };
 
 // Machu Picchu's mountains: pale granite that comes off in sheets, split by long upright cracks, black where water runs, green wherever a plant can hold on. The terraces keep the usual turf.
 const GRANITE = CELLS + `
