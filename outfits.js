@@ -28,7 +28,7 @@ export class Outfit {
     const slack = loose && this.slack();
     const corner = (i, j, k) => {
       const key = j < 0 ? i : min(i, j) * 65536 + max(i, j) + 1e6; if (put.has(key)) return put.get(key);
-      const a = seen[i], c = seen[j < 0 ? i : j], mix = (u, v) => u.map((q, e) => lerp(q, v[e], k)), S = slack && [0, 1, 2, 3].map(e => lerp(slack[a.i * 4 + e], slack[c.i * 4 + e], k)), q = { ...a, p: mix(a.p, c.p), h: mix(a.h, c.h), n: S ? S.slice(0, 3) : mix(a.n, c.n) }, l = hypot(...q.n) || 1, N = q.n.map(v => v / l), up = thick(q) * (j < 0 ? 1 : .55) + (S ? S[3] : this.swell(...q.p)), sum = {};
+      const a = seen[i], c = seen[j < 0 ? i : j], mix = (u, v) => u.map((q, e) => lerp(q, v[e], k)), S = slack && [0, 1, 2, 3].map(e => lerp(slack[a.i * 4 + e], slack[c.i * 4 + e], k)), q = { ...a, p: mix(a.p, c.p), h: mix(a.h, c.h), n: S ? S.slice(0, 3) : mix(a.n, c.n) }, l = hypot(...q.n) || 1, N = q.n.map(v => v / l), up = thick(q) * (j < 0 ? 1 : slack ? .92 : .55) + (S ? S[3] : this.swell(...q.p)), sum = {};
       full(a.i, 1 - k, sum); if (j >= 0) full(c.i, k, sum); const top = Object.entries(sum).sort((u, v) => v[1] - u[1]).slice(0, 4); while (top.length < 4) top.push([0, 0]); const all = top.reduce((s, t) => s + t[1], 0);
       const r = this.point(q.p.map((v, e) => v + N[e] * up), N, typeof col === 'function' ? col(q) : col, stuff, top.map(t => +t[0]), top.map(t => t[1] / all)); put.set(key, r); return r;
     };

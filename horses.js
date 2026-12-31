@@ -34,7 +34,7 @@ function make(T, team) {
   for (let i = 0; i < 10; i++) { const s = (i - 4.5) / 4.5; parts.hair.limb([[.845, top(.845) - .01, s * .02], out([.90, 1.44, s * .035], .012), out([.945, 1.36, s * .045], .012), out([.96, 1.27 - .04 * r(), s * .04], .010)], [.010, .011, .009, .002], [1, 1, 1], { sides: 4 }); }
   // the tail: strands that start all along the dock and hang on past its end
   const dock = []; for (let i = 0; i < n; i++) if (pos[i * 3] < -.86 && pos[i * 3 + 1] > .5) dock.push(i); const lowest = dock.reduce((a, i) => pos[i * 3 + 1] < pos[a * 3 + 1] ? i : a, dock[0]), end = [pos[lowest * 3], pos[lowest * 3 + 1], pos[lowest * 3 + 2]], start = [-.84, 1.03, .02], way = end.map((v, a) => v - start[a]);
-  for (let i = 0; i < 46; i++) { const f = r() * .75, a = r() * TAU, w = .022 + .02 * r(), at = g => start.map((v, q) => v + way[q] * g), q = [at(f), at(f + .28), at(f + .55), at(f + .95)].map((v, j) => [v[0] + cos(a) * w * [0.6, 1.4, 1.8, 1.2][j], v[1] - [0, .01, .03, .09][j], v[2] + sin(a) * w * [.6, 1.4, 1.8, 1.2][j]]); parts.hair.limb(q, [.012, .015, .012, .002], [1, 1, 1], { sides: 4 }); }
+  for (let i = 0; i < 46; i++) { const f = r() * .75, a = r() * TAU, w = .022 + .02 * r(), at = g => start.map((v, q) => v + way[q] * g), q = [at(f), at(f + .28), at(f + .5), at(f + .72)].map((v, j) => [v[0] + cos(a) * w * [0.6, 1.4, 1.8, 1.2][j], v[1] - [0, .01, .03, .09][j], v[2] + sin(a) * w * [.6, 1.4, 1.8, 1.2][j]]); parts.hair.limb(q, [.012, .015, .012, .002], [1, 1, 1], { sides: 4 }); }
   /** a strap right round the body, in the plane of u and v through c */
   const ring = (c, u, v, reach, wide_, thick, s, gap = .012) => {
     const m = 40, R = new Float64Array(m), w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (let i = 0; i < n; i++) { const d = [pos[i * 3] - c[0], pos[i * 3 + 1] - c[1], pos[i * 3 + 2] - c[2]], h = d[0] * w[0] + d[1] * w[1] + d[2] * w[2], a = d[0] * u[0] + d[1] * u[1] + d[2] * u[2], b = d[0] * v[0] + d[1] * v[1] + d[2] * v[2], l = hypot(a, b); if (abs(h) < .05 && l < reach) { const q = whole((Math.atan2(b, a) / TAU + 1) * m) % m; R[q] = max(R[q], l); } }
@@ -75,10 +75,13 @@ const BRONZE = [.62, .4, .16], WOOD = [.24, .13, .06], DARK = [.10, .055, .03], 
 export const WHEEL = .076, FLOOR = .096;                                  // scene units: a wheel of .76 m, a floor .48 m above the sand
 const REINS = 4, PIECES = 4, AHEAD = .465, HINGE = .07;                   // the horses' middle in front of the axle; the hinge of the pole
 
+/** makes the horses ready while the scene loads, so that nothing stops when they first come in */
+export const prepare = (T, team) => { if (!horse) make(T, team); };
+
 /** a chariot with two horses. dress(material) adds the light of the lamps. Its place: the middle of the axle */
 export class Chariot {
   constructor(d, group, team, { colour, coat, dress }) {
-    const T = d.T; if (!horse) make(T, team); tiles(T, team, colour, coat); this.T = T;
+    const T = d.T; prepare(T, team); tiles(T, team, colour, coat); this.T = T;
     this.herd = pack(d, group, 'horse', 2, team, { skins: { horse: { 0: { map: 'coat' + coat, rough: .78 }, 1: { map: 'gear' + coat, rough: .7, both: true } } }, dress });
     const s = new Shape(), col = hex(colour), g = this.root = new T.Group(), n = 30, rail = t => .020 + .124 * smooth(PI * .56, PI * .22, abs(t)) ** .8, Q = (t, y, r) => [-.012 + cos(t) * .088 * r, y, sin(t) * .088 * r];
     // the car: a floor, and a low wall that is highest in front, painted in the colour of the team with a bronze rim

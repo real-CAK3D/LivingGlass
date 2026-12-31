@@ -12,6 +12,7 @@ import { lerp, TAU } from './joints.js';
 const { sin, cos, PI, min, max, abs, hypot, atan2, exp, random: dice } = Math;
 const A = 3.9, B = 2.35, ZC = .62, F = .34, M = .2;                       // half the length and width of the sand, its middle, its height; one metre
 const WALK = 1.35 * M, JOG = 2.6 * M;
+const HERALD = [.2, 2.75, -2.7];                                          // he calls from the top of the stands, so that his words do not hide the sand
 const BOX = [0, ZC - B - .3];                                             // where the emperor sits
 
 const gate = u => { const x = cos(u) * A, z = ZC + sin(u) * B, l = hypot(cos(u) / A, sin(u) / B), nx = cos(u) / A / l, nz = sin(u) / B / l; return { out: [x + nx * .42, z + nz * .42], mouth: [x, z], inn: [x - nx * .34, z - nz * .34], nx, nz, h: atan2(-nx, -nz) }; };
@@ -61,7 +62,7 @@ function along(l, s, out) { let i = 1; while (i < l.length - 1 && l[i][2] < s) i
 
 export function games(group, d, { team = null, light = null } = {}) {
   const T = d.T, q = d.ctx.quality, state = d.games = { name: '', heat: .1, at: [0, ZC] }, men = {}, lions = {}, cars = [], pairs = [], later = [], on = new Set(), all = []; if (!haveFighters()) return null;
-  const skin = flesh(T, light), dress = m => light ? light(m) : m; let base = .1, bump = 0, script = null, waits = 0, now = -1, round = 0, wanted = null, building = 0, held = null;
+  const skin = flesh(T, light), dress = m => light ? light(m) : m; let base = .1, bump = 0, script = null, waits = 0, now = -1, round = 0, wanted = null, building = 0, held = null, said = null;
 
   // ---- making people, one at a time, so that the picture never stops for long
   const label = (o, high, big) => { o.here = [0, 0]; o.high = high; o.q = { live: false, car: true, big, pos: new T.Vector3(), name: o.name, fact: o.fact }; (d.cars ||= []).push(o.q); all.push(o); return o; };
@@ -74,9 +75,9 @@ export function games(group, d, { team = null, light = null } = {}) {
   const cast = ids => { wanted = ids; return () => ids.every(have); };
 
   // ---- small helps for the scripts
-  const roar = v => { bump = max(bump, v); }, soon = (t, fn) => later.push([t, fn]), say = (text, who = 'Herald') => d.ctx.talk?.say(() => [board.x, F + .56, board.z], text, { who, tone: '#c99a3f', ms: 6500, tap: next });
+  const roar = v => { bump = max(bump, v); }, soon = (t, fn) => later.push([t, fn]), say = (text, who = 'Herald') => { const t = d.ctx.talk; if (!t) return; if (said) t.end(said); said = t.say(() => HERALD, text, { who, tone: '#c99a3f', ms: 6500 }); };
   const enter = (f, side, { lag = 0, to = null, speed = WALK, pose, off = 0 } = {}) => { const g = GATES[side]; on.add(f); f.coming = true; f.going = false; soon(lag, () => { if (!f.coming) return; const x = g.out[0] - g.nz * off, z = g.out[1] + g.nx * off; f.enter(x, z, g.h, pose || (f.tall > .5 ? 'stoop' : f.home)); f.coming = false; if (f.tall > .5) soon(3.0, () => { if (f.base === 'stoop') f.base = f.home; }); f.walk([[g.inn[0] - g.nz * off, g.inn[1] + g.nx * off], ...(to || [])], speed); }); return f; };
-  const leave = (f, side, speed = WALK, way_ = []) => { if (f.coming) { f.coming = false; on.delete(f); return; } const g = GATES[side], big = f.tall > .5 && !f.beast; f.look = null; f.going = true; if (!f.beast) f.base = f.home; else Object.assign(f.want, { crouch: 0, roar: 0, rear: 0, lie: 0 }); f.walk([...way_, g.inn, g.out], speed); if (big) f.duck = true; };
+  const leave = (f, side, speed = WALK, way_ = []) => { if (f.coming) { f.coming = false; on.delete(f); return; } const g = GATES[side], big = f.tall > .5 && !f.beast; f.look = null; f.going = true; if (!f.beast) f.base = f.home; else Object.assign(f.want, { crouch: 0, roar: 0, rear: 0, lie: 0 }); f.walk(hypot(f.x - g.mouth[0], f.z - g.mouth[1]) < .32 ? [g.out] : [...way_, g.inn, g.out], speed); if (big) f.duck = true; };
   const still = (...l) => () => l.every(f => !f.coming && f.there), empty = () => on.size === 0, idle = (...l) => () => l.every(f => !f.busy);
   /** goes to a moving mark while he faces somebody */
   const mark = (f, x, z, speed) => { const s = f.slot ||= [0, 0]; s[0] = x; s[1] = z; const far = hypot(x - f.x, z - f.z); f.speed = speed; if (far > .035) { if (!f.path) f.path = [s]; } else f.path = null; };
@@ -99,7 +100,7 @@ export function games(group, d, { team = null, light = null } = {}) {
   const DUELS = [['net', 'secutor', 'Net man against pursuer', 'The favourite match for two hundred years.'], ['murmillo', 'thraex', 'Big shield against curved sword', 'The most popular match of all.'], ['hoplo', 'murmillo', 'Spear against sword', 'Greek against Roman.']];
   const EVENTS = [
     { name: 'The opening parade', short: 'Parade', *play() {
-      const L = ['murmillo', 'hoplo', 'hunterA', 'net'], R = ['secutor', 'thraex', 'hunterB', 'hunterC'], lead = 'judge'; base = .3; yield cast([lead, ...L, ...R, 'giant']); const l = L.map(id => men[id]), r = R.map(id => men[id]), g = men.giant, j = men[lead], z = -.42;
+      const L = ['murmillo', 'hoplo', 'hunterA', 'net'], R = ['secutor', 'thraex', 'hunterB', 'hunterC'], lead = 'judge'; base = .3; yield cast([lead, ...L, ...R, 'giant']); const l = L.map(id => men[id]), r = R.map(id => men[id]), g = men.giant, j = men[lead], z = -.42; say('The games begin. Everybody greets the emperor.');
       watch(...l, ...r, g, j); l.forEach((f, i) => enter(f, 'west', { lag: 1.3 + i * 1.25, to: [[-2.6, 1.55], [-1.5, 1.95], [-.55 - i * .1, 1.6], [-.34 * (i + 1), z + .5], [-.34 * (i + 1), z]] })); r.forEach((f, i) => enter(f, 'east', { lag: 1.3 + i * 1.25, to: [[2.6, 1.55], [1.5, 1.95], [.55 + i * .1, 1.6], [.34 * (i + 1), z + .5], [.34 * (i + 1), z]] }));
       enter(j, 'left', { lag: 8, to: [[-1.3, -.75], [.17, -.86]] }); enter(g, 'right', { lag: 9, speed: WALK * 1.15, to: [[1.75, .55], [.6, .75], [0, .12]] }); yield 4; roar(.6); yield still(...l, ...r, g, j); for (const f of [...l, ...r, g, j]) f.look = BOX; yield 1; yield* honour([...l, ...r, g, j], 'hail'); yield .5;
       leave(j, 'left'); l.forEach((f, i) => soon((3 - i) * 1.0, () => leave(f, 'left'))); r.forEach((f, i) => soon((3 - i) * 1.0, () => leave(f, 'right'))); soon(4.6, () => leave(g, 'right', WALK * 1.15));
@@ -113,7 +114,7 @@ export function games(group, d, { team = null, light = null } = {}) {
     { name: 'The lion hunt', short: 'Lion hunt', ok: haveLions, *play() {
       base = .4; yield cast(['hunterA', 'hunterB', 'hunterC', 'lion', 'lioness']); const H = [men.hunterA, men.hunterB, men.hunterC], he = lions.lion, she = lions.lioness, C = [-.1, .72], post = i => [C[0] + sin(i * TAU / 3 + .3) * .24, C[1] + cos(i * TAU / 3 + .3) * .24]; say('The lion hunt. Three men with spears, two lions from Africa.'); watch(...H);
       H.forEach((f, i) => enter(f, 'west', { lag: i * .95, speed: JOG, to: [post([2, 1, 0][i])] })); yield still(...H); H.forEach((f, i) => { const p = post([2, 1, 0][i]); f.post = p; f.look = [p[0] * 3 - C[0] * 2, p[1] * 3 - C[1] * 2]; }); yield .8;
-      enter(he, 'left', { speed: 1.3 * M }); enter(she, 'right', { lag: 1.6, speed: 1.5 * M }); roar(.8); watch(...H, he, she); yield 2.5; const done = [0, 0], work = [prowl(he, H, C, 2, -1), prowl(she, H, C, 3, 1)].map(g => ({ g, t: 0 }));
+      enter(he, 'left', { speed: 1.3 * M }); enter(she, 'right', { lag: 1.6, speed: 1.5 * M }); roar(.8); watch(...H, he, she); yield 2.5; const done = [0, 0], work = [prowl(he, H, C, 2, 1), prowl(she, H, C, 3, 1)].map(g => ({ g, t: 0 }));
       for (let t = 0; t < 70 && done.some(v => !v); t += .1) { yield .1; work.forEach((w, i) => { if (done[i] || (w.t -= .1) > 0) return; const r = w.g.next(); if (r.done) done[i] = 1; else w.t = r.value; }); for (const f of H) { if (f.busy) continue; const c = hypot(he.x - f.x, he.z - f.z) < hypot(she.x - f.x, she.z - f.z) ? he : she; f.look = c.here; mark(f, f.post[0], f.post[1], WALK); } }
       yield idle(...H); he.look = she.look = null; H.forEach(f => f.act(['plant', 7, 1.6])); say('The lions have had enough. Nobody is hurt.'); roar(.9); leave(he, 'left', 2.6 * M); leave(she, 'right', 2.8 * M); yield () => !on.has(he) && !on.has(she); H.forEach((f, i) => { f.path = null; f.look = [f.x * 2, 4]; }); yield .8; H.forEach(f => f.act(['win', 6, 2.4])); roar(1); yield 2.8; H.forEach((f, i) => soon(i * .9, () => leave(f, 'west', JOG)));
     } },
@@ -180,7 +181,7 @@ export function games(group, d, { team = null, light = null } = {}) {
   sight(d, board.x, F + .4, board.z, 'Programme', '', .5); Object.assign(d.cars.at(-1), { still: true, say: () => [`Now: ${now < 0 ? 'getting ready' : title(now)}.`, `Next: ${EVENTS[after(max(0, now))].name.toLowerCase()}.`, 'Tap the board to go on to it.'], tap: () => next() });
 
   // ---- one after the other
-  const begin = i => { now = i; const e = EVENTS[i]; state.name = title(i); script = e.play(); waits = 0; paint(); held = null; };
+  const begin = i => { now = i; const e = EVENTS[i]; state.name = title(i); script = e.play(); waits = 0; paint(); held = null; line.visible = false; };
   /** the event stops: everybody who is on the sand goes out by the nearest gate, those who lie there get up first */
   const clear = () => {
     script = null; brawl = null; pairs.length = 0; later.length = 0; base = .2; for (const f of [...on]) { if (cars.includes(f) || f.riding) continue; if (f.coming) { f.coming = false; if (!f.on) { on.delete(f); continue; } } const g = Object.keys(GATES).sort((a, b) => hypot(GATES[a].inn[0] - f.x, GATES[a].inn[1] - f.z) - hypot(GATES[b].inn[0] - f.x, GATES[b].inn[1] - f.z))[0]; if (f.beast) { leave(f, g, 3 * M); continue; } if (f.lying) { rise(f); soon(1.9, () => leave(f, g, JOG)); } else { f.queue = []; f.left = 0; leave(f, g, JOG); } }
@@ -199,9 +200,9 @@ export function games(group, d, { team = null, light = null } = {}) {
   const tick = dt => {
     dt = min(dt, .05); clock += dt; dusty -= dt; director(dt);
     for (const p of pairs) { const { a, b } = p, want = max(STYLE[a.kind].reach, STYLE[b.kind].reach) + .03 + .04 * sin(clock * 1.3); p.r ||= hypot(a.x - b.x, a.z - b.z); p.r += (want - p.r) * min(1, dt * 1.5); if (!p.off) { p.t = (p.t || 0) + dt * p.dir * .32; p.w = PI + .95 * sin(p.t); p.x += (.25 * sin(clock * .13) - p.x) * dt * .2; const cw = cos(p.w) * p.r / 2, sw = sin(p.w) * p.r / 2; mark(a, p.x + cw, p.z + sw, WALK * 1.3); mark(b, p.x - cw, p.z - sw, WALK * 1.3); const j = p.judge, w = p.w + PI / 2; if (j) { mark(j, p.x + cos(w) * .5, p.z + sin(w) * .5, WALK * 1.2); j.look = [p.x, p.z]; } } else { a.path = b.path = null; } }
-    if (brawl) { const { g, L } = brawl; brawl.a += dt * .16 * brawl.dir; if (dice() < dt * .12) brawl.dir *= -1; L.forEach((f, i) => { if (f.lying) return; const a = brawl.a + (i - 1) * 1.55; mark(f, clamp(g.x, -1.2, 1.2) + cos(a) * brawl.r, g.z + sin(a) * brawl.r * .95, WALK * 1.35); }); mark(g, .25 * sin(clock * .1), .66 + .1 * sin(clock * .17), WALK * .7); }
+    if (brawl) { const { g, L } = brawl; brawl.a += dt * .16 * brawl.dir; if (dice() < dt * .12) brawl.dir *= -1; L.forEach((f, i) => { if (f.lying) return; const a = brawl.a + (1 - i) * 1.55; mark(f, clamp(g.x, -1.2, 1.2) + cos(a) * brawl.r, g.z + sin(a) * brawl.r * .95, WALK * 1.35); }); mark(g, .25 * sin(clock * .1), .66 + .1 * sin(clock * .17), WALK * .7); }
     // nobody walks through another
-    let n = 0, X = 0, Z = 0; const crowd = tick.list ||= []; crowd.length = 0; for (const f of on) if (f.on && !f.riding && !cars.includes(f)) crowd.push(f); for (let i = 0; i < crowd.length; i++) for (let k = i + 1; k < crowd.length; k++) { const a = crowd[i], b = crowd[k]; if (a.leap || b.leap) continue; for (const s of a.beast ? ENDS : ONE) for (const t of b.beast ? ENDS : ONE) { const dx = a.x + sin(a.h) * s - b.x - sin(b.h) * t, dz = a.z + cos(a.h) * s - b.z - cos(b.h) * t, l = hypot(dx, dz) || 1e-3, over = a.wide + b.wide - l; if (over > 0) { const v = over * 5 / l; a.pushX += dx * v; a.pushZ += dz * v; b.pushX -= dx * v; b.pushZ -= dz * v; } } }
+    let n = 0, X = 0, Z = 0; const crowd = tick.list ||= []; crowd.length = 0; for (const f of on) if (f.on && !f.riding && !cars.includes(f)) crowd.push(f); for (let i = 0; i < crowd.length; i++) for (let k = i + 1; k < crowd.length; k++) { const a = crowd[i], b = crowd[k]; if (a.leap || b.leap) continue; for (const s of a.beast ? ENDS : ONE) for (const t of b.beast ? ENDS : ONE) { const dx = a.x + sin(a.h) * s - b.x - sin(b.h) * t, dz = a.z + cos(a.h) * s - b.z - cos(b.h) * t, l = hypot(dx, dz) || 1e-3, over = a.wide + b.wide - l; if (over > 0) { const v = over * 5 / l, w = v * .4, X1 = dx * v - dz * w, Z1 = dz * v + dx * w; a.pushX += X1; a.pushZ += Z1; b.pushX -= X1; b.pushZ -= Z1; } } }
     for (const f of crowd) {
       if (f.shove > 0) { f.shove -= dt; f.pushX += f.shoveX; f.pushZ += f.shoveZ; } if (!f.going && !f.path) { const r = rho(f.x, f.z); if (r > .93 && r < 1.02) { f.pushX -= f.x * .1; f.pushZ -= (f.z - ZC) * .1; } }
       f.tick(dt, F); f.here[0] = f.x; f.here[1] = f.z; if (f.duck && rho(f.x, f.z) > .74) { f.base = 'stoop'; f.duck = false; } if (f.going && (f.there || rho(f.x, f.z) > 1.13)) { f.leave(); f.going = false; on.delete(f); }
