@@ -186,7 +186,7 @@ Double-click `Start Weatherglass.cmd`, then open http://localhost:4815.
   - 2014 Subaru Impreza WRX STi (inaccurate), Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial only, changed versions keep the same licence): https://sketchfab.com/3d-models/2014-subaru-impreza-wrx-sti-inaccurate-5eec9521f50b40779c2252d332a5c1ec
   - Reading room, from Poly Haven (CC0): CoffeeTable_01, side_table_01, throw_pillows_01, modern_ceiling_lamp_01, stone_01, rock_moss_set_01, namaqualand_boulder_02
 - `earth.js`: photographed sand and soil in the tanks, from Poly Haven (CC0): sand_01, brown_mud_leaves_01. Also saved for later scenes in `models/src/ground`: coast_sand_01, red_sand, forrest_ground_01
-- `station.js`: Thistlewick Junction, a wizards' railway station, `steam.js`: its trains, `alley.js`: a crooked wizards' shopping street, `wizard.js`: cloaks, hats, lanterns and owls for both. All names, signs and designs are invented here.
+- `station.js`: Thistlewick Junction, a wizards' railway station, `steam.js`: its trains, `alley.js`: a crooked wizards' shopping street, `crooked.js`: its houses and shops, `fabric.js`: one material for brick, stone, timber, slates, cobbles and ballast that gets wet and snowed on, `lamps.js`: lamplight from where the lamps hang, `wizard.js`: cloaks, hats and owls. All names, signs and designs are invented here.
 - `north.js`: Northlight, an invented toy makers' town at the North Pole, with its night express.
 - `arena.js`: a Roman arena on a day of games, with chariot teams, gladiators, lions and a giant.
 - `stands.js` and `romans.js`: everything round the sand of the arena, and the crowd that sits there: over 900 people who watch, cheer and stroll past the stalls.

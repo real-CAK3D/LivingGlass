@@ -99,6 +99,28 @@ for old, new in [
     ('ke.uWaterLevel.value=e.lakeLevel,', 'ke.uWaterLevel.value=e.lakeLevel+(window.__wgSea?.tide||0),ke.uSlosh.value.set(window.__wgSea?.x||0,window.__wgSea?.z||0),'),
     ('p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k;', 'p.y = uWaterLevel + min(disp, 0.0) - 0.0008 * k + dot(p.xz, uSlosh) * k;'),
     ('float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H) * k;', 'float top = uWaterLevel + (wv.x * W_WAVE_H + wRippleH(p.xz) * W_RIPPLE_H + dot(p.xz, uSlosh)) * k;'),
+    # The out-of-focus blur took five samples however wide it was, so on a sharp screen every rope, rail and root showed up several times side by side.
+    # The same softness now comes from samples about two dots apart, as many as the width asks for. Where the picture is in focus it still takes one.
+    ("""      vec4 sum = texture2D(tDiffuse, vUv) * 0.2270270270;
+      if (r < 0.05) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
+      vec2 st = uDir / uResolution * r;
+      sum += texture2D(tDiffuse, vUv + st * 1.3846153846) * 0.3162162162;
+      sum += texture2D(tDiffuse, vUv - st * 1.3846153846) * 0.3162162162;
+      sum += texture2D(tDiffuse, vUv + st * 3.2307692308) * 0.0702702703;
+      sum += texture2D(tDiffuse, vUv - st * 3.2307692308) * 0.0702702703;
+      gl_FragColor = sum;""",
+     """      vec4 sum = texture2D(tDiffuse, vUv);
+      if (r < 0.05) { gl_FragColor = sum; return; }
+      float s = 1.7 * r, n = clamp(ceil(s * 1.15 + 0.25), 1.0, 11.0), gap = max(1.0, s * 2.3 / (n * 2.0 + 0.5)), all = 1.0;
+      vec2 st = uDir / uResolution;
+      for (int i = 1; i <= 11; i++) {
+        if (float(i) > n) break;
+        float o = (float(i) * 2.0 - 0.5) * gap, w = 2.0 * exp(-0.5 * o * o / (s * s));
+        sum += (texture2D(tDiffuse, vUv + st * o) + texture2D(tDiffuse, vUv - st * o)) * w; all += 2.0 * w;
+      }
+      gl_FragColor = sum / all;"""),
+    # The layers of earth under a scene went nearly black at night: the lamp in the room now reaches them a little, less towards the bottom.
+    ('reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);`)},e.customProgramCacheKey=()=>"wg-terrain-soil"', 'reflectedLight.directDiffuse *= mix(0.75, 1.0, tS.ao);\n        totalEmissiveRadiance += min(diffuseColor.rgb, vec3(0.3)) * vec3(1.0, 0.74, 0.5) * 0.28 * uNight * tS.ao * mix(0.6, 1.0, smoothstep(T_BOTTOM_Y, 0.2, vSPos.y));`)},e.customProgramCacheKey=()=>"wg-terrain-soil"'),
     # Boulders seen close had the outline of a cut gem: three times as many triangles on each.
     ('=UE(t.pick(1,2,3))', '=UE(t.pick(4,5,6))'),
     # A tap draws a ring on the glass; a scene where people tap the figures can turn it off (games.js).
