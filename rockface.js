@@ -38,13 +38,13 @@ TSurf rockFace(vec3 p, vec3 g, float lift) {
   float rock = max(wall, .5 * (1. - smoothstep(.72, .88, g.y)) * hard) * (1. - deep);
   if (rock > .01) {
     float T = exp(1.2238 * at), w = 1. - blend;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       float k = (e + (wgNoise3(q * vec3(.30, .05, .30) / T + 3.) - .5) * T * .5) / T; k += .55 * sin(k * 1.7) * .5; float bi = floor(k), f = fract(k), h = wgHash(vec2(bi, T)), px = fw / T * 1.2;
       float level_ = smoothstep(.55, .76, g.y), thin = mix(1., smoothstep(5., 40., T), level_), big = smoothstep(60., 26., T) * thin, fine_ = smoothstep(34., 9., T), soft = mix(.35, 1., hard);
       tone += w * thin * (h - .5) * (T > 20. ? .22 : .34);
       float under = smoothstep(.80 - px, .97, f) * step(.25, h), lip = 1. - smoothstep(.02, .16 + px, f);
       up += w * big * soft * (lip * .75 - under * .85); cut += w * big * soft * under * .6;
-      if (i < 2 && big > 0.) {
+      if (i < 2 && w * big > .03) {
         vec2 j = q.xz / (T * (1.1 + 1.5 * h)) + bi * 7.31; vec4 c = rfCells(j); float line = 1. - smoothstep(.015, .06 + px * 1.4, c.x);
         crack = max(crack, w * fine_ * line * soft); tone += w * big * (c.y - .5) * .26 * soft; push += w * big * soft * (c.y - .5) * .5 * c.zw;
       }
