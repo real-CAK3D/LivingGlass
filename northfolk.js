@@ -26,6 +26,8 @@ export function snowGround(d) {
   const m = d.ctx.modules.terrain?.mesh.material; if (!m) return; const old = m.onBeforeCompile, key = m.customProgramCacheKey();
   const change = (f, a, b) => { if (!f.includes(a)) { console.warn('northpole snow: not found', a.slice(0, 40)); return f; } return f.replace(a, b); };
   m.onBeforeCompile = (s, r) => { old.call(m, s, r); let f = s.fragmentShader;
+    // where the paint covers the ground altogether, the meadow, rock and sand under it need not be worked out: most of the picture is that snow
+    f = change(f, 'TSurf terrainSurface(vec3 p, vec3 nG, float lift) {\n  TSurf s;', `TSurf terrainSurface(vec3 p, vec3 nG, float lift) {\n  TSurf s; if (texture2D(paintTex, p.xz / vec2(12., 8.) + .5).a > .996) { s.albedo = vec3(.5); s.rough = .9; s.n = nG; s.sparkle = 0.; s.caustic = 0.; s.ao = 1.; s.puddle = 0.; s.ripple = 0.; return s; }`);
     f = change(f, 'void main() {', `float drift(vec2 p) { float a = wgNoise(p * vec2(1.7, 3.1)), b = wgNoise(p * vec2(5.3, 9.) + a * 2.); return a * .05 + b * .016 + wgNoise(p * 27.) * .0035; }\nvoid main() {`);
     f = change(f, 'pcl = soilOf(pcl, vTPos.xz, fwm);', `float isSnow = smoothstep(.5, .72, pc.r); vec2 sp = vTPos.xz; float d0 = drift(sp), dx_ = drift(sp + vec2(.02, 0.)) - d0, dz_ = drift(sp + vec2(0., .02)) - d0; float grain_ = wgNoise(sp * 420.) * (1. - smoothstep(.02, .1, fwm));
       pcl = mix(pcl, mix(vec3(.34, .46, .72), vec3(.7, .76, .86), clamp(.1 + d0 * 17., 0., 1.)) * (.95 + .1 * grain_) * mix(1., pc.r * pc.r * pc.r * 1.12, .95), isSnow); vec2 ripple = -vec2(dx_, dz_) * 15. * isSnow;`);
