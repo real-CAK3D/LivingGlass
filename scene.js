@@ -4439,14 +4439,16 @@ void main() {
       float d = abs(vUv.y - uFocus);
       float k = smoothstep(uBand, uBand + 0.38, d);
       float r = k * uAmount * (uResolution.y / 900.0) * 3.2;
-      vec4 sum = texture2D(tDiffuse, vUv) * 0.2270270270;
-      if (r < 0.05) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
-      vec2 st = uDir / uResolution * r;
-      sum += texture2D(tDiffuse, vUv + st * 1.3846153846) * 0.3162162162;
-      sum += texture2D(tDiffuse, vUv - st * 1.3846153846) * 0.3162162162;
-      sum += texture2D(tDiffuse, vUv + st * 3.2307692308) * 0.0702702703;
-      sum += texture2D(tDiffuse, vUv - st * 3.2307692308) * 0.0702702703;
-      gl_FragColor = sum;
+      vec4 sum = texture2D(tDiffuse, vUv);
+      if (r < 0.05) { gl_FragColor = sum; return; }
+      float s = 1.7 * r, n = clamp(ceil(s * 1.15 + 0.25), 1.0, 11.0), gap = max(1.0, s * 2.3 / (n * 2.0 + 0.5)), all = 1.0;
+      vec2 st = uDir / uResolution;
+      for (int i = 1; i <= 11; i++) {
+        if (float(i) > n) break;
+        float o = (float(i) * 2.0 - 0.5) * gap, w = 2.0 * exp(-0.5 * o * o / (s * s));
+        sum += (texture2D(tDiffuse, vUv + st * o) + texture2D(tDiffuse, vUv - st * o)) * w; all += 2.0 * w;
+      }
+      gl_FragColor = sum / all;
     }
   `},AT={uniforms:{tDiffuse:{value:null},uTime:{value:0},uVignette:{value:.32},uGrain:{value:.035},uFlash:{value:0},uResolution:{value:new Q(1,1)}},vertexShader:Cd.vertexShader,fragmentShader:`
     uniform sampler2D tDiffuse;
