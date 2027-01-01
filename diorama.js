@@ -139,6 +139,7 @@ export function sampleGrid(g, w, h) {
 
 const kit = () => window.__wgKit;
 const HEAD = 'uniform float uLift;\nuniform sampler2D paintTex;\nuniform sampler2D lampTex;\nuniform float plow;\nuniform float dry;\n';
+const drawn = o => o.isMesh || o.isPoints || o.isLine || o.isSprite;
 const wrap = (mat, key, fn) => { const o = mat.onBeforeCompile, k = mat.customProgramCacheKey(); mat.onBeforeCompile = (s, r) => { o.call(mat, s, r); fn(s); }; mat.customProgramCacheKey = () => k + key; return mat; };
 const lifted = s => HEAD + s.replace('* 0.05 * (0.3', '* uLift * (0.3');
 const SNOW = 'vec3(.86,.9,.96)';
@@ -321,13 +322,24 @@ export class Diorama {
   /** Prepares the graphics programs in the background and shows each part as soon as it can be drawn, the ground first, so the glass never stands empty.
       What is not ready is kept out of the picture by its layer and not by hiding it: the programs are made for the number of lights that are on, so the lights have to stay counted. */
   async ready(shown = () => {}) {
-    const { ctx, T, group } = this, r = ctx.renderer, off = new T.WebGLRenderTarget(1, 1), drawn = o => o.isMesh || o.isPoints || o.isLine || o.isSprite, kept = new Map();
-    const take = root => { const l = []; root.traverse(o => { if (drawn(o) && !kept.has(o)) { kept.set(o, o.layers.mask); o.layers.mask = 0; l.push(o); } }); return l; }, give = l => { for (const o of l) { o.layers.mask = kept.get(o); kept.delete(o); } };
-    const parts = group.children.map(take), rest = []; ctx.scene.traverseVisible(o => { if (drawn(o) && !kept.has(o)) { kept.set(o, o.layers.mask); o.layers.mask = 0; rest.push(o); } });   // rest: the case, the base and all that stays from scene to scene
-    const one = async l => { const back = r.getRenderTarget(), set = { traverse: f => l.forEach(f), traverseVisible() {} }; let p; try { r.setRenderTarget(off); p = r.compileAsync(set, ctx.camera, ctx.scene); } catch (e) { console.warn('[scene] drawing without preparing first', e); } finally { r.setRenderTarget(back); } await Promise.race([p, new Promise(ok => setTimeout(ok, 12000))]).catch(() => {}); };
-    const first = one(rest).then(() => give(rest)), jobs = [];
-    try { for (const l of parts) { if (this.group !== group) break; jobs.push(one(l).then(async () => { await first; give(l); if (l === parts[0]) shown(); })); await new Promise(ok => setTimeout(ok, 0)); } await Promise.all([first, ...jobs]); }
-    finally { give([...kept.keys()]); off.dispose(); } shown(); this.clean();
+    const { ctx, group } = this, kept = this.kept = new Map(), seen = this.seen = new WeakSet();
+    const keep = (o, l) => { if (!drawn(o) || kept.has(o)) return; kept.set(o, o.layers.mask); o.layers.mask = 0; seen.add(o); l.push(o); }, take = root => { const l = []; root.traverse(o => keep(o, l)); return l; }, give = l => { for (const o of l) { if (!kept.has(o)) continue; o.layers.mask = kept.get(o); kept.delete(o); } };
+    const parts = group.children.map(take), rest = []; ctx.scene.traverseVisible(o => keep(o, rest));   // rest: the case, the base and all that stays from scene to scene
+    const first = this.prepare(rest).then(() => give(rest)), jobs = [];
+    try { for (const l of parts) { if (this.group !== group) break; jobs.push(this.prepare(l).then(async () => { await first; give(l); if (l === parts[0]) shown(); })); await new Promise(ok => setTimeout(ok, 0)); } await Promise.all([first, ...jobs]); }
+    finally { give([...kept.keys()]); } shown(); this.clean();
+  }
+  /** Makes the graphics programs for some objects, and waits for every one they use, not only the last one of each material: drawing with one that is not ready stops the page until it is. */
+  async prepare(list) {
+    const { ctx, T, group } = this, r = ctx.renderer, back = r.getRenderTarget(), wait = new Set(), off = this.off ||= new T.WebGLRenderTarget(1, 1), set = { traverse: f => list.forEach(f), traverseVisible() {} };
+    try { r.setRenderTarget(off); for (const m of r.compile(set, ctx.camera, ctx.scene)) for (const p of r.properties.get(m).programs?.values() || []) wait.add(p); } catch (e) { console.warn('[scene] drawing without preparing first', e); } finally { r.setRenderTarget(back); }
+    for (const end = performance.now() + 45000; this.group === group && performance.now() < end;) { for (const p of wait) if (!p.program || p.isReady()) wait.delete(p); if (!wait.size) break; await new Promise(ok => setTimeout(ok, 25)); }
+  }
+  /** What is added after the scene stands, such as an animal whose model came later, is prepared out of sight too. A kind of thing that was drawn before shows at once. `userData.fresh` marks a material that was filled in later. */
+  late() {
+    const { seen, group } = this, kinds = this.kinds ||= new WeakMap(); if (!seen || !group) return; let l = null; const fresh = new Set(); group.traverse(o => { if (!drawn(o)) return; const m = o.material, redo = m?.userData?.fresh; if (redo) fresh.add(m); else if (seen.has(o)) return; seen.add(o); const kind = `${o.isInstancedMesh ? 1 : 0}${o.instanceColor ? 1 : 0}${o.isSkinnedMesh ? 1 : 0}${o.receiveShadow ? 1 : 0}`, known = m && !Array.isArray(m) && (kinds.get(m) || kinds.set(m, new Set()).get(m)); if (!redo && known && known.has(kind)) return; (l ||= []).push([o, o.layers.mask, () => known && known.add(kind)]); });
+    fresh.forEach(m => { m.userData.fresh = false; }); if (!l) return; const hid = this.hid ||= new Map(); for (const q of l) { if (hid.has(q[0])) q[1] = hid.get(q[0]); else { if (this.kept?.has(q[0])) { q[1] = this.kept.get(q[0]); this.kept.delete(q[0]); } hid.set(q[0], q[1]); } q[0].layers.mask = 0; }
+    this.prepare(l.map(q => q[0])).finally(async () => { for (const [o, mask, done] of l) { if (hid.get(o) === undefined) continue; o.layers.mask = mask; hid.delete(o); done(); await new Promise(ok => setTimeout(ok, 16)); } });   // one at a time: each may need its shadow's program too
   }
   clean() { this.old.splice(0).forEach(m => m.dispose()); }           // the last scene's materials, once nothing new can share them
   /** a closer-knit ground for places with cliffs or a shore, so an edge is a clean line and not a row of teeth */
@@ -483,6 +495,6 @@ export class Diorama {
   }
   update(dt) {
     if (!this.group) return;
-    this.time += dt; for (const f of this.tickers) f(dt, this.time);
+    this.time += dt; for (const f of this.tickers) f(dt, this.time); this.late();
   }
 }

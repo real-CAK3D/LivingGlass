@@ -49,7 +49,7 @@ export class FrogTank extends Den {
     this.ready = dragonParts(T).then(p => { this.parts = p; this.furnish(p); this.seats(); return p; }).catch(e => { console.warn('Using bare ground:', e); this.land.settle(); this.seats(); });
   }
   dress(p) {
-    super.dress(p); const { T } = this, bark = p.tex('bark').clone(), rough = p.tex('barkn').clone(); for (const t of [bark, rough]) { t.repeat.set(1, 1); t.needsUpdate = true; } Object.assign(this.bark, { map: bark, bumpMap: null, normalMap: rough }); this.bark.normalScale.set(1.5, 1.5); this.bark.color.set(0xb9b19a); this.bark.needsUpdate = true; if (!p.wild) return;
+    super.dress(p); const { T } = this, bark = p.tex('bark').clone(), rough = p.tex('barkn').clone(); for (const t of [bark, rough]) { t.repeat.set(1, 1); t.needsUpdate = true; } Object.assign(this.bark, { map: bark, bumpMap: null, normalMap: rough }); this.bark.normalScale.set(1.5, 1.5); this.bark.color.set(0xb9b19a); this.bark.needsUpdate = this.bark.userData.fresh = true; if (!p.wild) return;
     const r = random(6), d = new T.Object3D(), v = new T.Vector3(); for (const [n, x, z, s, t, sink = .04, , , up = 0] of arrange(this.decor)) { if (/stick/.test(n)) continue; d.position.set(x, this.floor(x, z) - sink * s + up, z); d.rotation.set(0, t, 0); d.scale.setScalar(s); d.updateMatrix(); const [g] = p.wild.shapes(n).at(-1), P = g.attributes.position; for (let i = 0; i < 30; i++) { v.fromBufferAttribute(P, Math.floor(r() * P.count)).applyMatrix4(d.matrix); if (v.y > this.floor(v.x, v.z) + .25 && Math.abs(v.x) < 5.8 && Math.abs(v.z) < 3.8) this.tips.push([v.x, v.y - .01, v.z]); } } this.tips.length = Math.min(this.tips.length, 420);
   }
   extra() { leafLitter(this); }
